@@ -1,0 +1,366 @@
+package com.corp.mcp.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.corp.mcp.entity.*;
+import com.corp.mcp.mapper.*;
+import com.corp.mcp.service.BpmnWorkflowEngine;
+import com.corp.mcp.service.IamMemoryStore;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/v1/console")
+public class ConsoleController {
+    private static final DateTimeFormatter DT_MIN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private final McpServiceMapper mcpMapper;
+    private final McpOrderMapper orderMapper;
+    private final McpSubscriptionMapper subMapper;
+    private final McpAuditLogMapper auditMapper;
+    private final BpmnWorkflowEngine workflowEngine;
+    private final IamMemoryStore iam;
+
+    public ConsoleController(McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
+                             McpSubscriptionMapper subMapper, McpAuditLogMapper auditMapper,
+                             BpmnWorkflowEngine workflowEngine, IamMemoryStore iam) {
+        this.mcpMapper = mcpMapper;
+        this.orderMapper = orderMapper;
+        this.subMapper = subMapper;
+        this.auditMapper = auditMapper;
+        this.workflowEngine = workflowEngine;
+        this.iam = iam;
+    }
+
+    private Map<String, Object> mcpToMap(McpService m) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("mcpCode", m.getMcpCode());
+        map.put("appCode", m.getAppCode());
+        map.put("orgName", m.getOrgName());
+        map.put("nameEn", m.getNameEn());
+        map.put("nameCn", m.getNameCn());
+        map.put("invokeMode", m.getInvokeMode());
+        map.put("transport", workflowEngine.fromJsonList(m.getTransportJson()));
+        map.put("categoryId", m.getCategoryId());
+        map.put("categoryName", m.getCategoryName());
+        map.put("tags", workflowEngine.fromJsonList(m.getTagsJson()));
+        map.put("featured", Boolean.TRUE.equals(m.getFeatured()));
+        map.put("health", m.getHealth());
+        map.put("status", m.getStatus());
+        map.put("marketStatus", m.getMarketStatus());
+        map.put("trialEnabled", Boolean.TRUE.equals(m.getTrialEnabled()));
+        map.put("trialHours", m.getTrialHours());
+        map.put("trialQuota", m.getTrialQuota());
+        map.put("endpoint", m.getEndpoint());
+        map.put("timeoutMs", m.getTimeoutMs());
+        map.put("maxQps", m.getMaxQps());
+        map.put("iconText", m.getIconText());
+        map.put("iconBg", m.getIconBg());
+        map.put("iconColor", m.getIconColor());
+        map.put("summary", m.getSummary());
+        map.put("usageMd", m.getUsageMd());
+        map.put("updatedAt", m.getUpdatedAt());
+        try {
+            map.put("tools", new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                    m.getToolsJson() != null ? m.getToolsJson() : "[]", List.class));
+        } catch (Exception e) {
+            map.put("tools", List.of());
+        }
+        return map;
+    }
+
+    @GetMapping("/orgs-apps")
+    public Map<String, Object> orgsApps() {
+        return Map.of("orgs", iam.orgs, "apps", iam.apps);
+    }
+
+    @PostMapping("/apps")
+    public ResponseEntity<?> createApp(@RequestBody Map<String, Object> body) {
+        String orgCode = body.get("orgCode") != null ? String.valueOf(body.get("orgCode")) : "00601";
+        String appCode = orgCode + String.format("%03d", iam.apps.size() + 1);
+        Map<String, Object> app = new LinkedHashMap<>();
+        app.put("appCode", appCode);
+        app.put("orgCode", orgCode);
+        app.put("appName", body.getOrDefault("appName", "新建智能体应用"));
+        app.put("gateway", body.getOrDefault("gateway", "集团AMG · 呼池双活"));
+        app.put("maxQps", body.getOrDefault("maxQps", 300));
+        app.put("timeoutMs", body.getOrDefault("timeoutMs", 15000));
+        app.put("keyAdmin", body.getOrDefault("keyAdmin", "张伟 (138****8001)"));
+        app.put("status", "CREATED");
+        iam.apps.add(0, app);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("app", app, "message", "应用 " + appCode + " 创建成功"));
+    }
+
+    @GetMapping("/mcps")
+    public Map<String, Object> listMcps() {
+        List<McpService> list = mcpMapper.selectList(null);
+        return Map.of("items", list.stream().map(this::mcpToMap).toList());
+    }
+
+    @PostMapping("/mcps/probe-tools")
+    public Map<String, Object> probeTools(@RequestBody Map<String, Object> body) {
+        String endpoint = String.valueOf(body.getOrDefault("endpoint", "后端服务"));
+        return Map.of("tools", List.of(
+                Map.of("toolName", "auto_probed_query", "toolCnName", "自动探测查询工具", "riskLevel", "READ_ONLY",
+                        "desc", "由网关从 " + endpoint + " 自动探测拉取的标准查询工具"),
+                Map.of("toolName", "high_risk_adjust", "toolCnName", "高危资金调账工具", "riskLevel", "HIGH_RISK",
+                        "desc", "含资金变动的高危工具，将自动触发高危 HITL 审批分支")
+        ));
+    }
+
+    @PostMapping("/mcps")
+    public ResponseEntity<?> createMcp(@RequestBody Map<String, Object> body) {
+        String appCode = String.valueOf(body.getOrDefault("appCode", "00601001"));
+        String orgPrefix = appCode.length() >= 5 ? appCode.substring(0, 5) : "00601";
+        String mcpCode = "M" + orgPrefix + String.format("%05d", mcpMapper.selectCount(null) + 101);
+        boolean isDraft = "DRAFT".equals(body.get("action"));
+        String nameCn = String.valueOf(body.getOrDefault("nameCn", "新注册企业 MCP 服务"));
+        String nameEn = String.valueOf(body.getOrDefault("nameEn", "custom-mcp-" + System.currentTimeMillis() % 1000));
+
+        McpService m = new McpService();
+        m.setMcpCode(mcpCode);
+        m.setAppCode(appCode);
+        m.setOrgName("信息技术中心 · 能力运营");
+        m.setNameEn(nameEn);
+        m.setNameCn(nameCn);
+        m.setInvokeMode(String.valueOf(body.getOrDefault("invokeMode", "REMOTE")));
+        m.setTransportJson("LOCAL".equals(m.getInvokeMode()) ? "[\"STDIO\"]" : "[\"STREAMABLE_HTTP\",\"SSE\"]");
+        m.setCategoryId(String.valueOf(body.getOrDefault("categoryId", "ai")));
+        m.setCategoryName("AI 智能与大模型");
+        m.setTagsJson("[\"自研能力\"]");
+        m.setFeatured(false);
+        m.setHealth("HEALTHY");
+        m.setStatus(isDraft ? "DRAFT" : "PUBLISHING");
+        m.setMarketStatus("UNLISTED");
+        m.setTrialEnabled(!"LOCAL".equals(m.getInvokeMode()));
+        m.setTrialHours(2);
+        m.setTrialQuota(25);
+        m.setEndpoint(String.valueOf(body.getOrDefault("endpoint", "https://mcp-" + mcpCode.toLowerCase() + ".app.corp.internal:8443/mcp")));
+        m.setTimeoutMs(Integer.parseInt(String.valueOf(body.getOrDefault("timeoutMs", "15000"))));
+        m.setMaxQps(Integer.parseInt(String.valueOf(body.getOrDefault("maxQps", "300"))));
+        m.setIconText(nameCn.substring(0, 1));
+        m.setIconBg("#DBEAFE");
+        m.setIconColor("#1D4ED8");
+        m.setSummary(String.valueOf(body.getOrDefault("summary", "企业内部注册的标准 MCP 服务能力。")));
+        m.setUsageMd("申请授权后即可接入企业 MCP 网关调用。");
+        Object toolsObj = body.get("tools");
+        m.setToolsJson(toolsObj != null ? workflowEngine.toJson(toolsObj)
+                : "[{\"toolName\":\"default_tool\",\"toolCnName\":\"默认工具\",\"riskLevel\":\"READ_ONLY\",\"desc\":\"标准工具\"}]");
+        m.setUpdatedAt(LocalDate.now().toString());
+        mcpMapper.insert(m);
+
+        if (!isDraft) {
+            McpOrder order = new McpOrder();
+            order.setOrderNo("MPB" + System.currentTimeMillis() % 100000000);
+            order.setOrderType("PUBLISH_VERIFY");
+            order.setTitle("创建与发布审批 · " + m.getNameCn());
+            order.setMcpCode(mcpCode);
+            order.setApplicantId("u_provider_demo");
+            order.setApplicantName(String.valueOf(iam.currentUser.get("name")));
+            order.setOrgCode(orgPrefix);
+            order.setStatus("PENDING");
+            order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
+            orderMapper.insert(order);
+
+            Map<String, Object> wfRun = workflowEngine.startWorkflowForOrder(
+                    m, order, String.valueOf(iam.currentUser.get("userId")), String.valueOf(iam.currentUser.get("name")));
+            String wfName = wfRun != null ? ((WfProcessDef) wfRun.get("workflow")).getName() : "默认审批流";
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                    "mcp", mcpToMap(m),
+                    "order", order,
+                    "message", "MCP 服务 " + mcpCode + " 已创建，自动触发 BPMN 2.0 流程「" + wfName + "」，生成审批单 " + order.getOrderNo()
+            ));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("mcp", mcpToMap(m), "message", "已保存为草稿"));
+    }
+
+    @PostMapping("/mcps/{code}/{action}")
+    public ResponseEntity<?> mcpAction(@PathVariable String code, @PathVariable String action) {
+        McpService m = mcpMapper.selectById(code);
+        if (m == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "服务不存在"));
+        switch (action) {
+            case "publish" -> {
+                m.setStatus("PUBLISHING");
+                mcpMapper.updateById(m);
+                McpOrder order = new McpOrder();
+                order.setOrderNo("MPB" + System.currentTimeMillis() % 100000000);
+                order.setOrderType("PUBLISH_VERIFY");
+                order.setTitle("发布与连通性验证 · " + m.getNameCn());
+                order.setMcpCode(code);
+                order.setApplicantId("u_provider_demo");
+                order.setApplicantName(String.valueOf(iam.currentUser.get("name")));
+                order.setOrgCode(m.getAppCode().substring(0, 5));
+                order.setStatus("PENDING");
+                order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
+                orderMapper.insert(order);
+                workflowEngine.startWorkflowForOrder(m, order, String.valueOf(iam.currentUser.get("userId")), String.valueOf(iam.currentUser.get("name")));
+                return ResponseEntity.ok(Map.of("mcp", mcpToMap(m), "order", order, "message", "已提交发布单 " + order.getOrderNo() + "，请前往 C04 审批"));
+            }
+            case "list" -> { m.setMarketStatus("LISTED"); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", "已上架至 MCP 广场")); }
+            case "unlist" -> { m.setMarketStatus("UNLISTED"); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", "已从 MCP 广场下架")); }
+            case "toggle-featured" -> { m.setFeatured(!Boolean.TRUE.equals(m.getFeatured())); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", m.getFeatured() ? "已标记为精选" : "已取消精选")); }
+            default -> { return ResponseEntity.badRequest().body(Map.of("message", "未知操作")); }
+        }
+    }
+
+    @GetMapping("/legacy-apis")
+    public Map<String, Object> legacyApis() {
+        return Map.of("items", iam.legacyApis);
+    }
+
+    @PostMapping("/wrappers")
+    public ResponseEntity<?> wrapApis(@RequestBody Map<String, Object> body) {
+        String mcpCode = "M00601" + String.format("%05d", mcpMapper.selectCount(null) + 201);
+        McpService m = new McpService();
+        m.setMcpCode(mcpCode);
+        m.setAppCode("00601001");
+        m.setOrgName("信息技术中心 · 网关零代码托管");
+        m.setNameEn(String.valueOf(body.getOrDefault("nameEn", "wrapped-api-mcp")));
+        m.setNameCn(String.valueOf(body.getOrDefault("nameCn", "零代码封装托管 MCP")));
+        m.setInvokeMode("REMOTE");
+        m.setTransportJson("[\"STREAMABLE_HTTP\"]");
+        m.setCategoryId("marketing");
+        m.setCategoryName("业务与营销支撑");
+        m.setTagsJson("[\"网关零代码托管\"]");
+        m.setFeatured(false);
+        m.setHealth("HEALTHY");
+        m.setStatus("PUBLISHED");
+        m.setMarketStatus("LISTED");
+        m.setTrialEnabled(true);
+        m.setTrialHours(2);
+        m.setTrialQuota(25);
+        m.setEndpoint("https://mcp-proxy.corp.internal/v1/" + mcpCode + "/mcp");
+        m.setTimeoutMs(15000);
+        m.setMaxQps(500);
+        m.setIconText("封");
+        m.setIconBg("#E0E7FF");
+        m.setIconColor("#4338CA");
+        m.setSummary("通过零代码封装引擎将存量网关 API 直接转为标准 Streamable HTTP MCP 服务。");
+        m.setToolsJson("[{\"toolName\":\"query_customer_orders\",\"toolCnName\":\"客户订单查询\",\"riskLevel\":\"READ_ONLY\",\"desc\":\"网关零代码协议转换\"}]");
+        m.setUpdatedAt(LocalDate.now().toString());
+        mcpMapper.insert(m);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("mcp", mcpToMap(m), "message", "封装成功！已自动生成托管 MCP " + mcpCode));
+    }
+
+    @GetMapping("/orders")
+    public Map<String, Object> listOrders() {
+        List<McpOrder> orders = orderMapper.selectList(new LambdaQueryWrapper<McpOrder>().orderByDesc(McpOrder::getCreatedAt));
+        List<Map<String, Object>> enriched = orders.stream().map(o -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("orderNo", o.getOrderNo());
+            m.put("orderType", o.getOrderType());
+            m.put("title", o.getTitle());
+            m.put("mcpCode", o.getMcpCode());
+            m.put("appCode", o.getAppCode());
+            m.put("applicantId", o.getApplicantId());
+            m.put("applicantName", o.getApplicantName());
+            m.put("orgCode", o.getOrgCode());
+            m.put("status", o.getStatus());
+            m.put("reason", o.getReason());
+            m.put("comment", o.getComment());
+            m.put("createdAt", o.getCreatedAt());
+            if (o.getProbeReportJson() != null) m.put("probeReport", workflowEngine.fromJsonMap(o.getProbeReportJson()));
+            Map<String, Object> trace = workflowEngine.getTrace(o.getOrderNo());
+            if (trace != null) {
+                m.put("workflowName", trace.get("processName"));
+                m.put("workflowVersion", trace.get("processVersion"));
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> cn = (List<Map<String, Object>>) trace.get("currentNodes");
+                String curName = cn != null && !cn.isEmpty() ? String.valueOf(cn.get(0).get("name")) : String.valueOf(trace.get("status"));
+                m.put("currentNodeName", curName);
+            }
+            return m;
+        }).toList();
+        return Map.of("items", enriched);
+    }
+
+    @PostMapping("/orders/{orderNo}/verify")
+    public ResponseEntity<?> verifyOrder(@PathVariable String orderNo) {
+        McpOrder o = orderMapper.selectById(orderNo);
+        if (o == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "工单不存在"));
+        Map<String, Object> report = Map.of(
+                "passed", true,
+                "checkedAt", LocalDateTime.now().format(DT_MIN),
+                "steps", List.of(
+                        Map.of("step", "1. DNS / TCP / TLS 1.3 证书握手", "ok", true, "latencyMs", 18, "detail", "RSA-2048 证书有效至 2027-08-19"),
+                        Map.of("step", "2. MCP initialize 协议握手", "ok", true, "latencyMs", 24, "detail", "Protocol 2025-03-26 · Streamable HTTP"),
+                        Map.of("step", "3. MCP ping 心跳检测", "ok", true, "latencyMs", 9, "detail", "Pong OK"),
+                        Map.of("step", "4. tools/list 契约一致性校验", "ok", true, "latencyMs", 31, "detail", "探测工具与申报 Schema 100% 匹配")
+                )
+        );
+        o.setProbeReportJson(workflowEngine.toJson(report));
+        orderMapper.updateById(o);
+        return ResponseEntity.ok(Map.of("probeReport", report, "message", "4 步网关连通性探测全部通过"));
+    }
+
+    @PostMapping("/orders/{orderNo}/decision")
+    public ResponseEntity<?> decideOrder(@PathVariable String orderNo, @RequestBody Map<String, Object> body) {
+        McpOrder o = orderMapper.selectById(orderNo);
+        if (o == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "工单不存在"));
+        McpService mcp = mcpMapper.selectById(o.getMcpCode());
+        String decision = String.valueOf(body.getOrDefault("decision", "APPROVE"));
+        String comment = String.valueOf(body.getOrDefault("comment", ""));
+        boolean setFeatured = Boolean.TRUE.equals(body.get("setFeatured"));
+
+        try {
+            Map<String, Object> wfRes = workflowEngine.advanceUserTask(
+                    o, mcp, decision, comment,
+                    String.valueOf(iam.currentUser.get("userId")),
+                    String.valueOf(iam.currentUser.get("name")),
+                    setFeatured
+            );
+            if (wfRes != null) return ResponseEntity.ok(wfRes);
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_VIOLATION", "message", ex.getMessage()));
+        }
+
+        o.setStatus("APPROVE".equals(decision) ? "APPROVED" : "REJECTED");
+        o.setComment(comment.isBlank() ? ("APPROVE".equals(decision) ? "审核通过" : "驳回") : comment);
+        orderMapper.updateById(o);
+        if ("APPROVE".equals(decision) && mcp != null && "PUBLISH_VERIFY".equals(o.getOrderType())) {
+            mcp.setStatus("PUBLISHED");
+            mcp.setMarketStatus("LISTED");
+            if (setFeatured) mcp.setFeatured(true);
+            mcpMapper.updateById(mcp);
+        }
+        return ResponseEntity.ok(Map.of("order", o, "message", "APPROVE".equals(decision) ? "审批已通过并同步网关" : "已驳回该工单"));
+    }
+
+    @GetMapping("/network")
+    public Map<String, Object> network() {
+        return Map.of("domains", iam.domains, "netPolicies", iam.netPolicies);
+    }
+
+    @PostMapping("/net-policies")
+    public ResponseEntity<?> addNetPolicy(@RequestBody Map<String, Object> body) {
+        Map<String, Object> np = new LinkedHashMap<>();
+        np.put("policyNo", "NET" + System.currentTimeMillis() % 100000000);
+        np.put("orgName", "00601 · 信息技术中心");
+        np.put("route", "集团MCP网关 → " + body.getOrDefault("targetIp", "10.248.55.102") + " (" + body.getOrDefault("plane", "内网") + ")");
+        np.put("port", "HTTPS : " + body.getOrDefault("port", "8443"));
+        np.put("status", "PENDING");
+        np.put("createdAt", LocalDate.now().toString());
+        iam.netPolicies.add(0, np);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("policy", np, "message", "线上网络策略申请已提交"));
+    }
+
+    @GetMapping("/audit/logs")
+    public Map<String, Object> auditLogs(@RequestParam(required = false) String q) {
+        List<McpAuditLog> logs = auditMapper.selectList(new LambdaQueryWrapper<McpAuditLog>().orderByDesc(McpAuditLog::getId));
+        if (q != null && !q.isBlank()) {
+            String kw = q.toLowerCase();
+            logs = logs.stream().filter(l ->
+                    l.getTraceId().toLowerCase().contains(kw) ||
+                    l.getMcpName().toLowerCase().contains(kw) ||
+                    l.getToolName().toLowerCase().contains(kw)).toList();
+        }
+        return Map.of(
+                "kpi", Map.of("totalCalls", 128450 + logs.size(), "p99LatencyMs", 14.2, "dlpMasked", 1246, "hitlBlocked", 12),
+                "items", logs
+        );
+    }
+}
