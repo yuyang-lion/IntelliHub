@@ -1,0 +1,158 @@
+<template>
+  <div class="playground-shell">
+    <aside class="chat-sidebar" style="overflow-y:auto">
+      <button class="btn btn-primary" @click="messages = []">+ 新建对话</button>
+      <div style="font-size:11px;color:#9ca3af;margin-top:8px">快速体验指令</div>
+      <button class="cat-item" @click="sendPreset('按企业数仓口径汇总 2026 核心业务线调用量，并生成 BI 柱状图洞察报告')">📊 BI 洞察 Skill + 图表 MCP</button>
+      <button class="cat-item" @click="sendPreset('请帮我查询 13800138000 已订购的业务套餐')">🔍 综合业务套餐查询</button>
+      <button class="cat-item" @click="sendPreset('请帮我给 13800138000 发起 200 元重复扣费退费调账')">⚠ 高危调账 (触发 HITL)</button>
+
+      <div style="font-size:11px;color:#6d28d9;font-weight:700;margin-top:10px">挂载 Skill 技能 ({{ mountedSkills.length }}/3)</div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <label v-for="s in skills" :key="s.skillCode"
+               style="display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:6px;cursor:pointer"
+               :style="{ background: mountedSkills.includes(s.skillCode) ? '#f5f3ff' : '#f9fafb', border: mountedSkills.includes(s.skillCode) ? '1px solid #ddd6fe' : '1px solid transparent' }">
+          <input type="checkbox" :value="s.skillCode" v-model="mountedSkills" />
+          <span :style="{ color: mountedSkills.includes(s.skillCode) ? '#5b21b6' : '#374151' }">{{ s.nameCn }}</span>
+        </label>
+      </div>
+
+      <div style="font-size:11px;color:#1d4ed8;font-weight:700;margin-top:10px">挂载 Remote MCP ({{ mountedMcps.length }}/5)</div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <label v-for="m in remoteMcps" :key="m.mcpCode"
+               style="display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:6px;cursor:pointer"
+               :style="{ background: mountedMcps.includes(m.mcpCode) ? '#eff6ff' : '#f9fafb', border: mountedMcps.includes(m.mcpCode) ? '1px solid #bfdbfe' : '1px solid transparent' }">
+          <input type="checkbox" :value="m.mcpCode" v-model="mountedMcps" />
+          <span>{{ m.nameCn }}</span>
+        </label>
+      </div>
+    </aside>
+
+    <main class="chat-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:16px">AI 实验场 · MCP + Skill 双引擎协同调试</h2>
+        <div class="pill-group">
+          <span v-for="code in mountedSkills" :key="code" class="badge badge-violet">✦ {{ skillName(code) }}</span>
+          <span v-for="code in mountedMcps" :key="code" class="badge badge-blue">✓ {{ mcpName(code) }}</span>
+        </div>
+      </div>
+
+      <div class="chat-messages">
+        <template v-for="(msg, idx) in messages" :key="idx">
+          <div v-if="msg.role === 'user'" class="msg-user">{{ msg.text }}</div>
+          <div v-else class="msg-ai">
+            <details v-if="msg.toolCall" class="tool-call-card">
+              <summary style="cursor:pointer;display:flex;justify-content:space-between;font-weight:600;color:#0369a1">
+                <span>⚙ 已调用 MCP 工具：{{ msg.toolCall.mcpName }} → {{ msg.toolCall.toolName }}</span>
+                <span style="color:#047857">✓ {{ msg.toolCall.latencyMs || 120 }}ms · 展开入参/出参</span>
+              </summary>
+              <pre class="code-block" style="margin-top:8px">{{ JSON.stringify({ arguments: msg.toolCall.arguments, result: msg.toolCall.result }, null, 2) }}</pre>
+            </details>
+
+            <div v-if="msg.hitlRequired && !msg.hitlHandled" class="hitl-card">
+              <strong>⚠ 高危工具调用人工确认 (Human-in-the-Loop)</strong>
+              <div style="font-size:12px">网关已挂起高危工具 <code>{{ msg.toolName }}</code>（入参：<code>{{ JSON.stringify(msg.args) }}</code>），请确认是否放行执行：</div>
+              <div style="display:flex;gap:10px;justify-content:flex-end">
+                <button class="btn btn-secondary btn-sm" @click="rejectHitl(msg)">拒绝执行</button>
+                <button class="btn btn-danger btn-sm" @click="approveHitl(msg)">确认放行执行</button>
+              </div>
+            </div>
+
+            <div>{{ msg.text }}</div>
+
+            <div v-if="msg.chart" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:14px">
+              <div style="font-weight:700;font-size:13px;margin-bottom:10px">{{ msg.chart.title }}</div>
+              <div v-for="b in msg.chart.bars" :key="b.label" style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px">
+                <span style="width:100px;color:#374151">{{ b.label }}</span>
+                <div :style="{ height:'18px', borderRadius:'4px', background: b.color, width: Math.round((b.value / 150) * 360) + 'px' }"></div>
+                <strong>{{ b.value }} 万</strong>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <div class="card" style="padding:12px 16px">
+        <textarea v-model="input" class="form-textarea" rows="2" style="border:none;padding:0;resize:none"
+                  placeholder="输入您的问题，体验 Skill SOP 与企业已授权 MCP 工具双引擎协同执行..."
+                  @keydown.enter.exact.prevent="send"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+          <select v-model="model" class="form-select" style="width:auto">
+            <option>Qwen3-Coder-480B</option>
+            <option>DeepSeek-R1-Enterprise</option>
+            <option>GLM-4-Plus-Internal</option>
+          </select>
+          <button class="btn btn-primary btn-sm" @click="send">发送 ↑</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from "vue";
+import { api, toast } from "../api.js";
+
+const model = ref("Qwen3-Coder-480B");
+const input = ref("");
+const remoteMcps = ref([]);
+const skills = ref([]);
+const mountedMcps = ref(["M0060100045", "M0060100021"]);
+const mountedSkills = ref(["SK00601003"]);
+
+const messages = ref([
+  { role: "user", text: "请汇总 2026 年核心业务线的 MCP 调用量数据，并调用图表处理 MCP 生成柱状图展示。" },
+  {
+    role: "ai",
+    toolCall: { mcpName: "智能图表处理 MCP", toolName: "generate_bar_chart", latencyMs: 186, arguments: { title: "2026 核心业务线调用量对比" }, result: { status: "success", chartType: "bar" } },
+    chart: {
+      title: "各核心业务线 MCP 月均调用量对比（万次）",
+      bars: [
+        { label: "智慧办公协同", value: 146.7, color: "#1677FF" },
+        { label: "营销业务支撑", value: 118.2, color: "#0EA5E9" },
+        { label: "云网运维排障", value: 89.5, color: "#10B981" },
+        { label: "数据可视化分析", value: 67.4, color: "#8B5CF6" },
+      ],
+    },
+    text: "已通过模型 Qwen3-Coder-480B 调用「智能图表处理 MCP」生成柱状图。您也可以点击左侧「⚠ 高危调账 (触发 HITL)」体验人工二次确认拦截。",
+  },
+]);
+
+const mcpName = (code) => remoteMcps.value.find((m) => m.mcpCode === code)?.nameCn || code;
+const skillName = (code) => skills.value.find((s) => s.skillCode === code)?.nameCn || code;
+
+async function load() {
+  const [mRes, sRes] = await Promise.all([api("/api/v1/market/mcps"), api("/api/v1/market/skills")]);
+  remoteMcps.value = (mRes.items || []).filter((m) => m.invokeMode === "REMOTE");
+  skills.value = sRes.items || [];
+}
+
+async function sendPreset(text) {
+  input.value = text;
+  await send();
+}
+
+async function send() {
+  const prompt = input.value.trim();
+  if (!prompt) return;
+  messages.value.push({ role: "user", text: prompt });
+  input.value = "";
+  const r = await api("/api/v1/playground/chat", { method: "POST", body: { prompt, model: model.value } });
+  messages.value.push({ role: "ai", ...r, originalPrompt: prompt });
+}
+
+async function approveHitl(msg) {
+  msg.hitlHandled = true;
+  const r = await api("/api/v1/playground/chat", { method: "POST", body: { prompt: msg.originalPrompt, model: model.value, hitlApproved: true } });
+  messages.value.push({ role: "ai", ...r });
+  toast("✓ 已人工确认放行高危工具调用");
+}
+
+function rejectHitl(msg) {
+  msg.hitlHandled = true;
+  messages.value.push({ role: "ai", text: "已按您的指令拦截本次高危调账操作，未向业务系统发起任何变更。" });
+  toast("已人工拦截高危调用");
+}
+
+onMounted(load);
+</script>

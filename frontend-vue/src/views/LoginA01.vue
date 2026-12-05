@@ -1,0 +1,90 @@
+<template>
+  <div class="login-shell">
+    <div class="login-hero">
+      <div class="login-hero-grid"></div>
+      <div style="position:relative;z-index:2;display:flex;align-items:center;gap:12px">
+        <div class="logo-box" style="width:40px;height:40px;font-size:19px">连</div>
+        <div>
+          <div style="font-size:18px;font-weight:700">企业连接器平台</div>
+          <div style="font-size:12px;color:#93c5fd">MCP Registry &amp; Gateway · Skills · BPMN 2.0</div>
+        </div>
+      </div>
+
+      <div class="login-visual-stage">
+        <div class="float-anim" style="text-align:center;max-width:460px">
+          <h1 style="font-size:30px;line-height:1.35;margin-bottom:14px">统一发现、零信任鉴权<br />与可视编排的企业 AI 连接器中枢</h1>
+          <p style="font-size:13.5px;color:#bfdbfe;line-height:1.7">
+            Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL + bpmn-js，支持 4A 单点登录、OAuth 2.1 + OBO 令牌隔离、高危 HITL 确认与多租户 BPMN 2.0 审批编排。
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <div class="glass-cards">
+          <div class="glass-card"><strong>OAuth 2.1 + OBO</strong><span>三层零信任网关鉴权</span></div>
+          <div class="glass-card"><strong>BPMN 2.0 引擎</strong><span>多机构动态审批流编排</span></div>
+          <div class="glass-card"><strong>全链路可观测</strong><span>DLP 脱敏与 OpenTelemetry</span></div>
+        </div>
+        <div style="position:relative;z-index:2;font-size:11px;color:#93c5fd">© 2026 集团数智化部 · 信息技术中心能力运营中心</div>
+      </div>
+    </div>
+
+    <div class="login-right">
+      <div class="login-card">
+        <div>
+          <h2 style="font-size:22px;margin-bottom:4px">欢迎登录</h2>
+          <div style="font-size:12px;color:#6b7280">请选择企业统一身份认证方式进入连接器广场与管控台</div>
+        </div>
+
+        <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin('4A_SSO')">
+          🔐 企业 4A / SSO 一键单点登录（推荐）
+        </button>
+
+        <div class="tabs" style="margin-bottom:4px">
+          <button class="tab-btn" :class="{ active: tab === 'SMS' }" @click="tab = 'SMS'">短信验证码登录</button>
+          <button class="tab-btn" :class="{ active: tab === 'PWD' }" @click="tab = 'PWD'">账号密码登录</button>
+        </div>
+
+        <template v-if="tab === 'SMS'">
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">企业手机号</label><input v-model="phone" class="form-input" /></div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">短信验证码</label>
+            <div style="display:flex;gap:8px">
+              <input v-model="sms" class="form-input" />
+              <button class="btn btn-outline btn-sm" style="white-space:nowrap" @click="toast('演示验证码：123456')">获取验证码</button>
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">4A 主账号 / 工号</label><input v-model="account" class="form-input" /></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">登录密码</label><input v-model="password" type="password" class="form-input" /></div>
+        </template>
+
+        <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin(tab)">登录进入平台</button>
+        <div style="text-align:center;font-size:11px;color:#9ca3af">已启用连续失败 5 次锁定 15 分钟与高危操作 MFA 二次核验</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { api, toast } from "../api.js";
+
+const router = useRouter();
+const tab = ref("SMS");
+const phone = ref("13800138001");
+const sms = ref("123456");
+const account = ref("zhangwei");
+const password = ref("Admin@2026");
+
+async function doLogin(type) {
+  try {
+    const r = await api("/api/v1/auth/login", { method: "POST", body: { loginType: type, phone: phone.value, account: account.value } });
+    localStorage.setItem("mcp_vue_token", r.sessionToken);
+    toast(r.message);
+    router.push("/portal/mcp");
+  } catch (e) { toast(e.message); }
+}
+</script>
