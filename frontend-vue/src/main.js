@@ -5,6 +5,7 @@ import "bpmn-js/dist/assets/bpmn-font/css/bpmn.css";
 import "./styles.css";
 import App from "./App.vue";
 import router from "./router.js";
+import { i18nPlugin } from "./i18n.js";
 
 // Handle Vite preload errors when a running tab references outdated chunk hashes after a rebuild
 window.addEventListener("vite:preloadError", (event) => {
@@ -17,4 +18,4 @@ window.addEventListener("vite:preloadError", (event) => {
   }
 });
 
-createApp(App).use(router).mount("#app");
+createApp(App).use(router).use(i18nPlugin).mount("#app");
