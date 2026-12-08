@@ -1,8 +1,8 @@
 <template>
   <div class="console-shell">
     <aside class="console-sidebar">
-      <div class="console-side-title">智枢管控运营中心</div>
-      <div class="console-side-sub">IntelliHub Control Plane · v2.3</div>
+      <div class="console-side-title">{{ t('consoleTitle') }}</div>
+      <div class="console-side-sub">{{ t('consoleSub') }}</div>
       <div class="console-role-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
           <strong style="font-size:12px;color:#f8fafc">{{ userName }}</strong>
@@ -42,6 +42,7 @@
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";
+import { t } from "../i18n.js";
 
 const route = useRoute();
 const router = useRouter();

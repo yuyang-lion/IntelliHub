@@ -7,28 +7,31 @@
       <div class="topnav-left">
         <div class="brand" @click="router.push('/portal/mcp')">
           <div class="logo-box">枢</div>
-          <span class="brand-name" style="white-space:nowrap">智枢 <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:3px">IntelliHub</span></span>
+          <span class="brand-name" style="white-space:nowrap">{{ t('brandName') }} <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:3px">{{ t('brandSub') }}</span></span>
         </div>
         <nav v-if="route.path.startsWith('/portal')" class="nav-links">
-          <button class="nav-link" :class="{ active: route.path.startsWith('/portal/mcp') }" @click="router.push('/portal/mcp')">MCP 广场</button>
-          <button class="nav-link" :class="{ 'active-violet': route.path.startsWith('/portal/skills') }" @click="router.push('/portal/skills')">Skill 广场</button>
-          <button class="nav-link" :class="{ active: route.path === '/portal/playground' }" @click="router.push('/portal/playground')">AI 实验场</button>
-          <button class="nav-link" :class="{ active: route.path === '/portal/mine' }" @click="router.push('/portal/mine')">我的服务与凭证</button>
+          <button class="nav-link" :class="{ active: route.path.startsWith('/portal/mcp') }" @click="router.push('/portal/mcp')">{{ t('navMcp') }}</button>
+          <button class="nav-link" :class="{ 'active-violet': route.path.startsWith('/portal/skills') }" @click="router.push('/portal/skills')">{{ t('navSkill') }}</button>
+          <button class="nav-link" :class="{ active: route.path === '/portal/playground' }" @click="router.push('/portal/playground')">{{ t('navPlayground') }}</button>
+          <button class="nav-link" :class="{ active: route.path === '/portal/mine' }" @click="router.push('/portal/mine')">{{ t('navMine') }}</button>
           <button class="nav-link" :class="{ active: route.path.startsWith('/portal/process-center') }" @click="router.push('/portal/process-center')" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">
-            <span>流程中心</span>
+            <span>{{ t('navProcess') }}</span>
             <span v-if="myTodoCount > 0" style="background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;line-height:1.4">{{ myTodoCount }}</span>
           </button>
         </nav>
         <div v-else style="display:inline-flex;align-items:center;gap:8px;padding-left:10px;border-left:1px solid #e5e7eb">
-          <span class="badge badge-blue" style="font-size:11.5px;padding:3px 10px">管控运营中心 · 后台管理</span>
+          <span class="badge badge-blue" style="font-size:11.5px;padding:3px 10px">{{ t('consoleTitle') }}</span>
         </div>
       </div>
       <div class="topnav-right">
+        <select :value="currentLocale" @change="setLocale($event.target.value)" class="form-select" style="width:auto;height:30px;padding:0 8px;font-size:12px" title="Language / 语言">
+          <option v-for="loc in SUPPORTED_LOCALES" :key="loc.code" :value="loc.code">{{ loc.label }}</option>
+        </select>
         <button v-if="route.path.startsWith('/portal') && canAccessConsole" class="btn btn-outline btn-sm" @click="router.push(pendingOrders > 0 ? '/console/c04' : '/console/c02')">
-          进入管控台
+          {{ t('enterConsole') }}
           <span v-if="pendingOrders" class="badge badge-amber">{{ pendingOrders }}</span>
         </button>
-        <button v-else class="btn btn-outline btn-sm" @click="router.push('/portal/mcp')">← 返回智枢广场</button>
+        <button v-else class="btn btn-outline btn-sm" @click="router.push('/portal/mcp')">{{ t('backPortal') }}</button>
         <div style="position:relative">
           <button class="btn btn-outline btn-sm" style="position:relative;padding:5px 9px" title="站内消息通知" @click="toggleNotifications">
             🔔
@@ -78,7 +81,7 @@
             </div>
           </div>
         </div>
-        <button class="btn-link" style="color:#6b7280" @click="logout">退出登录</button>
+        <button class="btn-link" style="color:#6b7280;white-space:nowrap" @click="logout">{{ t('logout') }}</button>
       </div>
     </header>
     <RouterView :key="userVersion" />
@@ -93,6 +96,7 @@
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, toast, toastState } from "./api.js";
+import { t, currentLocale, setLocale, SUPPORTED_LOCALES } from "./i18n.js";
 
 const route = useRoute();
 const router = useRouter();
