@@ -110,7 +110,7 @@ export function renderS02(state, esc) {
     cli: `# 推荐：通过企业连接器 CLI 安装至 ~/.agents/skills/\necp skills add ${s.slug}\n\n# 或免 CLI 一键脚本安装\ncurl -fsSL http://127.0.0.1:3456/skills/install.sh | bash -s -- ${s.slug}`,
     ide: `# 1. 同步至项目目录（Cursor / Claude Code / Antigravity 自动识别）\nmkdir -p .cursor/skills/${shortName}\necp skills add ${s.slug} --target .cursor/skills/${shortName}\n\n# 2. 全局用户目录（所有本地 Agent 共享）\n# ~/.agents/skills/${shortName}/SKILL.md`,
     git: `# 从企业内网 Git 镜像仓库克隆并软链\ngit clone https://git.corp.internal/skills/${shortName}.git ~/.agents/skills/${shortName}`,
-    zip: `# 离线包信息\n文件名：${shortName}-${s.version}.zip\nSHA-256：${s.securityScan?.sha256 || "verified"}\n扫描状态：${s.securityScan?.engine || "磐舟引擎"} · ${s.securityScan?.promptInjectionRisk || "0 高危"}`,
+    zip: `# 离线包信息\n文件名：${shortName}-${s.version}.zip\nSHA-256：${s.securityScan?.sha256 || "verified"}\n扫描状态：${s.securityScan?.engine || "引擎"} · ${s.securityScan?.promptInjectionRisk || "0 高危"}`,
   };
 
   return `
@@ -127,7 +127,7 @@ export function renderS02(state, esc) {
               <h2 style="font-size:20px;color:#111827">${esc(s.nameCn)}</h2>
               <span class="badge badge-violet">${esc(s.version)}</span>
               ${s.official ? `<span class="badge badge-green">官方认证</span>` : ""}
-              <span class="badge badge-green">✓ 磐舟安全扫描 ${esc(s.securityScan?.promptInjectionRisk || "0 高危")}</span>
+              <span class="badge badge-green">✓ 安全扫描 ${esc(s.securityScan?.promptInjectionRisk || "0 高危")}</span>
             </div>
             <div style="font-size:12px;color:#6b7280">
               <span class="skill-slug">${esc(s.slug)}</span> &nbsp;|&nbsp; 编码：${s.skillCode} &nbsp;|&nbsp; ${esc(s.orgName)} (${esc(s.author)}) &nbsp;|&nbsp; 更新于 ${s.updatedAt} &nbsp;|&nbsp; ⬇ ${(s.installs || 0).toLocaleString()} 安装 &nbsp; ★ ${s.stars || 0} 收藏
@@ -207,7 +207,7 @@ export function renderS02(state, esc) {
           ` : `
             <div style="display:flex;flex-direction:column;gap:16px">
               <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:14px 16px">
-                <div style="font-weight:700;color:#065f46;margin-bottom:6px">✓ ${esc(s.securityScan?.engine || "磐舟 Skill 安全扫描引擎")} · 扫描通过</div>
+                <div style="font-weight:700;color:#065f46;margin-bottom:6px">✓ ${esc(s.securityScan?.engine || "Skill 安全扫描引擎")} · 扫描通过</div>
                 <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12px;color:#047857">
                   <div>Prompt 注入风险：<strong>${esc(s.securityScan?.promptInjectionRisk || "0 高危")}</strong></div>
                   <div>脚本命令检测：<strong>${esc(s.securityScan?.scriptRisk || "0 越权命令")}</strong></div>
@@ -272,7 +272,7 @@ export function renderC08(state, esc, statusBadge, renderConsoleShell) {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:12px">
       <div>
         <h2 style="font-size:20px">Skill 资产与生命周期管理（C08）</h2>
-        <div style="font-size:12px;color:#6b7280;margin-top:2px">统一治理企业内部 SKILL.md 资产、磐舟 Prompt 注入扫描、BPMN 2.0 审批流编排与多端分发（支持 MySQL 8.0 持久化）</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:2px">统一治理企业内部 SKILL.md 资产、Prompt 注入扫描、BPMN 2.0 审批流编排与多端分发（支持 MySQL 8.0 持久化）</div>
       </div>
       <div style="display:flex;gap:10px;align-items:center">
         <span class="badge ${state.bootstrap?.storageMode === "mysql" ? "badge-green" : "badge-blue"}" style="height:36px;padding:0 12px;font-size:12px">存储引擎：${state.bootstrap?.storageMode === "mysql" ? "MySQL 8.0 已连接" : "内置演示库（支持 MySQL 8.0）"}</span>
@@ -300,7 +300,7 @@ export function renderC08(state, esc, statusBadge, renderConsoleShell) {
 
     <div class="card">
       <table class="data-table">
-        <thead><tr><th>Skill 编码</th><th>技能名称 / @slug</th><th>分类</th><th>关联 MCP</th><th>磐舟扫描</th><th>安装 / 收藏</th><th>状态 / 上架</th><th>操作</th></tr></thead>
+        <thead><tr><th>Skill 编码</th><th>技能名称 / @slug</th><th>分类</th><th>关联 MCP</th><th>安全扫描</th><th>安装 / 收藏</th><th>状态 / 上架</th><th>操作</th></tr></thead>
         <tbody>
           ${list.map((s) => `
             <tr>
@@ -338,7 +338,7 @@ export function openPublishSkillModal({ state, api, esc, openModal, closeModal, 
   const defaultTemplate = `---\nname: finops-cost-optimizer\nslug: "@corp/finops-cost-optimizer"\nversion: 1.0.0\ndescription: 云资源成本分析与 FinOps 优化技能。\nrequired_mcps:\n  - M0060100045 (chart-visual-mcp)\n---\n\n# 云资源成本优化标准 SOP\n1. 拉取近 30 天低利用率主机与容器实例清单。\n2. 按部门与环境汇总闲置成本，过滤白名单压测资源。\n3. 调用智能图表处理 MCP 生成降本趋势柱状图与优化建议。`;
 
   openModal(`
-    <h3 style="font-size:17px;margin-bottom:14px">发布新 Skill 连接器（自动触发磐舟安全扫描）</h3>
+    <h3 style="font-size:17px;margin-bottom:14px">发布新 Skill 连接器（自动触发安全扫描）</h3>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="form-group"><label class="form-label">* Skill 语义化标识 (@org/slug)</label><input id="ns-slug" class="form-input" placeholder="@corp/finops-cost-optimizer" value="@corp/finops-cost-optimizer" /></div>
       <div class="form-group"><label class="form-label">* 业务分类</label>
@@ -363,7 +363,7 @@ export function openPublishSkillModal({ state, api, esc, openModal, closeModal, 
     </div>
     <div id="ns-bpmn-preview" style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:6px;padding:10px 12px;font-size:11.5px;color:#5b21b6;margin-bottom:14px">
       <strong>✦ 命中 BPMN 2.0 审批流：</strong>${esc(state.skillPreviewWf?.workflow?.name || "平台标准 Skill 安全扫描与发布审批流")}
-      <div id="ns-bpmn-branch" style="margin-top:3px;color:#6d28d9">当前路由分支：含 MCP 联动 → 磐舟扫描 → 机构管理员初审 → 技术安全复核 → 自动上架 Skill 广场</div>
+      <div id="ns-bpmn-branch" style="margin-top:3px;color:#6d28d9">当前路由分支：含 MCP 联动 → 安全扫描 → 机构管理员初审 → 技术安全复核 → 自动上架 Skill 广场</div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
       <button class="btn btn-secondary" id="ns-cancel">取消</button>
@@ -379,8 +379,8 @@ export function openPublishSkillModal({ state, api, esc, openModal, closeModal, 
       const br = document.getElementById("ns-bpmn-branch");
       if (br) {
         br.textContent = cnt > 0
-          ? `当前路由分支：含 ${cnt} 个 MCP 联动 → 磐舟扫描 → 机构管理员初审 → 技术安全复核 → 自动上架 Skill 广场`
-          : "当前路由分支：纯知识 SOP（无 MCP 联动）→ 磐舟扫描 → 机构审核单签 → 自动上架 Skill 广场";
+          ? `当前路由分支：含 ${cnt} 个 MCP 联动 → 安全扫描 → 机构管理员初审 → 技术安全复核 → 自动上架 Skill 广场`
+          : "当前路由分支：纯知识 SOP（无 MCP 联动）→ 安全扫描 → 机构审核单签 → 自动上架 Skill 广场";
       }
     };
   });

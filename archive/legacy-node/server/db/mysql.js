@@ -109,7 +109,7 @@ class MySQLAdapter {
             scriptRisk: scan.script_risk,
             sha256: scan.sha256,
             scannedAt: new Date(scan.scanned_at).toISOString().replace("T", " ").slice(0, 16),
-          } : { status: "PASSED", engine: "磐舟 Skill 安全扫描引擎 v3.2", promptInjectionRisk: "0 高危", scriptRisk: "0 越权命令", sha256: "verified", scannedAt: "2026-12-04 10:00" },
+          } : { status: "PASSED", engine: "Skill 安全扫描引擎 v3.2", promptInjectionRisk: "0 高危", scriptRisk: "0 越权命令", sha256: "verified", scannedAt: "2026-12-04 10:00" },
           files: skFiles,
         };
       });
@@ -156,7 +156,7 @@ class MySQLAdapter {
          ON DUPLICATE KEY UPDATE status=VALUES(status), sha256=VALUES(sha256)`,
         [
           scanId, sk.skillCode, sk.version, sk.securityScan.status || "PASSED",
-          sk.securityScan.engine || "磐舟 Skill 安全扫描引擎 v3.2",
+          sk.securityScan.engine || "Skill 安全扫描引擎 v3.2",
           sk.securityScan.promptInjectionRisk || "0 高危",
           sk.securityScan.scriptRisk || "0 越权命令",
           sk.securityScan.sha256 || "verified",

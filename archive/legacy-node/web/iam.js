@@ -97,7 +97,7 @@ export function renderA01(state, esc) {
           <div class="glass-cards">
             <div class="glass-card"><strong>MCP &amp; Skill 双引擎</strong><span>工具网关 · SKILL.md 分发</span></div>
             <div class="glass-card"><strong>三层零信任认证</strong><span>4A SSO · OAuth 2.1 · OBO</span></div>
-            <div class="glass-card"><strong>全链路安全审计</strong><span>磐舟扫描 · DLP · HITL</span></div>
+            <div class="glass-card"><strong>全链路安全审计</strong><span>安全扫描 · DLP · HITL</span></div>
           </div>
           <div style="font-size:11px;color:#94a3b8">© 2026 企业连接器平台 · 等保三级安全合规认证体系</div>
         </div>

@@ -1,0 +1,96 @@
+package com.corp.mcp.config;
+
+import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.UserSessionContext;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Strict JWT Bearer authentication filter for all /api/** endpoints.
+ * Unauthenticated or revoked requests receive HTTP 401 instead of falling back to a default user.
+ */
+@Component
+public class AuthSessionFilter extends OncePerRequestFilter {
+    private final UserSessionContext sessionContext;
+    private final IamMemoryStore iam;
+
+    public AuthSessionFilter(UserSessionContext sessionContext, IamMemoryStore iam) {
+        this.sessionContext = sessionContext;
+        this.iam = iam;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String path = request.getRequestURI();
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || isPublicPath(path)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        String token = extractToken(request);
+        try {
+            UserSessionContext.VerifiedToken verified = sessionContext.verifyToken(token);
+            if (verified == null) {
+                writeUnauthorized(response, "登录会话已失效或未认证，请重新登录");
+                return;
+            }
+            String uid = verified.userId();
+            Map<String, Object> matched = iam.listUsers().stream()
+                    .filter(u -> uid.equals(u.get("userId")))
+                    .findFirst().orElse(null);
+            if (matched == null) {
+                writeUnauthorized(response, "账户不存在或已被移除，请重新登录");
+                return;
+            }
+            String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
+            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                sessionContext.revokeByJti(verified.jti());
+                writeUnauthorized(response, "该账户已被冻结或销户，会话已终止");
+                return;
+            }
+            Map<String, Object> cur = new LinkedHashMap<>();
+            cur.put("userId", matched.get("userId"));
+            cur.put("name", matched.get("name"));
+            cur.put("phoneMasked", matched.get("phoneMasked"));
+            cur.put("orgCode", matched.get("orgId"));
+            cur.put("orgName", matched.get("orgName"));
+            cur.put("roles", matched.get("roles"));
+            sessionContext.setRequestContext(token, verified.jti(), cur);
+            chain.doFilter(request, response);
+        } finally {
+            sessionContext.clear();
+        }
+    }
+
+    private boolean isPublicPath(String path) {
+        if (path == null || !path.startsWith("/api/")) return true;
+        return "/api/v1/auth/login".equals(path)
+                || "/api/v1/auth/config".equals(path)
+                || "/api/v1/health".equals(path);
+    }
+
+    private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"" + message.replace("\"", "\\\"") + "\"}");
+    }
+
+    private String extractToken(HttpServletRequest req) {
+        String auth = req.getHeader("Authorization");
+        if (auth != null && auth.startsWith("Bearer ")) {
+            String t = auth.substring(7).trim();
+            if (!t.isBlank()) return t;
+        }
+        String alt = req.getHeader("X-Auth-Token");
+        return (alt != null && !alt.isBlank()) ? alt.trim() : null;
+    }
+}

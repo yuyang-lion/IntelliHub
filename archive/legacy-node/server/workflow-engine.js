@@ -220,9 +220,9 @@ async function executeServiceTask(node, inst, order, mcp, skill = null) {
     };
     comment = "4 步网关连通性自动探测全部通过 (总耗时 75ms)";
   } else if (node.serviceAction === "SECURITY_SCAN") {
-    comment = "磐舟代码与依赖安全扫描通过 (0 高危 / 0 中危漏洞)";
+    comment = "代码与依赖安全扫描通过 (0 高危 / 0 中危漏洞)";
   } else if (node.serviceAction === "SKILL_SECURITY_SCAN") {
-    comment = `磐舟 Skill 安全扫描引擎 v3.2 通过：0 Prompt 注入风险 / 0 越权脚本命令 / SHA256=${skill?.securityScan?.sha256 || "verified"}`;
+    comment = `Skill 安全扫描引擎 v3.2 通过：0 Prompt 注入风险 / 0 越权脚本命令 / SHA256=${skill?.securityScan?.sha256 || "verified"}`;
   } else if (node.serviceAction === "PUBLISH_SKILL_MARKET") {
     if (skill) {
       skill.status = "PUBLISHED";

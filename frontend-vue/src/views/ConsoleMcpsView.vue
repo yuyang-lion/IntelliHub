@@ -9,13 +9,14 @@
       </div>
     </div>
 
-    <div v-if="showCreate" class="card" style="margin-bottom:18px">
+    <div v-if="showCreate" class="card" style="margin-bottom:18px;border:1px solid #bfdbfe">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <strong style="font-size:15px;color:#0f3d8a">新增 MCP 服务（提交后自动匹配 BPMN 2.0 审批流程）</strong>
+        <strong style="font-size:15px;color:#0f3d8a">C02-F 新增 MCP 服务（分步向导 · 自动匹配 BPMN 2.0 审批流）</strong>
         <button class="btn btn-secondary btn-sm" @click="showCreate = false">收起</button>
       </div>
 
-      <div v-if="previewWf?.workflow" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+      <!-- 实时审批流预览条 -->
+      <div v-if="previewWf?.workflow" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">
         <div style="font-size:12px;color:#0f3d8a">
           <span class="badge badge-blue">命中 BPMN 2.0 审批流</span>
           <strong style="margin-left:6px">{{ previewWf.workflow.name }} (v{{ previewWf.workflow.version }})</strong>
@@ -25,34 +26,118 @@
         <button class="btn btn-outline btn-sm" @click="router.push('/console/c07')">调整流程 →</button>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
-        <div class="form-group">
-          <label class="form-label">* 所属应用</label>
-          <select v-model="form.appCode" class="form-select" @change="refreshPreview">
-            <option v-for="a in apps" :key="a.appCode" :value="a.appCode">{{ a.appCode }} · {{ a.appName }}</option>
-          </select>
+      <!-- 分步指示器 -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">
+        <button v-for="(label, idx) in stepLabels" :key="idx" @click="step = idx + 1"
+                style="padding:10px 12px;border-radius:8px;border:1px solid;text-align:left;cursor:pointer;font-size:12.5px"
+                :style="{
+                  background: step === idx + 1 ? '#eff6ff' : '#f8fafc',
+                  borderColor: step === idx + 1 ? '#2563eb' : '#e5e7eb',
+                  color: step === idx + 1 ? '#1d4ed8' : '#4b5563',
+                  fontWeight: step === idx + 1 ? 600 : 400
+                }">
+          <span style="margin-right:6px">{{ idx + 1 }}.</span>{{ label }}
+        </button>
+      </div>
+
+      <!-- Step 1: 基本信息与分类 -->
+      <div v-if="step === 1">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+          <div class="form-group">
+            <label class="form-label">* 所属应用</label>
+            <select v-model="form.appCode" class="form-select" @change="refreshPreview">
+              <option v-for="a in apps" :key="a.appCode" :value="a.appCode">{{ a.appCode }} · {{ a.appName }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">* 能力分类</label>
+            <select v-model="form.categoryId" class="form-select" @change="refreshPreview">
+              <option value="ai">AI 智能与大模型</option>
+              <option value="security">安全与风控合规</option>
+              <option value="office">智慧办公协同</option>
+              <option value="bigdata">大数据与洞察</option>
+              <option value="marketing">业务与营销支撑</option>
+              <option value="ops">运维与可观测</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">* MCP 英文名</label><input v-model="form.nameEn" class="form-input" placeholder="如：crm-insight-mcp" /></div>
         </div>
-        <div class="form-group"><label class="form-label">* MCP 英文名</label><input v-model="form.nameEn" class="form-input" placeholder="如：crm-insight-mcp" /></div>
-        <div class="form-group"><label class="form-label">* MCP 中文名</label><input v-model="form.nameCn" class="form-input" placeholder="如：客户洞察分析 MCP" /></div>
-      </div>
-
-      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
-        <span class="form-label" style="margin:0">* 调用模式：</span>
-        <button class="pill" :class="{ active: form.invokeMode === 'REMOTE' }" @click="form.invokeMode = 'REMOTE'; refreshPreview()">Remote 远程网关</button>
-        <button class="pill" :class="{ active: form.invokeMode === 'LOCAL' }" @click="form.invokeMode = 'LOCAL'; refreshPreview()">Local 本地制品</button>
-        <button class="btn btn-outline btn-sm" style="margin-left:auto" @click="probeTools">⚡ 自动探测后端 Tools</button>
-      </div>
-
-      <div v-if="form.tools.length" style="margin-bottom:12px">
-        <div v-for="t in form.tools" :key="t.toolName" style="padding:8px 12px;background:#f8fafc;border-radius:6px;margin-bottom:6px;display:flex;justify-content:space-between;font-size:12px">
-          <span><strong>{{ t.toolCnName }}</strong> (<code>{{ t.toolName }}</code>) — {{ t.desc }}</span>
-          <span class="badge" :class="t.riskLevel === 'HIGH_RISK' ? 'badge-red' : 'badge-green'">{{ t.riskLevel }}</span>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px">
+          <div class="form-group"><label class="form-label">* MCP 中文名</label><input v-model="form.nameCn" class="form-input" placeholder="如：客户洞察分析 MCP" /></div>
+          <div class="form-group"><label class="form-label">能力简介</label><input v-model="form.summary" class="form-input" placeholder="简述服务能力、适用场景与安全边界..." /></div>
         </div>
       </div>
 
-      <div style="display:flex;justify-content:flex-end;gap:10px">
-        <button class="btn btn-secondary" @click="submitMcp('DRAFT')">保存草稿</button>
-        <button class="btn btn-primary" @click="submitMcp('SUBMIT')">提交并触发 BPMN 审批 →</button>
+      <!-- Step 2: 接入模式与 Remote / Local 配置 -->
+      <div v-else-if="step === 2">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+          <span class="form-label" style="margin:0">* 调用模式：</span>
+          <button class="pill" :class="{ active: form.invokeMode === 'REMOTE' }" @click="form.invokeMode = 'REMOTE'; refreshPreview()">Remote 远程网关 (Streamable HTTP / SSE)</button>
+          <button class="pill" :class="{ active: form.invokeMode === 'LOCAL' }" @click="form.invokeMode = 'LOCAL'; refreshPreview()">Local 本地制品 (Stdio Zip 包)</button>
+        </div>
+
+        <template v-if="form.invokeMode === 'REMOTE'">
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px">
+            <div class="form-group"><label class="form-label">* 后端 MCP Endpoint</label><input v-model="form.endpoint" class="form-input" /></div>
+            <div class="form-group"><label class="form-label">超时时间 (ms)</label><input v-model.number="form.timeoutMs" type="number" class="form-input" /></div>
+            <div class="form-group"><label class="form-label">最大 QPS 限流</label><input v-model.number="form.maxQps" type="number" class="form-input" /></div>
+          </div>
+        </template>
+
+        <template v-else>
+          <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:14px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <strong style="font-size:13px;color:#0369a1">📦 Local 本地制品包与安全扫描配置</strong>
+              <button class="btn btn-outline btn-sm" @click="mockUploadArtifact">⬆ 模拟上传 Zip 制品并触发扫描</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="form-group" style="margin-bottom:4px">
+                <label class="form-label">制品包文件名</label>
+                <input v-model="form.artifact.fileName" class="form-input" />
+              </div>
+              <div class="form-group" style="margin-bottom:4px">
+                <label class="form-label">包体积</label>
+                <input v-model="form.artifact.size" class="form-input" />
+              </div>
+              <div class="form-group" style="margin-bottom:4px">
+                <label class="form-label">SHA-256 摘要</label>
+                <input v-model="form.artifact.sha256" class="form-input" style="font-family:monospace" />
+              </div>
+              <div class="form-group" style="margin-bottom:4px">
+                <label class="form-label">安全扫描报告结论</label>
+                <input v-model="form.artifact.scanStatus" class="form-input" />
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Step 3: 工具探测与提交审批 -->
+      <div v-else>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <span style="font-size:13px;color:#4b5563">探测或声明当前 MCP 暴露的 Tools（若包含 <code>HIGH_RISK</code> 工具将自动路由高危双人会签分支）</span>
+          <button class="btn btn-outline btn-sm" @click="probeTools">⚡ 自动探测后端 Tools</button>
+        </div>
+        <div v-if="form.tools.length" style="margin-bottom:12px">
+          <div v-for="t in form.tools" :key="t.toolName" style="padding:8px 12px;background:#f8fafc;border-radius:6px;margin-bottom:6px;display:flex;justify-content:space-between;font-size:12px">
+            <span><strong>{{ t.toolCnName }}</strong> (<code>{{ t.toolName }}</code>) — {{ t.desc }}</span>
+            <span class="badge" :class="t.riskLevel === 'HIGH_RISK' ? 'badge-red' : 'badge-green'">{{ t.riskLevel }}</span>
+          </div>
+        </div>
+        <div v-else style="padding:14px;background:#f8fafc;border-radius:8px;font-size:12.5px;color:#6b7280;margin-bottom:12px">
+          尚未探测 Tools，点击右上角「自动探测后端 Tools」或直接提交将自动生成默认工具契约。
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #f3f4f6">
+        <div style="display:flex;gap:8px">
+          <button v-if="step > 1" class="btn btn-secondary btn-sm" @click="step--">← 上一步</button>
+          <button v-if="step < 3" class="btn btn-outline btn-sm" @click="step++">下一步 →</button>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-secondary" @click="submitMcp('DRAFT')">保存草稿</button>
+          <button class="btn btn-primary" @click="submitMcp('SUBMIT')">提交并触发 BPMN 审批 →</button>
+        </div>
       </div>
     </div>
 
@@ -63,7 +148,7 @@
           <tr v-for="m in mcps" :key="m.mcpCode">
             <td><code>{{ m.mcpCode }}</code></td>
             <td><strong>{{ m.nameCn }}</strong><div style="font-size:11px;color:#9ca3af">{{ m.nameEn }}</div></td>
-            <td>{{ m.invokeMode }}</td>
+            <td><span class="badge" :class="m.invokeMode === 'LOCAL' ? 'badge-violet' : 'badge-blue'">{{ m.invokeMode }}</span></td>
             <td><span class="badge" :class="m.status === 'PUBLISHED' ? 'badge-green' : m.status === 'PUBLISHING' ? 'badge-amber' : 'badge-blue'">{{ m.status }}</span></td>
             <td><span class="badge" :class="m.marketStatus === 'LISTED' ? 'badge-green' : 'badge-gray'">{{ m.marketStatus === 'LISTED' ? '已上架' : '未上架' }}</span></td>
             <td>
@@ -89,8 +174,27 @@ const router = useRouter();
 const mcps = ref([]);
 const apps = ref([]);
 const showCreate = ref(false);
+const step = ref(1);
+const stepLabels = ["基本信息与能力分类", "接入模式与 Remote/Local 配置", "工具探测与提交审批"];
 const previewWf = ref(null);
-const form = reactive({ appCode: "00601001", nameEn: "", nameCn: "", invokeMode: "REMOTE", endpoint: "https://new-mcp.app.corp.internal:8443/mcp", tools: [] });
+const form = reactive({
+  appCode: "00601001",
+  categoryId: "ai",
+  nameEn: "",
+  nameCn: "",
+  summary: "",
+  invokeMode: "REMOTE",
+  endpoint: "https://new-mcp.app.corp.internal:8443/mcp",
+  timeoutMs: 15000,
+  maxQps: 300,
+  artifact: {
+    fileName: "local-mcp-bundle-v1.0.0.zip",
+    size: "2.12 MB",
+    sha256: "e8f9a1c34d89b720...91a4",
+    scanStatus: "安全扫描通过 (0高危)",
+  },
+  tools: [],
+});
 
 async function load() {
   const [mRes, aRes] = await Promise.all([api("/api/v1/console/mcps"), api("/api/v1/console/orgs-apps")]);
@@ -99,6 +203,7 @@ async function load() {
 }
 
 async function openCreate() {
+  step.value = 1;
   showCreate.value = true;
   await refreshPreview();
 }
@@ -106,8 +211,17 @@ async function openCreate() {
 async function refreshPreview() {
   previewWf.value = await api("/api/v1/workflows/preview-match", {
     method: "POST",
-    body: { appCode: form.appCode, invokeMode: form.invokeMode },
+    body: { appCode: form.appCode, categoryId: form.categoryId, invokeMode: form.invokeMode },
   }).catch(() => null);
+}
+
+function mockUploadArtifact() {
+  const base = form.nameEn || "custom-local-mcp";
+  form.artifact.fileName = `${base}-v1.0.0.zip`;
+  form.artifact.size = "2.36 MB";
+  form.artifact.sha256 = "f4a29c81d7e031b9...6e2a";
+  form.artifact.scanStatus = "安全扫描通过 (0高危 · 0越权命令)";
+  toast("✓ 制品包已上传并通过代码安全扫描");
 }
 
 async function probeTools() {
@@ -117,7 +231,9 @@ async function probeTools() {
 }
 
 async function submitMcp(action) {
-  const r = await api("/api/v1/console/mcps", { method: "POST", body: { ...form, action } });
+  const payload = { ...form, action };
+  if (form.invokeMode !== "LOCAL") delete payload.artifact;
+  const r = await api("/api/v1/console/mcps", { method: "POST", body: payload });
   toast(r.message);
   showCreate.value = false;
   form.tools = [];

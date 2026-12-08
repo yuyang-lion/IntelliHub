@@ -263,7 +263,7 @@ echo "[ECP] Done! Restart Cursor / Claude Code / Antigravity to activate \${SLUG
       boundMcps: body.boundMcps || [],
       securityScan: {
         status: "PASSED",
-        engine: "磐舟 Skill 安全扫描引擎 v3.2",
+        engine: "Skill 安全扫描引擎 v3.2",
         promptInjectionRisk: "0 高危",
         scriptRisk: "0 越权命令",
         sha256: `${digest.slice(0, 16)}...${digest.slice(-4)}`,
@@ -287,7 +287,7 @@ echo "[ECP] Done! Restart Cursor / Claude Code / Antigravity to activate \${SLUG
         orgCode: CURRENT_USER.orgCode,
         status: "PENDING",
         createdAt: new Date().toISOString().replace("T", " ").slice(0, 16),
-        reason: `已完成磐舟 Skill 安全扫描（0 高危 · SHA256: ${newSkill.securityScan.sha256}），申请上架至企业 Skill 广场。`,
+        reason: `已完成Skill 安全扫描（0 高危 · SHA256: ${newSkill.securityScan.sha256}），申请上架至企业 Skill 广场。`,
       };
       db.orders.unshift(order);
       const wfRun = await startWorkflowForSkillOrder({ skill: newSkill, order, user: CURRENT_USER, triggerEvent: "SKILL_PUBLISH" });
@@ -313,7 +313,7 @@ echo "[ECP] Done! Restart Cursor / Claude Code / Antigravity to activate \${SLUG
         title: `Skill 发布与安全扫描审核 · ${sk.nameCn}`, skillCode: code, mcpCode: code,
         applicantId: "u_provider_demo", applicantName: CURRENT_USER.name, orgCode: "00601",
         status: "PENDING", createdAt: new Date().toISOString().replace("T", " ").slice(0, 16),
-        reason: "磐舟安全扫描 0 高危，申请上架至 Skill 广场。",
+        reason: "安全扫描 0 高危，申请上架至 Skill 广场。",
       };
       db.orders.unshift(order);
       const wfRun = await startWorkflowForSkillOrder({ skill: sk, order, user: CURRENT_USER, triggerEvent: "SKILL_PUBLISH" });

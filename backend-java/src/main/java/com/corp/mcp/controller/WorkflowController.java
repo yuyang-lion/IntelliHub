@@ -9,6 +9,7 @@ import com.corp.mcp.mapper.WfProcessInstanceMapper;
 import com.corp.mcp.service.BpmnTemplates;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.UserSessionContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,15 +25,25 @@ public class WorkflowController {
     private final WfProcessInstanceMapper instanceMapper;
     private final BpmnWorkflowEngine engine;
     private final IamMemoryStore iam;
+    private final UserSessionContext sessionContext;
 
     public WorkflowController(WfProcessDefMapper defMapper,
                               WfProcessInstanceMapper instanceMapper,
                               BpmnWorkflowEngine engine,
-                              IamMemoryStore iam) {
+                              IamMemoryStore iam,
+                              UserSessionContext sessionContext) {
         this.defMapper = defMapper;
         this.instanceMapper = instanceMapper;
         this.engine = engine;
         this.iam = iam;
+        this.sessionContext = sessionContext;
+    }
+
+    private boolean canManageWorkflow(String scopeType) {
+        if ("USER".equalsIgnoreCase(scopeType)) {
+            return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER");
+        }
+        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN");
     }
 
     private Map<String, Object> toDto(WfProcessDef w, List<WfProcessInstance> running) {
@@ -96,7 +107,7 @@ public class WorkflowController {
         Map<String, Object> match = engine.matchWorkflow(
                 (String) body.get("appCode"),
                 (String) body.get("categoryId"),
-                (String) iam.currentUser.get("userId"),
+                sessionContext.getCurrentUserId(iam),
                 (String) body.get("triggerEvent")
         );
         WfProcessDef wf = (WfProcessDef) match.get("workflow");
@@ -114,6 +125,10 @@ public class WorkflowController {
 
     @PostMapping("/api/v1/workflows")
     public ResponseEntity<?> create(@RequestBody Map<String, Object> body) {
+        String scopeType = body.get("scopeType") != null ? String.valueOf(body.get("scopeType")) : "USER";
+        if (!canManageWorkflow(scopeType)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权创建该作用域的审批流程"));
+        }
         String xml = (String) body.get("bpmnXml");
         String cloneId = (String) body.get("cloneFromId");
         if ((xml == null || xml.isBlank()) && cloneId != null && !cloneId.isBlank()) {
@@ -124,9 +139,8 @@ public class WorkflowController {
             xml = BpmnTemplates.byTemplate((String) body.get("template"));
         }
 
-        String scopeType = body.get("scopeType") != null ? String.valueOf(body.get("scopeType")) : "USER";
-        String userId = String.valueOf(iam.currentUser.get("userId"));
-        String userName = String.valueOf(iam.currentUser.get("name"));
+        String userId = sessionContext.getCurrentUserId(iam);
+        String userName = sessionContext.getCurrentUserName(iam);
         String scopeId = body.get("scopeId") != null ? String.valueOf(body.get("scopeId"))
                 : ("GLOBAL".equals(scopeType) ? "ALL" : "ORG".equals(scopeType) ? "00601" : userId);
         String scopeLabel = "GLOBAL".equals(scopeType) ? "平台全局"
@@ -162,6 +176,10 @@ public class WorkflowController {
     public ResponseEntity<?> update(@PathVariable String id, @RequestBody Map<String, Object> body) {
         WfProcessDef wf = defMapper.selectById(id);
         if (wf == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "流程不存在"));
+        String targetScope = body.get("scopeType") != null ? String.valueOf(body.get("scopeType")) : wf.getScopeType();
+        if (!canManageWorkflow(targetScope)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权编辑该审批流程"));
+        }
         if (body.get("name") != null) wf.setName(String.valueOf(body.get("name")));
         if (body.get("description") != null) wf.setDescription(String.valueOf(body.get("description")));
         if (body.get("scopeType") != null) wf.setScopeType(String.valueOf(body.get("scopeType")));
@@ -181,6 +199,9 @@ public class WorkflowController {
     public ResponseEntity<?> setDefault(@PathVariable String id) {
         WfProcessDef wf = defMapper.selectById(id);
         if (wf == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "流程不存在"));
+        if (!canManageWorkflow(wf.getScopeType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台或机构管理员可设置默认审批流"));
+        }
         defMapper.update(null, new LambdaUpdateWrapper<WfProcessDef>()
                 .eq(WfProcessDef::getScopeType, wf.getScopeType())
                 .eq(WfProcessDef::getScopeId, wf.getScopeId())
@@ -196,8 +217,11 @@ public class WorkflowController {
     public ResponseEntity<?> publish(@PathVariable String id, @RequestBody(required = false) Map<String, Object> body) {
         WfProcessDef wf = defMapper.selectById(id);
         if (wf == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "流程不存在"));
-        String xml = (body != null && body.get("bpmnXml") != null) ? String.valueOf(body.get("bpmnXml")) : wf.getBpmnXml();
         String scopeType = (body != null && body.get("scopeType") != null) ? String.valueOf(body.get("scopeType")) : wf.getScopeType();
+        if (!canManageWorkflow(scopeType)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权发布该作用域的审批流程"));
+        }
+        String xml = (body != null && body.get("bpmnXml") != null) ? String.valueOf(body.get("bpmnXml")) : wf.getBpmnXml();
 
         Map<String, Object> check = engine.validateXml(xml, scopeType);
         if (!Boolean.TRUE.equals(check.get("valid"))) {

@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS `connector_skill_file` (
   UNIQUE KEY `uk_skill_ver_path` (`skill_code`, `version`, `file_path`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Skill 目录与文件内容表';
 
--- 7. Skill 磐舟安全扫描报告表
+-- 7. Skill 安全扫描报告表
 CREATE TABLE IF NOT EXISTS `connector_skill_scan` (
   `scan_id`               VARCHAR(32)  NOT NULL,
   `skill_code`            VARCHAR(24)  NOT NULL,

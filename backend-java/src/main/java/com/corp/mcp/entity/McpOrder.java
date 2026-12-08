@@ -21,6 +21,13 @@ public class McpOrder {
     private String impactedAppsJson;
     private String probeReportJson;
     private String createdAt;
+    private String securityLevel;
+    private String readUserIdsJson;
+    private String flowStatus;
+    private Boolean firstNodeApproved;
+    private String endedAt;
+    private String transferredToId;
+    private String transferredToName;
 
     public String getOrderNo() { return orderNo; }
     public void setOrderNo(String orderNo) { this.orderNo = orderNo; }
@@ -52,4 +59,18 @@ public class McpOrder {
     public void setProbeReportJson(String probeReportJson) { this.probeReportJson = probeReportJson; }
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
+    public String getSecurityLevel() { return securityLevel; }
+    public void setSecurityLevel(String securityLevel) { this.securityLevel = securityLevel; }
+    public String getReadUserIdsJson() { return readUserIdsJson; }
+    public void setReadUserIdsJson(String readUserIdsJson) { this.readUserIdsJson = readUserIdsJson; }
+    public String getFlowStatus() { return flowStatus; }
+    public void setFlowStatus(String flowStatus) { this.flowStatus = flowStatus; }
+    public Boolean getFirstNodeApproved() { return firstNodeApproved; }
+    public void setFirstNodeApproved(Boolean firstNodeApproved) { this.firstNodeApproved = firstNodeApproved; }
+    public String getEndedAt() { return endedAt; }
+    public void setEndedAt(String endedAt) { this.endedAt = endedAt; }
+    public String getTransferredToId() { return transferredToId; }
+    public void setTransferredToId(String transferredToId) { this.transferredToId = transferredToId; }
+    public String getTransferredToName() { return transferredToName; }
+    public void setTransferredToName(String transferredToName) { this.transferredToName = transferredToName; }
 }

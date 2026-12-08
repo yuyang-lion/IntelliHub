@@ -34,6 +34,7 @@ public class McpService {
     private String summary;
     private String usageMd;
     private String toolsJson;
+    private String artifactJson;
     private String updatedAt;
 
     public String getMcpCode() { return mcpCode; }
@@ -92,6 +93,8 @@ public class McpService {
     public void setUsageMd(String usageMd) { this.usageMd = usageMd; }
     public String getToolsJson() { return toolsJson; }
     public void setToolsJson(String toolsJson) { this.toolsJson = toolsJson; }
+    public String getArtifactJson() { return artifactJson; }
+    public void setArtifactJson(String artifactJson) { this.artifactJson = artifactJson; }
     public String getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
 }

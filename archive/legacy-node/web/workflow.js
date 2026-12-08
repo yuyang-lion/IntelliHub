@@ -153,7 +153,7 @@ export function renderC07List(state, esc, renderConsoleShell) {
             <strong style="font-size:13px;color:#5b21b6">模板 4 · Skill 安全发布流</strong>
             <span class="badge badge-violet">Skill 专用</span>
           </div>
-          <div style="font-size:12px;color:#6b7280;margin-bottom:10px">磐舟 Prompt/脚本自动扫描 → 含 MCP 联动分流（双审/单签）→ 自动上架 Skill 广场</div>
+          <div style="font-size:12px;color:#6b7280;margin-bottom:10px">Prompt/脚本自动扫描 → 含 MCP 联动分流（双审/单签）→ 自动上架 Skill 广场</div>
           <button class="btn-link" style="color:#7c3aed" data-wf-tpl="SKILL_STANDARD">基于此模板创建 Skill 流程 →</button>
         </div>
       </div>
@@ -415,10 +415,10 @@ export async function mountBpmnDesigner(state, ctx) {
           <label class="form-label">内置自动执行动作 (mcp:serviceAction)</label>
           <select id="pp-svc-act" class="form-select">
             <option value="GATEWAY_PROBE" ${act === "GATEWAY_PROBE" ? "selected" : ""}>4步网关连通性自动探测 (GATEWAY_PROBE)</option>
-            <option value="SECURITY_SCAN" ${act === "SECURITY_SCAN" ? "selected" : ""}>Local 制品磐舟安全扫描 (SECURITY_SCAN)</option>
+            <option value="SECURITY_SCAN" ${act === "SECURITY_SCAN" ? "selected" : ""}>Local 制品安全扫描 (SECURITY_SCAN)</option>
             <option value="SYNC_GATEWAY" ${act === "SYNC_GATEWAY" ? "selected" : ""}>自动编译路由并同步网关上架 (SYNC_GATEWAY)</option>
             <option value="PUBLISH_MARKET" ${act === "PUBLISH_MARKET" ? "selected" : ""}>自动上架至 MCP 广场 (PUBLISH_MARKET)</option>
-            <option value="SKILL_SECURITY_SCAN" ${act === "SKILL_SECURITY_SCAN" ? "selected" : ""}>✦ 磐舟 Skill Prompt 注入与脚本扫描 (SKILL_SECURITY_SCAN)</option>
+            <option value="SKILL_SECURITY_SCAN" ${act === "SKILL_SECURITY_SCAN" ? "selected" : ""}>✦ Skill Prompt 注入与脚本扫描 (SKILL_SECURITY_SCAN)</option>
             <option value="PUBLISH_SKILL_MARKET" ${act === "PUBLISH_SKILL_MARKET" ? "selected" : ""}>✦ 自动上架至 Skill 广场 (PUBLISH_SKILL_MARKET)</option>
             <option value="NOTIFY_WEBHOOK" ${act === "NOTIFY_WEBHOOK" ? "selected" : ""}>发送企微/邮件审批通知 (NOTIFY_WEBHOOK)</option>
           </select>

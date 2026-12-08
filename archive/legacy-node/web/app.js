@@ -971,7 +971,7 @@ function renderC02F() {
           <div class="form-group"><label class="form-label">* 开发语言与版本</label><input class="form-input" value="Python 3.11 / Node 22" /></div>
           <div class="form-group"><label class="form-label">* 制品版本号</label><input class="form-input" value="v1.0.0" /></div>
         </div>
-        <div style="padding:12px;background:#fef9e7;border:1px solid #fde68a;border-radius:6px;font-size:12px;color:#92400e">安全准入要求：Local 模式制品包（.zip ≤ 200MB）必须附带磐舟等可信平台代码安全扫描报告（0 高危漏洞）方可提交审核。</div>
+        <div style="padding:12px;background:#fef9e7;border:1px solid #fde68a;border-radius:6px;font-size:12px;color:#92400e">安全准入要求：Local 模式制品包（.zip ≤ 200MB）必须附带等可信平台代码安全扫描报告（0 高危漏洞）方可提交审核。</div>
       </div>`}
   `);
 }

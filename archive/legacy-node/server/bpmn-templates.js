@@ -319,7 +319,7 @@ export const BPMN_XML_SKILL_PUBLISH = `<?xml version="1.0" encoding="UTF-8"?>
     <bpmn:startEvent id="Start_Skill" name="Skill 提交发布">
       <bpmn:outgoing>SF_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:serviceTask id="Task_SkillScan" name="磐舟 Skill 安全扫描" mcp:serviceAction="SKILL_SECURITY_SCAN">
+    <bpmn:serviceTask id="Task_SkillScan" name="Skill 安全扫描" mcp:serviceAction="SKILL_SECURITY_SCAN">
       <bpmn:incoming>SF_1</bpmn:incoming>
       <bpmn:outgoing>SF_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -479,7 +479,7 @@ export const INITIAL_WORKFLOWS = [
     id: "WF_SKILL_GLOBAL_001",
     processKey: "wf_skill_global_publish",
     name: "平台标准 Skill 安全扫描与发布审批流",
-    description: "Skill 提交发布后自动执行磐舟 Prompt 注入与脚本 AST 安全扫描，含 MCP 联动时强制加签技术安全复核，通过后自动同步上架至 Skill 广场。",
+    description: "Skill 提交发布后自动执行Prompt 注入与脚本 AST 安全扫描，含 MCP 联动时强制加签技术安全复核，通过后自动同步上架至 Skill 广场。",
     scopeType: "GLOBAL",
     scopeId: "ALL",
     scopeLabel: "平台全局 · Skill 默认",
@@ -487,7 +487,7 @@ export const INITIAL_WORKFLOWS = [
     version: 1,
     isDefault: true,
     status: "ACTIVE",
-    chainPreview: "磐舟安全扫描 → [含 MCP 联动?] → 机构管理员初审 → 技术安全复核 → 自动上架 Skill 广场",
+    chainPreview: "安全扫描 → [含 MCP 联动?] → 机构管理员初审 → 技术安全复核 → 自动上架 Skill 广场",
     bpmnXml: BPMN_XML_SKILL_PUBLISH,
     createdBy: "u_zhangwei",
     createdByName: "张伟",
@@ -562,12 +562,12 @@ export const INITIAL_TASK_LOGS = [
     instanceId: "WFI20261204003",
     orderNo: "SKP20261204003",
     nodeId: "Task_SkillScan",
-    nodeName: "磐舟 Skill 安全扫描",
+    nodeName: "Skill 安全扫描",
     nodeType: "ServiceTask",
     assigneeId: "SYSTEM",
     assigneeName: "系统自动任务 (SKILL_SECURITY_SCAN)",
     decision: "AUTO_PASS",
-    comment: "磐舟 Skill 安全扫描引擎 v3.2 通过：0 Prompt 注入风险 / 0 越权脚本命令 / 0 硬编码密钥",
+    comment: "Skill 安全扫描引擎 v3.2 通过：0 Prompt 注入风险 / 0 越权脚本命令 / 0 硬编码密钥",
     createdAt: "2026-12-04 14:05:04",
   },
 ];

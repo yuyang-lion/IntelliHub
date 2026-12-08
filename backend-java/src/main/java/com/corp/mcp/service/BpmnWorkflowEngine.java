@@ -316,6 +316,85 @@ public class BpmnWorkflowEngine {
         return Map.of("instance", inst, "workflow", wf, "matchedBy", match.get("matchedBy"));
     }
 
+    public static final String STANDARD_SUBSCRIBE_BPMN_XML = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                              xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                              xmlns:mcp="http://corp.internal/schema/mcp-bpmn"
+                              id="Defs_Subscribe_Std" targetNamespace="http://corp.internal/bpmn">
+              <bpmn:process id="Proc_Subscribe_TwoStage" name="正式授权标准两级审批流" isExecutable="true">
+                <bpmn:startEvent id="StartEvent_1" name="发起申请">
+                  <bpmn:outgoing>Flow_1</bpmn:outgoing>
+                </bpmn:startEvent>
+                <bpmn:userTask id="Task_OrgReview" name="机构管理员初审" mcp:assigneeType="ROLE" mcp:assigneeValue="ORG_ADMIN" mcp:enforceSoD="true">
+                  <bpmn:incoming>Flow_1</bpmn:incoming>
+                  <bpmn:outgoing>Flow_2</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:userTask id="Task_TechReview" name="技术安全复核" mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER" mcp:enforceSoD="true">
+                  <bpmn:incoming>Flow_2</bpmn:incoming>
+                  <bpmn:outgoing>Flow_3</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:endEvent id="EndEvent_1" name="签发正式凭证">
+                  <bpmn:incoming>Flow_3</bpmn:incoming>
+                </bpmn:endEvent>
+                <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_OrgReview"/>
+                <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_OrgReview" targetRef="Task_TechReview"/>
+                <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_TechReview" targetRef="EndEvent_1"/>
+              </bpmn:process>
+              <bpmndi:BPMNDiagram id="Diag_Sub_1">
+                <bpmndi:BPMNPlane id="Plane_Sub_1" bpmnElement="Proc_Subscribe_TwoStage">
+                  <bpmndi:BPMNShape id="S_Start" bpmnElement="StartEvent_1"><dc:Bounds x="80" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_Org" bpmnElement="Task_OrgReview"><dc:Bounds x="180" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_Tech" bpmnElement="Task_TechReview"><dc:Bounds x="380" y="80" width="130" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_End" bpmnElement="EndEvent_1"><dc:Bounds x="580" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNEdge id="E_1" bpmnElement="Flow_1"><di:waypoint x="116" y="120"/><di:waypoint x="180" y="120"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_2" bpmnElement="Flow_2"><di:waypoint x="310" y="120"/><di:waypoint x="380" y="120"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_3" bpmnElement="Flow_3"><di:waypoint x="510" y="120"/><di:waypoint x="580" y="120"/></bpmndi:BPMNEdge>
+                </bpmndi:BPMNPlane>
+              </bpmndi:BPMNDiagram>
+            </bpmn:definitions>
+            """;
+
+    public void startStandardSubscribeWorkflow(McpService mcp, McpOrder order) {
+        BpmnGraph graph = parseXml(STANDARD_SUBSCRIBE_BPMN_XML);
+        WfProcessInstance inst = new WfProcessInstance();
+        inst.setInstanceId("WFI" + System.currentTimeMillis() % 100000000);
+        inst.setOrderNo(order.getOrderNo());
+        inst.setMcpCode(order.getMcpCode());
+        inst.setProcessDefId("wf_subscribe_std");
+        inst.setProcessName("正式授权标准两级审批流");
+        inst.setProcessVersion(1);
+        inst.setBpmnXmlSnapshot(STANDARD_SUBSCRIBE_BPMN_XML);
+        inst.setCurrentNodeIds("[\"Task_OrgReview\"]");
+        inst.setCompletedNodeIds("[\"StartEvent_1\"]");
+        inst.setRejectedNodeIds("[]");
+        inst.setContextJson("{}");
+        inst.setStatus("RUNNING");
+        inst.setStartedAt(LocalDateTime.now());
+        instanceMapper.insert(inst);
+    }
+
+    public boolean resetForResubmit(McpOrder order, McpService mcp) {
+        WfProcessInstance inst = instanceMapper.selectOne(new LambdaQueryWrapper<WfProcessInstance>()
+                .eq(WfProcessInstance::getOrderNo, order.getOrderNo()));
+        if (inst == null) return false;
+        BpmnGraph graph = parseXml(inst.getBpmnXmlSnapshot());
+        BpmnNode start = graph.nodes.values().stream().filter(n -> "StartEvent".equals(n.type)).findFirst().orElse(null);
+        inst.setStatus("RUNNING");
+        inst.setCurrentNodeIds("[]");
+        inst.setCompletedNodeIds("[]");
+        inst.setRejectedNodeIds("[]");
+        inst.setEndedAt(null);
+        instanceMapper.updateById(inst);
+        if (start != null) {
+            Map<String, Object> ctx = fromJsonMap(inst.getContextJson());
+            advanceFromNodes(List.of(start.id), graph, inst, order, mcp, ctx);
+        }
+        return true;
+    }
+
     public Map<String, Object> advanceUserTask(McpOrder order, McpService mcp, String decision, String comment,
                                                String actorId, String actorName, boolean setFeatured) {
         WfProcessInstance inst = instanceMapper.selectOne(new LambdaQueryWrapper<WfProcessInstance>()
@@ -359,11 +438,11 @@ public class BpmnWorkflowEngine {
             order.setStatus("REJECTED");
             order.setComment(tl.getComment());
             orderMapper.updateById(order);
-            if (mcp != null) {
+            if (mcp != null && "PUBLISH_VERIFY".equals(order.getOrderType())) {
                 mcp.setStatus("CREATED");
                 mcpMapper.updateById(mcp);
             }
-            return Map.of("finished", true, "message", "节点「" + tl.getNodeName() + "」已驳回，MCP 状态回退为已创建");
+            return Map.of("finished", true, "message", "节点「" + tl.getNodeName() + "」已驳回");
         }
 
         List<String> nextCurrent = new ArrayList<>(current);
@@ -381,13 +460,16 @@ public class BpmnWorkflowEngine {
             order.setStatus("APPROVED");
             order.setComment(tl.getComment());
             orderMapper.updateById(order);
-            if (mcp != null) {
+            if (mcp != null && "PUBLISH_VERIFY".equals(order.getOrderType())) {
                 mcp.setStatus("PUBLISHED");
                 mcp.setMarketStatus("LISTED");
                 if (setFeatured) mcp.setFeatured(true);
                 mcpMapper.updateById(mcp);
             }
-            return Map.of("finished", true, "message", "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场");
+            String doneMsg = "SUBSCRIBE".equals(order.getOrderType())
+                    ? "节点「" + tl.getNodeName() + "」通过，正式访问凭证已自动签发并同步至「我的服务与凭证」"
+                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场";
+            return Map.of("finished", true, "message", doneMsg);
         }
 
         List<String> waitingNow = fromJsonList(inst.getCurrentNodeIds());
@@ -473,7 +555,7 @@ public class BpmnWorkflowEngine {
             orderMapper.updateById(order);
             comment = "4 步网关连通性自动探测全部通过 (总耗时 75ms)";
         } else if ("SECURITY_SCAN".equals(node.serviceAction)) {
-            comment = "磐舟代码与依赖安全扫描通过 (0 高危 / 0 中危漏洞)";
+            comment = "代码与依赖安全扫描通过 (0 高危 / 0 中危漏洞)";
         } else if ("SYNC_GATEWAY".equals(node.serviceAction) || "PUBLISH_MARKET".equals(node.serviceAction)) {
             if (mcp != null) {
                 mcp.setStatus("PUBLISHED");
