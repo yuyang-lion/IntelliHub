@@ -1,4 +1,4 @@
-# 智枢 IntelliHub — 企业级 MCP 与技能管理平台
+# 智枢 IntelliHub —— 企业级 MCP 与技能管理平台
 
 > GitHub 仓库：<https://github.com/yuyang-lion/IntelliHub>
 
