@@ -3,6 +3,7 @@
 > **英文名**：IntelliHub ｜ **中文名**：智枢 ｜ **定位**：企业级 MCP 与技能管理平台  
 > **官方网站（GitHub Pages · 6 国语言）**：<https://yuyang-lion.github.io/IntelliHub/>  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
+> **开源协议**：[GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE)  
 > **国际化支持**：`简体中文` · `English` · `Русский` · `日本語` · `한국어` · `Deutsch`（应用前端与官方网站均内置实时语言切换）
 
 **智枢（IntelliHub）**是面向企业的 **MCP（Model Context Protocol）+ AI Skill** 统一注册、零信任网关鉴权、BPMN 2.0 审批编排与双引擎调试平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 + bpmn-js），采用单端口（`8080`）生产架构，开箱即用。
@@ -139,3 +140,9 @@ curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+---
+
+## 开源协议（License）
+
+本项目采用 **[GNU Affero General Public License v3.0（AGPLv3）](./LICENSE)** 开源协议发布。详情请参阅根目录 [LICENSE](./LICENSE) 文件。

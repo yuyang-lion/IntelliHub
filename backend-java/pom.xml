@@ -16,6 +16,13 @@
     <version>2.2.0</version>
     <name>IntelliHub (智枢) Backend - Enterprise MCP &amp; Skill Platform</name>
 
+    <licenses>
+        <license>
+            <name>GNU Affero General Public License v3.0</name>
+            <url>https://www.gnu.org/licenses/agpl-3.0.en.html</url>
+        </license>
+    </licenses>
+
     <properties>
         <java.version>17</java.version>
     </properties>

@@ -1,7 +1,8 @@
 {
-  "name": "enterprise-connector-platform",
-  "version": "3.0.0",
-  "description": "企业连接器平台（MCP & Skill 双引擎 Registry + Gateway + 广场门户与 AI 实验场，支持 MySQL 8.0 持久化）",
+  "name": "intellihub",
+  "version": "4.0.0",
+  "license": "AGPL-3.0-only",
+  "description": "智枢 IntelliHub — 企业级 MCP 与技能管理平台",
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
