@@ -1,13 +1,13 @@
 <template>
   <div class="playground-shell">
     <aside class="chat-sidebar" style="overflow-y:auto">
-      <button class="btn btn-primary" @click="messages = []">+ 新建对话</button>
-      <div style="font-size:11px;color:#9ca3af;margin-top:8px">快速体验指令</div>
+      <button class="btn btn-primary" @click="messages = []">{{ t('pgNewChat') }}</button>
+      <div style="font-size:11px;color:#9ca3af;margin-top:8px">{{ t('pgQuickPrompts') }}</div>
       <button class="cat-item" @click="sendPreset('按企业数仓口径汇总 2026 核心业务线调用量，并生成 BI 柱状图洞察报告')">📊 BI 洞察 Skill + 图表 MCP</button>
       <button class="cat-item" @click="sendPreset('请帮我查询 13800138000 已订购的业务套餐')">🔍 综合业务套餐查询</button>
       <button class="cat-item" @click="sendPreset('请帮我给 13800138000 发起 200 元重复扣费退费调账')">⚠ 高危调账 (触发 HITL)</button>
 
-      <div style="font-size:11px;color:#6d28d9;font-weight:700;margin-top:10px">挂载 Skill 技能 ({{ mountedSkills.length }}/3)</div>
+      <div style="font-size:11px;color:#6d28d9;font-weight:700;margin-top:10px">{{ t('pgMountedSkills', { n: mountedSkills.length }) }}</div>
       <div style="display:flex;flex-direction:column;gap:5px">
         <label v-for="s in skills" :key="s.skillCode"
                style="display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:6px;cursor:pointer"
@@ -17,7 +17,7 @@
         </label>
       </div>
 
-      <div style="font-size:11px;color:#1d4ed8;font-weight:700;margin-top:10px">挂载 Remote MCP ({{ mountedMcps.length }}/5)</div>
+      <div style="font-size:11px;color:#1d4ed8;font-weight:700;margin-top:10px">{{ t('pgMountedMcps', { n: mountedMcps.length }) }}</div>
       <div style="display:flex;flex-direction:column;gap:5px">
         <label v-for="m in remoteMcps" :key="m.mcpCode"
                style="display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:6px;cursor:pointer"
@@ -30,7 +30,7 @@
 
     <main class="chat-main">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h2 style="font-size:16px">AI 实验场 · MCP + Skill 双引擎协同调试</h2>
+        <h2 style="font-size:16px">{{ t('pgTitle') }}</h2>
         <div class="pill-group">
           <span v-for="code in mountedSkills" :key="code" class="badge badge-violet">✦ {{ skillName(code) }}</span>
           <span v-for="code in mountedMcps" :key="code" class="badge badge-blue">✓ {{ mcpName(code) }}</span>
@@ -59,11 +59,11 @@
             </details>
 
             <div v-if="msg.hitlRequired && !msg.hitlHandled" class="hitl-card">
-              <strong>⚠ 高危工具调用人工确认 (Human-in-the-Loop)</strong>
+              <strong>{{ t('pgHitlTitle') }}</strong>
               <div style="font-size:12px">网关已挂起高危工具 <code>{{ msg.toolName }}</code>（入参：<code>{{ JSON.stringify(msg.args) }}</code>），请确认是否放行执行：</div>
               <div style="display:flex;gap:10px;justify-content:flex-end">
-                <button class="btn btn-secondary btn-sm" @click="rejectHitl(msg)">拒绝执行</button>
-                <button class="btn btn-danger btn-sm" @click="approveHitl(msg)">确认放行执行</button>
+                <button class="btn btn-secondary btn-sm" @click="rejectHitl(msg)">{{ t('pgHitlReject') }}</button>
+                <button class="btn btn-danger btn-sm" @click="approveHitl(msg)">{{ t('pgHitlApprove') }}</button>
               </div>
             </div>
 
@@ -83,7 +83,7 @@
 
       <div class="card" style="padding:12px 16px">
         <textarea v-model="input" class="form-textarea" rows="2" style="border:none;padding:0;resize:none"
-                  placeholder="输入您的问题，体验 Skill SOP 与企业已授权 MCP 工具双引擎协同执行..."
+                  :placeholder="t('pgInputPlaceholder')"
                   @keydown.enter.exact.prevent="send"></textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -94,10 +94,10 @@
                 </option>
               </optgroup>
             </select>
-            <span v-else style="font-size:12px;color:#b45309">尚未配置可用模型，请前往管控台配置</span>
-            <button type="button" class="btn-link" style="font-size:12px" @click="router.push('/console/c09')">⚙ 模型配置</button>
+            <span v-else style="font-size:12px;color:#b45309">{{ t('pgNoModels') }}</span>
+            <button type="button" class="btn-link" style="font-size:12px" @click="router.push('/console/c09')">{{ t('pgModelConfig') }}</button>
           </div>
-          <button class="btn btn-primary btn-sm" :disabled="!configuredModels.length" @click="send">发送 ↑</button>
+          <button class="btn btn-primary btn-sm" :disabled="!configuredModels.length" @click="send">{{ t('pgSend') }}</button>
         </div>
       </div>
     </main>
@@ -108,6 +108,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
+import { t } from "../i18n.js";
 
 const router = useRouter();
 const model = ref("");

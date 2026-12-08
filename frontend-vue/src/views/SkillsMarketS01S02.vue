@@ -3,13 +3,13 @@
     <template v-if="!activeSkill">
       <section class="hero-skill">
         <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:8px">
-          <h1 style="margin:0">企业级 Skill 连接器广场</h1>
-          <span class="badge badge-violet">SKILL.md 渐进式披露标准</span>
+          <h1 style="margin:0">{{ t('skillHeroTitle') }}</h1>
+          <span class="badge badge-violet">{{ t('skillHeroBadge') }}</span>
         </div>
-        <p>发现、审查与一键安装企业标准 AI 技能（兼容 Cursor / Claude Code / Antigravity / Dify，支持与企业 MCP 联动）</p>
+        <p>{{ t('skillHeroDesc') }}</p>
         <div class="search-box">
-          <input v-model="q" placeholder="搜索 Skill 名称、@org/slug、触发场景或适配客户端..." @keydown.enter="load" />
-          <button class="btn btn-violet" @click="load">搜索技能</button>
+          <input v-model="q" :placeholder="t('skillSearchPlaceholder')" @keydown.enter="load" />
+          <button class="btn btn-violet" @click="load">{{ t('skillSearchBtn') }}</button>
         </div>
       </section>
 
@@ -17,7 +17,7 @@
         <div class="market-layout">
           <aside class="card" style="padding:14px">
             <div class="cat-list">
-              <button class="cat-item" :class="{ 'active-violet': !categoryId }" @click="categoryId = ''; load()"><span>全部技能</span><span>{{ items.length }}</span></button>
+              <button class="cat-item" :class="{ 'active-violet': !categoryId }" @click="categoryId = ''; load()"><span>{{ t('allSkills') }}</span><span>{{ items.length }}</span></button>
               <button v-for="c in cats" :key="c.id" class="cat-item" :class="{ 'active-violet': categoryId === c.id }" @click="categoryId = c.id; load()">
                 <span>{{ c.name }}</span>
               </button>
@@ -34,10 +34,10 @@
                   </div>
                 </div>
                 <div class="pill-group">
-                  <span v-if="s.official" class="badge badge-green">官方认证</span>
-                  <span v-if="s.featured" class="badge badge-amber">精选</span>
-                  <span v-if="s.boundMcps?.length" class="badge badge-violet">⚡ MCP 联动</span>
-                  <span v-if="s.installed" class="badge badge-blue">✓ 已安装</span>
+                  <span v-if="s.official" class="badge badge-green">{{ t('badgeOfficial') }}</span>
+                  <span v-if="s.featured" class="badge badge-amber">{{ t('badgeFeatured') }}</span>
+                  <span v-if="s.boundMcps?.length" class="badge badge-violet">{{ t('badgeMcpLinked') }}</span>
+                  <span v-if="s.installed" class="badge badge-blue">{{ t('badgeInstalled') }}</span>
                 </div>
                 <div class="mcp-card-desc">{{ s.summary }}</div>
                 <div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7280;padding-top:8px;border-top:1px solid #f3f4f6">
@@ -54,7 +54,7 @@
     <template v-else>
       <div class="container">
         <div style="font-size:12px;color:#6b7280;margin-bottom:14px">
-          <button class="btn-link" @click="activeSkill = null">← 返回 Skill 广场</button> / {{ activeSkill.categoryName }} / <strong>{{ activeSkill.nameCn }}</strong>
+          <button class="btn-link" @click="activeSkill = null">{{ t('backSkillMarket') }}</button> / {{ activeSkill.categoryName }} / <strong>{{ activeSkill.nameCn }}</strong>
         </div>
 
         <div class="card" style="margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
@@ -145,7 +145,7 @@
 
           <!-- 右侧 4 种安装方式 Tab 切换 -->
           <aside class="card" style="position:sticky;top:74px">
-            <h3 style="font-size:15px;margin-bottom:10px">安装与接入方式（4 种模式）</h3>
+            <h3 style="font-size:15px;margin-bottom:10px">{{ t('installPanelTitle') }}</h3>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px;background:#f3f4f6;padding:3px;border-radius:8px">
               <button v-for="t in installTabs" :key="t.id" class="btn btn-sm"
                       style="padding:5px 4px;font-size:11.5px;border:none"
@@ -210,6 +210,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
+import { t } from "../i18n.js";
 
 const router = useRouter();
 const items = ref([]);

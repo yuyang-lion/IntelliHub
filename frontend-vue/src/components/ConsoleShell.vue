@@ -7,7 +7,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
           <strong style="font-size:12px;color:#f8fafc">{{ userName }}</strong>
           <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(59,130,246,0.22);color:#93c5fd">
-            {{ isFullAdmin ? '全量管理权限' : 'RBAC 受限视图' }}
+            {{ isFullAdmin ? t('consoleFullAdmin') : t('consoleRbacView') }}
           </span>
         </div>
         <div style="font-size:10.5px;color:#94a3b8;margin-top:4px;line-height:1.4">
@@ -19,16 +19,16 @@
       </div>
 
       <template v-if="visibleIamMenus.length">
-        <div class="side-group-label">组织与身份认证 (IAM)</div>
+        <div class="side-group-label">{{ t('consoleGroupIam') }}</div>
         <button v-for="m in visibleIamMenus" :key="m.path" class="side-btn" :class="{ active: route.path === m.path }" @click="router.push(m.path)">
-          {{ m.label }}
+          {{ t(m.labelKey) }}
         </button>
       </template>
 
-      <div class="side-group-label" style="margin-top:8px">MCP &amp; Skill 能力治理</div>
+      <div class="side-group-label" style="margin-top:8px">{{ t('consoleGroupGov') }}</div>
       <button v-for="m in visibleGovMenus" :key="m.path" class="side-btn" :class="{ active: route.path.startsWith(m.path) }" @click="router.push(m.path)"
               style="display:flex;justify-content:space-between;align-items:center">
-        <span>{{ m.label }}</span>
+        <span>{{ t(m.labelKey) }}</span>
         <span v-if="m.path === '/console/c04' && pendingOrders > 0" class="badge badge-amber" style="font-size:11px;padding:1px 6px">{{ pendingOrders }}</span>
       </button>
     </aside>
@@ -81,22 +81,22 @@ function hasRole(allowed) {
 }
 
 const iamMenus = [
-  { path: "/console/i01", label: "I01 企业级组织架构", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
-  { path: "/console/i02", label: "I02 账户与4A从账号", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
-  { path: "/console/i03", label: "I03 角色权限与SoD", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
-  { path: "/console/i04", label: "I04 认证体系与IdP", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+  { path: "/console/i01", labelKey: "menuI01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
+  { path: "/console/i02", labelKey: "menuI02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+  { path: "/console/i03", labelKey: "menuI03", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+  { path: "/console/i04", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
 ];
 
 const govMenus = [
-  { path: "/console/c01", label: "C01 机构与应用管理", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
-  { path: "/console/c02", label: "C02 MCP 服务管理", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER"] },
-  { path: "/console/c03", label: "C03 存量 API 零代码封装", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
-  { path: "/console/c04", label: "C04 审批与验证工作台", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
-  { path: "/console/c05", label: "C05 域名证书与网络策略", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
-  { path: "/console/c06", label: "C06 监控与全链路审计", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
-  { path: "/console/c07", label: "C07 审批流程设计器", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
-  { path: "/console/c08", label: "C08 Skill 连接器管理", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
-  { path: "/console/c09", label: "C09 模型管理", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+  { path: "/console/c01", labelKey: "menuC01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
+  { path: "/console/c02", labelKey: "menuC02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER"] },
+  { path: "/console/c03", labelKey: "menuC03", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
+  { path: "/console/c04", labelKey: "menuC04", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
+  { path: "/console/c05", labelKey: "menuC05", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
+  { path: "/console/c06", labelKey: "menuC06", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
+  { path: "/console/c07", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
+  { path: "/console/c08", labelKey: "menuC08", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
+  { path: "/console/c09", labelKey: "menuC09", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
 ];
 
 const visibleIamMenus = computed(() => iamMenus.filter((m) => hasRole(m.roles)));

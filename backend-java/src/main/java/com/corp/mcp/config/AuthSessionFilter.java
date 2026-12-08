@@ -1,5 +1,6 @@
 package com.corp.mcp.config;
 
+import com.corp.mcp.service.I18nService;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.UserSessionContext;
 import jakarta.servlet.FilterChain;
@@ -21,10 +22,12 @@ import java.util.Map;
 public class AuthSessionFilter extends OncePerRequestFilter {
     private final UserSessionContext sessionContext;
     private final IamMemoryStore iam;
+    private final I18nService i18n;
 
-    public AuthSessionFilter(UserSessionContext sessionContext, IamMemoryStore iam) {
+    public AuthSessionFilter(UserSessionContext sessionContext, IamMemoryStore iam, I18nService i18n) {
         this.sessionContext = sessionContext;
         this.iam = iam;
+        this.i18n = i18n;
     }
 
     @Override
@@ -40,7 +43,7 @@ public class AuthSessionFilter extends OncePerRequestFilter {
         try {
             UserSessionContext.VerifiedToken verified = sessionContext.verifyToken(token);
             if (verified == null) {
-                writeUnauthorized(response, "登录会话已失效或未认证，请重新登录");
+                writeUnauthorized(response, i18n.get(request, "auth.session.invalid"));
                 return;
             }
             String uid = verified.userId();
@@ -48,13 +51,13 @@ public class AuthSessionFilter extends OncePerRequestFilter {
                     .filter(u -> uid.equals(u.get("userId")))
                     .findFirst().orElse(null);
             if (matched == null) {
-                writeUnauthorized(response, "账户不存在或已被移除，请重新登录");
+                writeUnauthorized(response, i18n.get(request, "auth.account.missing"));
                 return;
             }
             String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
             if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
                 sessionContext.revokeByJti(verified.jti());
-                writeUnauthorized(response, "该账户已被冻结或销户，会话已终止");
+                writeUnauthorized(response, i18n.get(request, "auth.account.locked"));
                 return;
             }
             Map<String, Object> cur = new LinkedHashMap<>();
