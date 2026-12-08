@@ -43,7 +43,7 @@ flowchart TB
     subgraph DataPlane["数据与分发平面 (Data & Distribution Plane)"]
         GW["MCP Gateway (Streamable HTTP / SSE / OAuth 2.1 / HITL)"]
         DIST["Skill 分发服务 (Registry API / CLI Installer / Tarball CDN / Git Mirror)"]
-        SCAN["磐舟安全扫描引擎 (Prompt Injection + 恶意脚本 + 密钥泄露检测)"]
+        SCAN["安全扫描引擎 (Prompt Injection + 恶意脚本 + 密钥泄露检测)"]
     end
 
     Clients --> Portal
@@ -110,7 +110,7 @@ security_level: INTERNAL
 
 ## 3. Skill 连接器安全治理与合规规格
 
-### 3.1 磐舟 Skill 安全扫描引擎（入库强制门禁）
+### 3.1 Skill 安全扫描引擎（入库强制门禁）
 所有 Skill 提交发布（`C08 → C04/C07`）时，系统自动触发三项静态与语义安全检测，任一高危项阻断上架：
 1. **Prompt 注入与越狱检测（Prompt Injection Scan）**：检测 `SKILL.md` 与 `references/` 中是否存在诱导忽略系统指令、窃取上下文凭证、外传内部数据的恶意提示词。
 2. **脚本与命令安全检测（Script AST Scan）**：扫描 `scripts/` 中的 Python/Shell/JS 脚本，拦截高危系统命令（如 `rm -rf`、`curl | bash`、未经授权的外网回连、读取 `~/.ssh` 或环境变量密钥）。
@@ -127,10 +127,10 @@ security_level: INTERNAL
 | 模块编号 | 模块名称 | 核心技术实现要点 |
 | :--- | :--- | :--- |
 | `S01` | Skill 连接器广场 | 支持关键词检索（名称/`@slug`/触发词/标签）、左侧分类树（我安装的/精选/全部/6大业务分类）、多维过滤（适配客户端、排序、含 MCP 联动）；卡片展示安装量、收藏数、版本、官方认证与 MCP 联动标识。 |
-| `S02` | Skill 详情与一键安装 | 左栏 3 Tab：① `SKILL.md` 渲染视图 + Frontmatter 卡片 + 关联 MCP 可点击跳转卡片；② 交互式目录与文件代码预览器；③ 版本历史与磐舟安全扫描报告。右栏吸顶分发面板：支持 `CLI 一键安装`、`Cursor / IDE`、`Git 克隆`、`ZIP 下载` 四种分发方式，一键复制/下载并记录安装审计，支持一键跳转 `P04 AI 实验场` 自动挂载该 Skill 及其依赖 MCP。 |
+| `S02` | Skill 详情与一键安装 | 左栏 3 Tab：① `SKILL.md` 渲染视图 + Frontmatter 卡片 + 关联 MCP 可点击跳转卡片；② 交互式目录与文件代码预览器；③ 版本历史与安全扫描报告。右栏吸顶分发面板：支持 `CLI 一键安装`、`Cursor / IDE`、`Git 克隆`、`ZIP 下载` 四种分发方式，一键复制/下载并记录安装审计，支持一键跳转 `P04 AI 实验场` 自动挂载该 Skill 及其依赖 MCP。 |
 | `P04` | AI 实验场（双引擎升级） | 左侧栏新增「挂载 Skill 技能 (最多 3 个)」区域，与「挂载 Remote MCP (最多 5 个)」并行；对话流新增紫罗兰色「✦ Skill 工作流激活卡片」（展示渐进式加载的步骤与引用文件），并与蓝色「⚙ MCP Tool 调用卡片」、红色「⚠ HITL 人工确认卡片」协同呈现。 |
 | `P05` | 我的服务与凭证中心（升级） | 顶部新增 Tab 切换：「MCP 服务与凭证」与「我安装的 Skills」（展示安装客户端、本地安装路径、版本更新提示、快捷复制命令与卸载记录）。 |
-| `C08` | Skill 资产与发布管理 | 管控台新增「Skill 连接器治理」分组，提供 Skill 列表、KPI 概览、在线注册/编辑表单（含 `SKILL.md` 标准模板一键生成、关联 MCP 选择、适配客户端勾选）、一键触发磐舟安全扫描、提交发布审批（对接 `C04` 与 `C07` BPMN 2.0 `SKILL_PUBLISH` 流程）、上架/下架/精选操作。 |
+| `C08` | Skill 资产与发布管理 | 管控台新增「Skill 连接器治理」分组，提供 Skill 列表、KPI 概览、在线注册/编辑表单（含 `SKILL.md` 标准模板一键生成、关联 MCP 选择、适配客户端勾选）、一键触发安全扫描、提交发布审批（对接 `C04` 与 `C07` BPMN 2.0 `SKILL_PUBLISH` 流程）、上架/下架/精选操作。 |
 
 ---
 
@@ -142,7 +142,7 @@ security_level: INTERNAL
 | :--- | :--- | :--- |
 | `CONNECTOR_SKILL` | `skill_code`, `slug`, `name_cn`, `org_code`, `author`, `category_id`, `version`, `license`, `featured`, `official`, `status(DRAFT/PUBLISHING/PUBLISHED)`, `market_status(LISTED/UNLISTED)`, `summary`, `trigger_desc`, `compatible_agents[]`, `bound_mcps[]`, `installs`, `stars`, `updated_at` | Skill 连接器主表 |
 | `CONNECTOR_SKILL_FILE` | `id`, `skill_code`, `version`, `file_path`, `file_type`, `size_bytes`, `content`, `sha256` | Skill 目录文件存储表（`SKILL.md` / `references` / `scripts` / `assets`） |
-| `CONNECTOR_SKILL_SCAN` | `scan_id`, `skill_code`, `version`, `status(PASSED/FAILED)`, `prompt_injection_risk`, `script_risk`, `secret_risk`, `sha256`, `scanned_at` | 磐舟 Skill 安全扫描报告表 |
+| `CONNECTOR_SKILL_SCAN` | `scan_id`, `skill_code`, `version`, `status(PASSED/FAILED)`, `prompt_injection_risk`, `script_risk`, `secret_risk`, `sha256`, `scanned_at` | Skill 安全扫描报告表 |
 | `CONNECTOR_SKILL_INSTALL` | `id`, `skill_code`, `user_id`, `client`, `install_path`, `version`, `installed_at` | 用户 Skill 安装与分发审计记录表 |
 
 ### 5.2 新增 REST API 契约

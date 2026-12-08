@@ -1,10 +1,73 @@
 package com.corp.mcp.service;
 
-import org.springframework.stereotype.Component;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.corp.mcp.entity.*;
+import com.corp.mcp.mapper.*;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
-@Component
+/**
+ * MySQL-backed store for IAM, Service Orgs, Apps, Legacy APIs, Network Governance, and Skills.
+ */
+@Service
 public class IamMemoryStore {
+    private static final DateTimeFormatter DT_MIN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    private final IamOrgUnitMapper orgUnitMapper;
+    private final IamServiceOrgMapper serviceOrgMapper;
+    private final IamAppMapper appMapper;
+    private final IamUserMapper userMapper;
+    private final IamRoleMapper roleMapper;
+    private final IamSodRuleMapper sodRuleMapper;
+    private final IamAuthProviderMapper authProviderMapper;
+    private final IamGatewayAuthConfigMapper gatewayAuthConfigMapper;
+    private final IamSessionMapper sessionMapper;
+    private final LegacyApiMapper legacyApiMapper;
+    private final NetDomainMapper netDomainMapper;
+    private final NetPolicyMapper netPolicyMapper;
+    private final SkillAssetMapper skillAssetMapper;
+    private final SkillInstallMapper skillInstallMapper;
+    private final SkillStarMapper skillStarMapper;
+
+    public IamMemoryStore(IamOrgUnitMapper orgUnitMapper,
+                          IamServiceOrgMapper serviceOrgMapper,
+                          IamAppMapper appMapper,
+                          IamUserMapper userMapper,
+                          IamRoleMapper roleMapper,
+                          IamSodRuleMapper sodRuleMapper,
+                          IamAuthProviderMapper authProviderMapper,
+                          IamGatewayAuthConfigMapper gatewayAuthConfigMapper,
+                          IamSessionMapper sessionMapper,
+                          LegacyApiMapper legacyApiMapper,
+                          NetDomainMapper netDomainMapper,
+                          NetPolicyMapper netPolicyMapper,
+                          SkillAssetMapper skillAssetMapper,
+                          SkillInstallMapper skillInstallMapper,
+                          SkillStarMapper skillStarMapper) {
+        this.orgUnitMapper = orgUnitMapper;
+        this.serviceOrgMapper = serviceOrgMapper;
+        this.appMapper = appMapper;
+        this.userMapper = userMapper;
+        this.roleMapper = roleMapper;
+        this.sodRuleMapper = sodRuleMapper;
+        this.authProviderMapper = authProviderMapper;
+        this.gatewayAuthConfigMapper = gatewayAuthConfigMapper;
+        this.sessionMapper = sessionMapper;
+        this.legacyApiMapper = legacyApiMapper;
+        this.netDomainMapper = netDomainMapper;
+        this.netPolicyMapper = netPolicyMapper;
+        this.skillAssetMapper = skillAssetMapper;
+        this.skillInstallMapper = skillInstallMapper;
+        this.skillStarMapper = skillStarMapper;
+    }
+
     public final Map<String, Object> currentUser = new LinkedHashMap<>(Map.of(
             "userId", "u_zhangwei",
             "name", "张伟",
@@ -26,174 +89,611 @@ public class IamMemoryStore {
     );
 
     public final List<Map<String, Object>> skillCategories = List.of(
-            Map.of("id", "dev", "name", "研发与工程规范"),
-            Map.of("id", "ops", "name", "运维与故障排障"),
-            Map.of("id", "security", "name", "安全合规与审计"),
-            Map.of("id", "data", "name", "数据分析与报表"),
-            Map.of("id", "office", "name", "文档与办公协同")
+            Map.of("id", "dev", "name", "研发与编程辅助"),
+            Map.of("id", "data", "name", "数据分析与可视化"),
+            Map.of("id", "doc", "name", "文档与内容创作"),
+            Map.of("id", "ops", "name", "云网运维与排障"),
+            Map.of("id", "compliance", "name", "法务风控与合规"),
+            Map.of("id", "office", "name", "智慧办公与 SOP")
     );
 
-    public final List<Map<String, Object>> skills = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.ofEntries(
-                    Map.entry("skillCode", "SK00601001"),
-                    Map.entry("slug", "@corp/java-code-review"),
-                    Map.entry("nameCn", "企业级 Java / Spring Boot 安全审计 Skill"),
-                    Map.entry("orgName", "信息技术中心 · 研发效能组"),
-                    Map.entry("categoryId", "dev"),
-                    Map.entry("categoryName", "研发与工程规范"),
-                    Map.entry("version", "v2.3.1"),
-                    Map.entry("official", true),
-                    Map.entry("featured", true),
-                    Map.entry("status", "PUBLISHED"),
-                    Map.entry("marketStatus", "LISTED"),
-                    Map.entry("installs", 1842),
-                    Map.entry("stars", 326),
-                    Map.entry("iconText", "审"),
-                    Map.entry("iconBg", "#EDE9FE"),
-                    Map.entry("iconColor", "#6D28D9"),
-                    Map.entry("summary", "内置集团安全编码红线与 SQL 注入/越权检测清单，自动审查 Pull Request 并生成可落地修复补丁。"),
-                    Map.entry("compatibleAgents", List.of("Cursor", "Claude Code", "Antigravity", "Gemini CLI")),
-                    Map.entry("boundMcps", List.of("M0060100021")),
-                    Map.entry("securityScan", Map.of("engine", "磐舟 Skill 安全引擎", "promptInjectionRisk", "0 高危 · 通过", "sha256", "a9f2d8c4...77b1")),
-                    Map.entry("files", List.of(Map.of("path", "SKILL.md", "content", "---\nname: java-code-review\ndescription: 企业级 Java 与 Spring Boot 安全代码审查专家\n---\n# 审查红线\n1. 严禁字符串拼接 SQL，强制 MyBatis #{} 预编译。\n2. 接口必须校验租户隔离与 SoD 职责分离。"))),
-                    Map.entry("updatedAt", "2026-12-02")
-            )),
-            new LinkedHashMap<>(Map.ofEntries(
-                    Map.entry("skillCode", "SK00601002"),
-                    Map.entry("slug", "@ops/aiops-incident-triage"),
-                    Map.entry("nameCn", "云网告警根因定位与排障 Skill"),
-                    Map.entry("orgName", "云网运维中心 · AIOps 团队"),
-                    Map.entry("categoryId", "ops"),
-                    Map.entry("categoryName", "运维与故障排障"),
-                    Map.entry("version", "v1.8.0"),
-                    Map.entry("official", true),
-                    Map.entry("featured", true),
-                    Map.entry("status", "PUBLISHED"),
-                    Map.entry("marketStatus", "LISTED"),
-                    Map.entry("installs", 1290),
-                    Map.entry("stars", 214),
-                    Map.entry("iconText", "障"),
-                    Map.entry("iconBg", "#E0F2FE"),
-                    Map.entry("iconColor", "#0369A1"),
-                    Map.entry("summary", "联动「运维告警与排障 MCP」，按标准 SOP 自动拉取核心网/集群日志并输出分钟级根因定位报告。"),
-                    Map.entry("compatibleAgents", List.of("Cursor", "Antigravity", "Dify")),
-                    Map.entry("boundMcps", List.of("M0060100062")),
-                    Map.entry("securityScan", Map.of("engine", "磐舟 Skill 安全引擎", "promptInjectionRisk", "0 高危 · 通过", "sha256", "b81e30c1...42e9")),
-                    Map.entry("files", List.of(Map.of("path", "SKILL.md", "content", "---\nname: aiops-incident-triage\n---\n# 告警排障 SOP\n1. 调用 aiops-alarm-mcp 查询近 30 分钟活跃告警。\n2. 关联指标峰值并输出止损建议。"))),
-                    Map.entry("updatedAt", "2026-12-01")
-            )),
-            new LinkedHashMap<>(Map.ofEntries(
-                    Map.entry("skillCode", "SK00601003"),
-                    Map.entry("slug", "@data/bi-chart-storyteller"),
-                    Map.entry("nameCn", "经营分析图表与周报生成 Skill"),
-                    Map.entry("orgName", "数据中台 · 可视化团队"),
-                    Map.entry("categoryId", "data"),
-                    Map.entry("categoryName", "数据分析与报表"),
-                    Map.entry("version", "v1.4.2"),
-                    Map.entry("official", true),
-                    Map.entry("featured", false),
-                    Map.entry("status", "PUBLISHED"),
-                    Map.entry("marketStatus", "LISTED"),
-                    Map.entry("installs", 965),
-                    Map.entry("stars", 148),
-                    Map.entry("iconText", "报"),
-                    Map.entry("iconBg", "#D1FAE5"),
-                    Map.entry("iconColor", "#047857"),
-                    Map.entry("summary", "自动清洗业务指标表，调用「智能图表处理 MCP」生成高管周报柱状图、折线图与异常归因摘要。"),
-                    Map.entry("compatibleAgents", List.of("Claude Code", "Antigravity", "Dify")),
-                    Map.entry("boundMcps", List.of("M0060100045")),
-                    Map.entry("securityScan", Map.of("engine", "磐舟 Skill 安全引擎", "promptInjectionRisk", "0 高危 · 通过", "sha256", "c449a7f0...11a3")),
-                    Map.entry("files", List.of(Map.of("path", "SKILL.md", "content", "---\nname: bi-chart-storyteller\n---\n# 经营周报生成规范\n自动汇总各业务线调用量并生成柱状图。"))),
-                    Map.entry("updatedAt", "2026-11-29")
-            ))
-    ));
+    // ===================== JSON Helpers =====================
 
-    public final List<Map<String, Object>> skillInstalls = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("skillCode", "SK00601001", "slug", "@corp/java-code-review", "nameCn", "企业级 Java / Spring Boot 安全审计 Skill", "version", "v2.3.1", "targetAgent", "Cursor", "installMode", "GLOBAL", "installPath", "~/.agents/skills/java-code-review", "installedAt", "2026-12-03 14:20"))
-    ));
+    public String toJson(Object obj) {
+        try {
+            return mapper.writeValueAsString(obj);
+        } catch (Exception e) {
+            return "null";
+        }
+    }
 
-    public final List<String> skillStars = new ArrayList<>(List.of("SK00601001"));
+    public List<String> fromJsonStringList(String json) {
+        if (json == null || json.isBlank()) return new ArrayList<>();
+        try {
+            return mapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
 
-    public final List<Map<String, Object>> orgs = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("orgCode", "00601", "orgName", "信息技术中心能力运营中心", "deptCode", "006", "deptName", "集团数智化部", "status", "ACTIVE")),
-            new LinkedHashMap<>(Map.of("orgCode", "57101", "orgName", "浙江中台能力运营中心", "deptCode", "571", "deptName", "浙江分公司", "status", "ACTIVE"))
-    ));
+    public List<Map<String, Object>> fromJsonMapList(String json) {
+        if (json == null || json.isBlank()) return new ArrayList<>();
+        try {
+            return mapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
 
-    public final List<Map<String, Object>> apps = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("appCode", "00601001", "orgCode", "00601", "appName", "能力交付中心", "gateway", "集团AMG · 呼池/哈池双活", "maxQps", 500, "timeoutMs", 15000, "keyAdmin", "张伟 (138****8001)", "status", "CREATED")),
-            new LinkedHashMap<>(Map.of("appCode", "00601002", "orgCode", "00601", "appName", "法务合规智能体应用", "gateway", "集团AMG · 郑州节点", "maxQps", 200, "timeoutMs", 10000, "keyAdmin", "李娜 (139****2014)", "status", "CREATED")),
-            new LinkedHashMap<>(Map.of("appCode", "00601003", "orgCode", "00601", "appName", "全渠道营销助手", "gateway", "集团AMG · 宁波节点", "maxQps", 800, "timeoutMs", 15000, "keyAdmin", "王强 (137****9920)", "status", "PENDING")),
-            new LinkedHashMap<>(Map.of("appCode", "57101004", "orgCode", "57101", "appName", "数字化内容运营平台", "gateway", "省分AMG · 杭州节点", "maxQps", 300, "timeoutMs", 12000, "keyAdmin", "陈工 (135****6102)", "status", "CREATED"))
-    ));
+    public Map<String, Object> fromJsonMap(String json) {
+        if (json == null || json.isBlank()) return new LinkedHashMap<>();
+        try {
+            return mapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            return new LinkedHashMap<>();
+        }
+    }
 
-    public final List<Map<String, Object>> legacyApis = List.of(
-            Map.of("apiCode", "S10060105227", "version", "V1", "method", "POST", "path", "/api/crm/order/query", "cnName", "客户订单查询接口", "desc", "根据客户编号查询近半年订单明细", "defaultTool", "query_customer_orders", "risk", "READ_ONLY"),
-            Map.of("apiCode", "S10060105277", "version", "V1", "method", "GET", "path", "/api/crm/profile/basic", "cnName", "客户基础画像查询", "desc", "获取脱敏后的客户星级、在网时长与标签", "defaultTool", "get_customer_profile", "risk", "READ_ONLY"),
-            Map.of("apiCode", "S10060105279", "version", "V2", "method", "POST", "path", "/api/crm/ticket/create", "cnName", "客服工单创建接口", "desc", "自动创建并派发标准化客户服务工单", "defaultTool", "create_service_ticket", "risk", "WRITE"),
-            Map.of("apiCode", "S10060105301", "version", "V1", "method", "POST", "path", "/api/oa/meeting/book", "cnName", "智慧会议室预定接口", "desc", "按时间与参会人数自动检索并预定空闲会议室", "defaultTool", "book_meeting_room", "risk", "WRITE")
-    );
+    // ===================== Org Units & Service Orgs =====================
 
-    public final List<Map<String, Object>> domains = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("id", "DOM1", "domain", "order-00601001.app.corp.internal", "appCode", "00601001", "appName", "能力交付中心", "ip", "10.248.51.129:8443", "certType", "平台标准泛域名 (*.app.corp.internal)", "algo", "RSA-2048", "daysLeft", 258, "expireAt", "2027-08-19")),
-            new LinkedHashMap<>(Map.of("id", "DOM2", "domain", "zj-seal.internal.cmcc.cn", "appCode", "57101004", "appName", "数字化内容运营平台", "ip", "10.212.18.44:443", "certType", "自有 CA 证书 (PEM)", "algo", "RSA-2048", "daysLeft", 21, "expireAt", "2026-12-25"))
-    ));
+    public List<Map<String, Object>> listOrgUnits() {
+        return orgUnitMapper.selectList(null).stream().map(this::orgUnitToMap).toList();
+    }
 
-    public final List<Map<String, Object>> netPolicies = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("policyNo", "NET20261204001", "orgName", "57101 · 浙江中台", "route", "集团MCP网关 → 10.212.18.44 (承载网)", "port", "HTTPS : 443", "status", "APPROVED", "createdAt", "2026-12-01")),
-            new LinkedHashMap<>(Map.of("policyNo", "NET20261204005", "orgName", "00601 · 信息技术中心", "route", "集团MCP网关 → 10.248.52.88 (内网)", "port", "HTTPS : 8443", "status", "PENDING", "createdAt", "2026-12-04"))
-    ));
+    private Map<String, Object> orgUnitToMap(IamOrgUnit o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("orgId", o.getOrgId());
+        m.put("parentId", o.getParentId() != null ? o.getParentId() : "");
+        m.put("orgCode", o.getOrgCode());
+        m.put("orgName", o.getOrgName());
+        m.put("orgPath", o.getOrgPath());
+        m.put("type", o.getType());
+        m.put("leader", o.getLeader());
+        m.put("memberCount", o.getMemberCount());
+        m.put("source", o.getSource());
+        m.put("lastSync", o.getLastSync());
+        m.put("linkedServiceOrgs", fromJsonStringList(o.getLinkedServiceOrgsJson()));
+        return m;
+    }
 
-    public final List<Map<String, Object>> orgUnits = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("orgId", "000"), Map.entry("parentId", ""), Map.entry("orgCode", "000"), Map.entry("orgName", "集团总部"), Map.entry("orgPath", "/000/"), Map.entry("type", "GROUP"), Map.entry("leader", "集团CTO"), Map.entry("memberCount", 1420), Map.entry("source", "OA主数据"), Map.entry("lastSync", "2026-12-04 02:00"), Map.entry("linkedServiceOrgs", new ArrayList<>()))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("orgId", "006"), Map.entry("parentId", "000"), Map.entry("orgCode", "006"), Map.entry("orgName", "集团数智化部"), Map.entry("orgPath", "/000/006/"), Map.entry("type", "DEPT"), Map.entry("leader", "周主任"), Map.entry("memberCount", 286), Map.entry("source", "OA主数据"), Map.entry("lastSync", "2026-12-04 02:00"), Map.entry("linkedServiceOrgs", new ArrayList<>(List.of("00601"))))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("orgId", "00601"), Map.entry("parentId", "006"), Map.entry("orgCode", "00601"), Map.entry("orgName", "信息技术中心"), Map.entry("orgPath", "/000/006/00601/"), Map.entry("type", "TEAM"), Map.entry("leader", "张伟"), Map.entry("memberCount", 142), Map.entry("source", "OA主数据"), Map.entry("lastSync", "2026-12-04 02:00"), Map.entry("linkedServiceOrgs", new ArrayList<>(List.of("00601"))))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("orgId", "00602"), Map.entry("parentId", "006"), Map.entry("orgCode", "00602"), Map.entry("orgName", "数据中台研发部"), Map.entry("orgPath", "/000/006/00602/"), Map.entry("type", "TEAM"), Map.entry("leader", "李明"), Map.entry("memberCount", 88), Map.entry("source", "OA主数据"), Map.entry("lastSync", "2026-12-04 02:00"), Map.entry("linkedServiceOrgs", new ArrayList<>(List.of("00601"))))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("orgId", "571"), Map.entry("parentId", "000"), Map.entry("orgCode", "571"), Map.entry("orgName", "浙江分公司"), Map.entry("orgPath", "/000/571/"), Map.entry("type", "PROVINCE"), Map.entry("leader", "陈总"), Map.entry("memberCount", 410), Map.entry("source", "OA主数据"), Map.entry("lastSync", "2026-12-04 02:00"), Map.entry("linkedServiceOrgs", new ArrayList<>(List.of("57101")))))
-    ));
+    public Map<String, Object> createOrgUnit(Map<String, Object> body) {
+        String code = String.valueOf(body.getOrDefault("orgCode", "00604"));
+        String parentId = String.valueOf(body.getOrDefault("parentId", "006"));
+        IamOrgUnit parent = orgUnitMapper.selectById(parentId);
+        String parentPath = parent != null ? parent.getOrgPath() : "/000/006/";
+        IamOrgUnit u = new IamOrgUnit();
+        u.setOrgId(code);
+        u.setParentId(parentId);
+        u.setOrgCode(code);
+        u.setOrgName(String.valueOf(body.getOrDefault("orgName", "新建研发子组织")));
+        u.setOrgPath(parentPath + code + "/");
+        u.setType(String.valueOf(body.getOrDefault("type", "TEAM")));
+        u.setLeader(String.valueOf(body.getOrDefault("leader", "周工")));
+        u.setMemberCount(12);
+        u.setSource("本地创建");
+        u.setLastSync(LocalDateTime.now().format(DT_MIN));
+        u.setLinkedServiceOrgsJson("[]");
+        if (orgUnitMapper.selectById(code) != null) {
+            orgUnitMapper.updateById(u);
+        } else {
+            orgUnitMapper.insert(u);
+        }
+        return orgUnitToMap(u);
+    }
 
-    public final List<Map<String, Object>> users = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("userId", "u_zhangwei"), Map.entry("empNo", "E0013001"), Map.entry("name", "张伟"), Map.entry("phoneMasked", "138****8001"), Map.entry("email", "zhangwei@corp.internal"), Map.entry("orgId", "00601"), Map.entry("orgName", "00601 · 信息技术中心"), Map.entry("master4aId", "zhangwei"), Map.entry("subAccount", "zhangwei_01"), Map.entry("roles", new ArrayList<>(List.of("PLATFORM_ADMIN", "ORG_ADMIN", "KEY_ADMIN"))), Map.entry("expireAt", "2027-10-01"), Map.entry("daysLeft", 301), Map.entry("status", "ACTIVE"))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("userId", "u_lina"), Map.entry("empNo", "E0013042"), Map.entry("name", "李娜"), Map.entry("phoneMasked", "139****2014"), Map.entry("email", "lina@corp.internal"), Map.entry("orgId", "00601"), Map.entry("orgName", "00601 · 法务合规组"), Map.entry("master4aId", "lina"), Map.entry("subAccount", "lina_02"), Map.entry("roles", new ArrayList<>(List.of("PROVIDER"))), Map.entry("expireAt", "2026-12-18"), Map.entry("daysLeft", 14), Map.entry("status", "EXPIRING"))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("userId", "u_chengong"), Map.entry("empNo", "E5710088"), Map.entry("name", "陈工"), Map.entry("phoneMasked", "135****6102"), Map.entry("email", "chengong@corp.internal"), Map.entry("orgId", "571"), Map.entry("orgName", "57101 · 浙江中台"), Map.entry("master4aId", "chengong"), Map.entry("subAccount", "chengong_01"), Map.entry("roles", new ArrayList<>(List.of("TECH_REVIEWER", "OPS_VERIFIER"))), Map.entry("expireAt", "2027-08-15"), Map.entry("daysLeft", 254), Map.entry("status", "ACTIVE"))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("userId", "u_wangqiang"), Map.entry("empNo", "E0013099"), Map.entry("name", "王强"), Map.entry("phoneMasked", "137****9920"), Map.entry("email", "wangqiang@corp.internal"), Map.entry("orgId", "00602"), Map.entry("orgName", "00602 · 营销支撑"), Map.entry("master4aId", "wangqiang"), Map.entry("subAccount", "wangqiang_03"), Map.entry("roles", new ArrayList<>(List.of("CONSUMER"))), Map.entry("expireAt", "2027-06-01"), Map.entry("daysLeft", 179), Map.entry("status", "LOCKED"))),
-            new LinkedHashMap<>(Map.ofEntries(Map.entry("userId", "u_auditor"), Map.entry("empNo", "E0010009"), Map.entry("name", "林审计"), Map.entry("phoneMasked", "136****0009"), Map.entry("email", "audit@corp.internal"), Map.entry("orgId", "000"), Map.entry("orgName", "000 · 集团安全审计部"), Map.entry("master4aId", "linaudit"), Map.entry("subAccount", "audit_01"), Map.entry("roles", new ArrayList<>(List.of("SECURITY_AUDITOR"))), Map.entry("expireAt", "2027-11-30"), Map.entry("daysLeft", 361), Map.entry("status", "ACTIVE")))
-    ));
+    public void syncAllOrgUnits() {
+        String now = LocalDateTime.now().format(DT_MIN);
+        for (IamOrgUnit o : orgUnitMapper.selectList(null)) {
+            o.setLastSync(now);
+            orgUnitMapper.updateById(o);
+        }
+    }
 
-    public final List<Map<String, Object>> roles = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("roleCode", "PLATFORM_ADMIN", "roleName", "平台超级管理员", "dataScope", "ALL", "builtin", true, "desc", "全局配置、组织/账户/IdP 管理与角色授权", "permissions", new ArrayList<>(List.of("P01", "P02", "P03", "P04", "P05", "C01", "C02", "C03", "C04", "C05", "C06", "C07", "I01", "I02", "I03", "I04")))),
-            new LinkedHashMap<>(Map.of("roleCode", "TECH_REVIEWER", "roleName", "技术/安全审核员", "dataScope", "ALL", "builtin", true, "desc", "审核 MCP 发布/变更/上下架与精选标记", "permissions", new ArrayList<>(List.of("P01", "P02", "P03", "P04", "C02", "C04", "C06", "C07")))),
-            new LinkedHashMap<>(Map.of("roleCode", "ORG_ADMIN", "roleName", "双平面机构管理员 (244)", "dataScope", "SERVICE_ORG", "builtin", true, "desc", "审批本机构应用申请、管理本机构成员与审批流", "permissions", new ArrayList<>(List.of("P01", "P02", "P03", "P04", "P05", "C01", "C04", "C06", "C07", "I02")))),
-            new LinkedHashMap<>(Map.of("roleCode", "PROVIDER", "roleName", "双平面服务提供者 (219)", "dataScope", "SERVICE_ORG", "builtin", true, "desc", "注册/封装/变更本机构 MCP 服务与个人审批流", "permissions", new ArrayList<>(List.of("P01", "P02", "P03", "P04", "P05", "C01", "C02", "C03", "C05", "C07")))),
-            new LinkedHashMap<>(Map.of("roleCode", "OPS_VERIFIER", "roleName", "平台运维/验证人员", "dataScope", "ALL", "builtin", true, "desc", "网关连通性验证、域名证书与网络策略审批", "permissions", new ArrayList<>(List.of("C04", "C05", "C06")))),
-            new LinkedHashMap<>(Map.of("roleCode", "SECURITY_AUDITOR", "roleName", "独立安全审计员 (只读)", "dataScope", "ALL", "builtin", true, "desc", "独立只读查阅与导出全链路审计日志，与业务角色互斥", "permissions", new ArrayList<>(List.of("C06"))))
-    ));
+    public void bindServiceOrg(String orgId, String soCode, String soName) {
+        IamOrgUnit o = orgUnitMapper.selectById(orgId);
+        if (o != null) {
+            List<String> list = fromJsonStringList(o.getLinkedServiceOrgsJson());
+            if (!list.contains(soCode)) {
+                list.add(soCode);
+                o.setLinkedServiceOrgsJson(toJson(list));
+                orgUnitMapper.updateById(o);
+            }
+        }
+        if (serviceOrgMapper.selectById(soCode) == null) {
+            IamServiceOrg so = new IamServiceOrg();
+            so.setOrgCode(soCode);
+            so.setOrgName(soName);
+            so.setDeptCode(soCode.length() >= 3 ? soCode.substring(0, 3) : soCode);
+            so.setDeptName("集团直属");
+            so.setStatus("ACTIVE");
+            serviceOrgMapper.insert(so);
+        }
+    }
 
-    public final List<Map<String, Object>> sodRules = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("id", "SOD-001", "name", "申请与审批强分离", "desc", "同一账号不可同时提交并审批同一工单（应用/MCP发布/正式授权）", "action", "BLOCK", "enabled", true)),
-            new LinkedHashMap<>(Map.of("id", "SOD-002", "name", "密钥管理员与研发提供者分离", "desc", "生产高敏机构分配冲突角色时触发安全告警并记录审计", "action", "WARN", "enabled", true)),
-            new LinkedHashMap<>(Map.of("id", "SOD-003", "name", "安全审计员独立只读互斥", "desc", "安全审计员严禁兼任服务提供者或平台管理员，保障审计独立性", "action", "BLOCK", "enabled", true))
-    ));
+    public List<Map<String, Object>> listServiceOrgs() {
+        return serviceOrgMapper.selectList(null).stream().map(so -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("orgCode", so.getOrgCode());
+            m.put("orgName", so.getOrgName());
+            m.put("deptCode", so.getDeptCode());
+            m.put("deptName", so.getDeptName());
+            m.put("status", so.getStatus());
+            return m;
+        }).toList();
+    }
 
-    public final List<Map<String, Object>> authProviders = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("id", "idp_4a", "name", "集团 4A 统一账号平台", "protocol", "4A SSO + 主从同步", "issuerUrl", "https://4a.corp.internal/oauth", "clientId", "mcp-platform-prod", "enabled", true, "isPrimary", true, "lastTest", "2026-12-04 09:00 · 正常 (22ms)")),
-            new LinkedHashMap<>(Map.of("id", "idp_oidc", "name", "企业 OIDC (Keycloak)", "protocol", "OAuth 2.1 / OIDC", "issuerUrl", "https://sso.corp.internal/realms/mcp", "clientId", "mcp-gateway-as", "enabled", true, "isPrimary", false, "lastTest", "2026-12-04 09:00 · 正常 (15ms)")),
-            new LinkedHashMap<>(Map.of("id", "idp_ldap", "name", "企业 LDAP / AD 目录", "protocol", "LDAPS 组织同步", "issuerUrl", "ldaps://ad.corp.internal:636", "clientId", "cn=mcp-sync,dc=corp", "enabled", true, "isPrimary", false, "lastTest", "今日 02:00 同步成功"))
-    ));
+    // ===================== Apps =====================
 
-    public final Map<String, Object> gatewayAuthConfig = new LinkedHashMap<>(Map.of(
-            "rfc9728Endpoint", "https://mcp.corp.internal/.well-known/oauth-protected-resource",
-            "enforcePkce", true,
-            "defaultObo", true,
-            "jwtTtlMin", 15,
-            "maxFailedAttempts", 5,
-            "lockMinutes", 15,
-            "maxAccountDays", 365,
-            "requireMfaHighRisk", true
-    ));
+    public List<Map<String, Object>> listApps() {
+        return appMapper.selectList(null).stream().map(this::appToMap).toList();
+    }
 
-    public final List<Map<String, Object>> sessions = new ArrayList<>(List.of(
-            new LinkedHashMap<>(Map.of("sessionId", "SES-9001", "userId", "u_zhangwei", "userName", "张伟 (E0013001)", "loginType", "4A SSO 单点登录", "ip", "10.248.12.88", "device", "Chrome 131 · macOS", "lastActiveAt", "刚刚活跃", "revoked", false)),
-            new LinkedHashMap<>(Map.of("sessionId", "SES-9002", "userId", "u_lina", "userName", "李娜 (E0013042)", "loginType", "短信验证码登录", "ip", "10.248.18.41", "device", "Edge 131 · Windows", "lastActiveAt", "3 分钟前", "revoked", false)),
-            new LinkedHashMap<>(Map.of("sessionId", "SES-9003", "userId", "u_chengong", "userName", "Cursor-Client (00601001)", "loginType", "OAuth 2.1 PKCE", "ip", "10.248.33.19", "device", "Cursor MCP Client", "lastActiveAt", "1 分钟前", "revoked", false))
-    ));
+    private Map<String, Object> appToMap(IamApp a) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("appCode", a.getAppCode());
+        m.put("orgCode", a.getOrgCode());
+        m.put("appName", a.getAppName());
+        m.put("gateway", a.getGateway());
+        m.put("maxQps", a.getMaxQps());
+        m.put("timeoutMs", a.getTimeoutMs());
+        m.put("keyAdmin", a.getKeyAdmin());
+        m.put("status", a.getStatus());
+        return m;
+    }
+
+    public String findAppName(String appCode) {
+        IamApp a = appMapper.selectById(appCode);
+        return a != null ? a.getAppName() : appCode;
+    }
+
+    public Map<String, Object> createApp(Map<String, Object> body) {
+        String orgCode = body.get("orgCode") != null ? String.valueOf(body.get("orgCode")) : "00601";
+        long cnt = appMapper.selectCount(null);
+        String appCode = orgCode + String.format("%03d", cnt + 1);
+        IamApp app = new IamApp();
+        app.setAppCode(appCode);
+        app.setOrgCode(orgCode);
+        app.setAppName(String.valueOf(body.getOrDefault("appName", "新建智能体应用")));
+        app.setGateway(String.valueOf(body.getOrDefault("gateway", "集团AMG · 呼池双活")));
+        app.setMaxQps(Integer.parseInt(String.valueOf(body.getOrDefault("maxQps", "300"))));
+        app.setTimeoutMs(Integer.parseInt(String.valueOf(body.getOrDefault("timeoutMs", "15000"))));
+        app.setKeyAdmin(String.valueOf(body.getOrDefault("keyAdmin", "张伟 (138****8001)")));
+        app.setStatus("CREATED");
+        appMapper.insert(app);
+        return appToMap(app);
+    }
+
+    // ===================== Users =====================
+
+    public List<Map<String, Object>> listUsers() {
+        return userMapper.selectList(null).stream().map(this::userToMap).toList();
+    }
+
+    public IamUser findUserEntity(String userId) {
+        return userMapper.selectById(userId);
+    }
+
+    public Map<String, Object> userToMap(IamUser u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("userId", u.getUserId());
+        m.put("empNo", u.getEmpNo());
+        m.put("name", u.getName());
+        m.put("phoneMasked", u.getPhoneMasked());
+        m.put("email", u.getEmail());
+        m.put("orgId", u.getOrgId());
+        m.put("orgName", u.getOrgName());
+        m.put("master4aId", u.getMaster4aId());
+        m.put("subAccount", u.getSubAccount());
+        m.put("roles", fromJsonStringList(u.getRolesJson()));
+        m.put("expireAt", u.getExpireAt());
+        m.put("daysLeft", u.getDaysLeft());
+        m.put("status", u.getStatus());
+        return m;
+    }
+
+    public Map<String, Object> createUser(Map<String, Object> body) {
+        long cnt = userMapper.selectCount(null);
+        String name = String.valueOf(body.getOrDefault("name", "新员工"));
+        String m4a = String.valueOf(body.getOrDefault("master4aId", "user" + cnt));
+        String orgId = String.valueOf(body.getOrDefault("orgId", "00601"));
+        IamOrgUnit ou = orgUnitMapper.selectById(orgId);
+        String orgName = ou != null ? (ou.getOrgCode() + " · " + ou.getOrgName()) : "00601 · 信息技术中心";
+
+        IamUser u = new IamUser();
+        u.setUserId("u_" + System.currentTimeMillis() % 100000);
+        u.setEmpNo("E001" + (3100 + cnt));
+        u.setName(name);
+        u.setPhoneMasked(String.valueOf(body.getOrDefault("phoneMasked", "138****8899")));
+        u.setEmail(m4a + "@corp.internal");
+        u.setOrgId(orgId);
+        u.setOrgName(orgName);
+        u.setMaster4aId(m4a);
+        u.setSubAccount(m4a + "_01");
+        u.setRolesJson(toJson(body.getOrDefault("roles", List.of("PROVIDER"))));
+        u.setExpireAt(LocalDate.now().plusYears(1).toString());
+        u.setDaysLeft(365);
+        u.setStatus("ACTIVE");
+        userMapper.insert(u);
+        return userToMap(u);
+    }
+
+    public void updateUser(IamUser u) {
+        userMapper.updateById(u);
+    }
+
+    // ===================== Roles & SoD =====================
+
+    public List<Map<String, Object>> listRoles() {
+        return roleMapper.selectList(null).stream().map(this::roleToMap).toList();
+    }
+
+    public IamRole findRoleEntity(String roleCode) {
+        return roleMapper.selectById(roleCode);
+    }
+
+    public Map<String, Object> roleToMap(IamRole r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("roleCode", r.getRoleCode());
+        m.put("roleName", r.getRoleName());
+        m.put("dataScope", r.getDataScope());
+        m.put("builtin", Boolean.TRUE.equals(r.getBuiltin()));
+        m.put("desc", r.getDescription());
+        m.put("permissions", fromJsonStringList(r.getPermissionsJson()));
+        return m;
+    }
+
+    public Map<String, Object> createRole(Map<String, Object> body) {
+        long cnt = roleMapper.selectCount(null);
+        String code = "CUSTOM_" + (cnt + 1);
+        IamRole r = new IamRole();
+        r.setRoleCode(code);
+        r.setRoleName(String.valueOf(body.getOrDefault("roleName", "新建自定义角色")));
+        r.setDataScope(String.valueOf(body.getOrDefault("dataScope", "SERVICE_ORG")));
+        r.setBuiltin(false);
+        r.setDescription(String.valueOf(body.getOrDefault("desc", "管理员自定义角色")));
+        r.setPermissionsJson(toJson(body.getOrDefault("permissions", List.of("P01", "P02"))));
+        roleMapper.insert(r);
+        return roleToMap(r);
+    }
+
+    public void updateRole(IamRole r) {
+        roleMapper.updateById(r);
+    }
+
+    public List<Map<String, Object>> listSodRules() {
+        return sodRuleMapper.selectList(null).stream().map(s -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", s.getId());
+            m.put("name", s.getName());
+            m.put("desc", s.getDescription());
+            m.put("action", s.getAction());
+            m.put("enabled", Boolean.TRUE.equals(s.getEnabled()));
+            return m;
+        }).toList();
+    }
+
+    public void toggleSodRule(String id, boolean enabled) {
+        IamSodRule r = sodRuleMapper.selectById(id);
+        if (r != null) {
+            r.setEnabled(enabled);
+            sodRuleMapper.updateById(r);
+        }
+    }
+
+    // ===================== Auth Providers, Gateway Config, Sessions =====================
+
+    public List<Map<String, Object>> listAuthProviders() {
+        return authProviderMapper.selectList(null).stream().map(this::providerToMap).toList();
+    }
+
+    public IamAuthProvider findAuthProvider(String id) {
+        return authProviderMapper.selectById(id);
+    }
+
+    public Map<String, Object> providerToMap(IamAuthProvider p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.getId());
+        m.put("name", p.getName());
+        m.put("protocol", p.getProtocol());
+        m.put("issuerUrl", p.getIssuerUrl());
+        m.put("clientId", p.getClientId());
+        m.put("enabled", Boolean.TRUE.equals(p.getEnabled()));
+        m.put("isPrimary", Boolean.TRUE.equals(p.getIsPrimary()));
+        m.put("lastTest", p.getLastTest());
+        return m;
+    }
+
+    public void updateAuthProvider(IamAuthProvider p) {
+        authProviderMapper.updateById(p);
+    }
+
+    public Map<String, Object> getGatewayAuthConfig() {
+        IamGatewayAuthConfig cfg = gatewayAuthConfigMapper.selectById("default");
+        if (cfg == null) return new LinkedHashMap<>();
+        return fromJsonMap(cfg.getConfigJson());
+    }
+
+    public Map<String, Object> saveGatewayAuthConfig(Map<String, Object> updates) {
+        Map<String, Object> current = getGatewayAuthConfig();
+        current.putAll(updates);
+        IamGatewayAuthConfig cfg = new IamGatewayAuthConfig();
+        cfg.setConfigKey("default");
+        cfg.setConfigJson(toJson(current));
+        if (gatewayAuthConfigMapper.selectById("default") != null) {
+            gatewayAuthConfigMapper.updateById(cfg);
+        } else {
+            gatewayAuthConfigMapper.insert(cfg);
+        }
+        return current;
+    }
+
+    public List<Map<String, Object>> listActiveSessions() {
+        return sessionMapper.selectList(new LambdaQueryWrapper<IamSession>().eq(IamSession::getRevoked, false))
+                .stream().map(s -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("sessionId", s.getSessionId());
+                    m.put("userId", s.getUserId());
+                    m.put("userName", s.getUserName());
+                    m.put("loginType", s.getLoginType());
+                    m.put("ip", s.getIp());
+                    m.put("device", s.getDevice());
+                    m.put("lastActiveAt", s.getLastActiveAt());
+                    m.put("revoked", Boolean.TRUE.equals(s.getRevoked()));
+                    return m;
+                }).toList();
+    }
+
+    public void revokeSessionsByUser(String userId) {
+        List<IamSession> list = sessionMapper.selectList(new LambdaQueryWrapper<IamSession>().eq(IamSession::getUserId, userId));
+        for (IamSession s : list) {
+            s.setRevoked(true);
+            sessionMapper.updateById(s);
+        }
+    }
+
+    public void revokeSession(String sessionId) {
+        IamSession s = sessionMapper.selectById(sessionId);
+        if (s != null) {
+            s.setRevoked(true);
+            sessionMapper.updateById(s);
+        }
+    }
+
+    // ===================== Legacy APIs & Network =====================
+
+    public List<Map<String, Object>> listLegacyApis() {
+        return legacyApiMapper.selectList(null).stream().map(a -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("apiCode", a.getApiCode());
+            m.put("version", a.getVersion());
+            m.put("method", a.getMethod());
+            m.put("path", a.getPath());
+            m.put("cnName", a.getCnName());
+            m.put("desc", a.getDescription());
+            m.put("defaultTool", a.getDefaultTool());
+            m.put("risk", a.getRisk());
+            return m;
+        }).toList();
+    }
+
+    public List<Map<String, Object>> listDomains() {
+        return netDomainMapper.selectList(null).stream().map(d -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", d.getId());
+            m.put("domain", d.getDomain());
+            m.put("appCode", d.getAppCode());
+            m.put("appName", d.getAppName());
+            m.put("ip", d.getIp());
+            m.put("certType", d.getCertType());
+            m.put("algo", d.getAlgo());
+            m.put("daysLeft", d.getDaysLeft());
+            m.put("expireAt", d.getExpireAt());
+            return m;
+        }).toList();
+    }
+
+    public List<Map<String, Object>> listNetPolicies() {
+        return netPolicyMapper.selectList(new LambdaQueryWrapper<NetPolicy>().orderByDesc(NetPolicy::getCreatedAt))
+                .stream().map(this::netPolicyToMap).toList();
+    }
+
+    private Map<String, Object> netPolicyToMap(NetPolicy p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("policyNo", p.getPolicyNo());
+        m.put("orgName", p.getOrgName());
+        m.put("route", p.getRoute());
+        m.put("port", p.getPort());
+        m.put("status", p.getStatus());
+        m.put("createdAt", p.getCreatedAt());
+        return m;
+    }
+
+    public Map<String, Object> createNetPolicy(Map<String, Object> body) {
+        NetPolicy np = new NetPolicy();
+        np.setPolicyNo("NET" + System.currentTimeMillis() % 100000000);
+        np.setOrgName("00601 · 信息技术中心");
+        np.setRoute("集团MCP网关 → " + body.getOrDefault("targetIp", "10.248.55.102") + " (" + body.getOrDefault("plane", "内网") + ")");
+        np.setPort("HTTPS : " + body.getOrDefault("port", "8443"));
+        np.setStatus("PENDING");
+        np.setCreatedAt(LocalDate.now().toString());
+        netPolicyMapper.insert(np);
+        return netPolicyToMap(np);
+    }
+
+    // ===================== Skills =====================
+
+    public List<Map<String, Object>> listSkills() {
+        Map<String, SkillInstall> installMap = new HashMap<>();
+        for (SkillInstall si : skillInstallMapper.selectList(null)) {
+            installMap.put(si.getSkillCode(), si);
+        }
+        Set<String> stars = new HashSet<>();
+        for (SkillStar st : skillStarMapper.selectList(null)) {
+            stars.add(st.getSkillCode());
+        }
+        return skillAssetMapper.selectList(null).stream()
+                .map(s -> skillToMap(s, installMap.get(s.getSkillCode()), stars.contains(s.getSkillCode())))
+                .toList();
+    }
+
+    public Map<String, Object> findSkillMap(String code) {
+        SkillAsset s = skillAssetMapper.selectById(code);
+        if (s == null) return null;
+        SkillInstall inst = skillInstallMapper.selectById(code);
+        boolean starred = skillStarMapper.selectCount(new LambdaQueryWrapper<SkillStar>()
+                .eq(SkillStar::getSkillCode, code)) > 0;
+        return skillToMap(s, inst, starred);
+    }
+
+    public SkillAsset findSkillEntity(String code) {
+        return skillAssetMapper.selectById(code);
+    }
+
+    public void updateSkill(SkillAsset s) {
+        skillAssetMapper.updateById(s);
+    }
+
+    public Map<String, Object> skillToMap(SkillAsset s, SkillInstall inst, boolean starred) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("skillCode", s.getSkillCode());
+        m.put("slug", s.getSlug());
+        m.put("nameCn", s.getNameCn());
+        m.put("orgName", s.getOrgName());
+        m.put("author", s.getAuthor());
+        m.put("categoryId", s.getCategoryId());
+        m.put("categoryName", s.getCategoryName());
+        m.put("version", s.getVersion());
+        m.put("license", s.getLicense());
+        m.put("official", Boolean.TRUE.equals(s.getOfficial()));
+        m.put("featured", Boolean.TRUE.equals(s.getFeatured()));
+        m.put("status", s.getStatus());
+        m.put("marketStatus", s.getMarketStatus());
+        m.put("installs", s.getInstalls());
+        m.put("stars", s.getStars());
+        m.put("iconText", s.getIconText());
+        m.put("iconBg", s.getIconBg());
+        m.put("iconColor", s.getIconColor());
+        m.put("summary", s.getSummary());
+        m.put("triggerDesc", s.getTriggerDesc());
+        m.put("tags", fromJsonStringList(s.getTagsJson()));
+        m.put("compatibleAgents", fromJsonStringList(s.getCompatibleAgentsJson()));
+        m.put("boundMcps", fromJsonStringList(s.getBoundMcpsJson()));
+        m.put("securityScan", fromJsonMap(s.getSecurityScanJson()));
+        m.put("versions", fromJsonMapList(s.getVersionsJson()));
+        m.put("files", fromJsonMapList(s.getFilesJson()));
+        m.put("updatedAt", s.getUpdatedAt());
+        m.put("installed", inst != null);
+        m.put("installRecord", inst != null ? skillInstallToMap(inst) : null);
+        m.put("starred", starred);
+        return m;
+    }
+
+    public Map<String, Object> createSkill(Map<String, Object> body) {
+        long cnt = skillAssetMapper.selectCount(null);
+        String code = "SK" + (100000 + cnt + 1);
+        SkillAsset sk = new SkillAsset();
+        sk.setSkillCode(code);
+        sk.setSlug(String.valueOf(body.getOrDefault("slug", "@corp/custom-skill-" + (cnt + 1))));
+        sk.setNameCn(String.valueOf(body.getOrDefault("nameCn", "新发布企业 Skill")));
+        sk.setOrgName("信息技术中心 · 能力运营");
+        sk.setAuthor(String.valueOf(currentUser.get("name")));
+        String catId = String.valueOf(body.getOrDefault("categoryId", "dev"));
+        sk.setCategoryId(catId);
+        String catName = skillCategories.stream().filter(c -> catId.equals(c.get("id")))
+                .map(c -> String.valueOf(c.get("name"))).findFirst().orElse("研发与编程辅助");
+        sk.setCategoryName(catName);
+        sk.setVersion(String.valueOf(body.getOrDefault("version", "v1.0.0")));
+        sk.setLicense("Enterprise Internal");
+        sk.setOfficial(false);
+        sk.setFeatured(false);
+        sk.setStatus("PUBLISHED");
+        sk.setMarketStatus("LISTED");
+        sk.setInstalls(1);
+        sk.setStars(0);
+        sk.setIconText("技");
+        sk.setIconBg("#EDE9FE");
+        sk.setIconColor("#6D28D9");
+        sk.setSummary(String.valueOf(body.getOrDefault("summary", "企业标准 SKILL.md 技能包")));
+        sk.setTriggerDesc("当用户在智能体中提及相关任务规范时自动触发。");
+        sk.setTagsJson("[\"企业规范\",\"SKILL.md\"]");
+        sk.setCompatibleAgentsJson("[\"Cursor\",\"Claude Code\",\"Antigravity\",\"Gemini CLI\"]");
+        sk.setBoundMcpsJson(toJson(body.getOrDefault("boundMcps", List.of())));
+        sk.setSecurityScanJson("{\"status\":\"PASSED\",\"engine\":\"Skill 安全扫描引擎 v3.2\",\"promptInjectionRisk\":\"0 高危\",\"scriptRisk\":\"0 越权命令\",\"sha256\":\"e712a9c4...44f0\"}");
+        sk.setVersionsJson(toJson(List.of(Map.of("version", sk.getVersion(), "date", LocalDate.now().toString(), "notes", "首次发布"))));
+        sk.setFilesJson(toJson(List.of(Map.of(
+                "path", "SKILL.md",
+                "type", "markdown",
+                "size", "1.1 KB",
+                "content", String.valueOf(body.getOrDefault("skillMd", "---\nname: custom-skill\n---\n# 技能说明"))
+        ))));
+        sk.setUpdatedAt(LocalDate.now().toString());
+        skillAssetMapper.insert(sk);
+        return findSkillMap(code);
+    }
+
+    public List<Map<String, Object>> listSkillInstalls() {
+        return skillInstallMapper.selectList(null).stream().map(this::skillInstallToMap).toList();
+    }
+
+    private Map<String, Object> skillInstallToMap(SkillInstall si) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("skillCode", si.getSkillCode());
+        m.put("slug", si.getSlug());
+        m.put("nameCn", si.getNameCn());
+        m.put("version", si.getVersion());
+        m.put("targetAgent", si.getTargetAgent());
+        m.put("installMode", si.getInstallMode());
+        m.put("installPath", si.getInstallPath());
+        m.put("installedAt", si.getInstalledAt());
+        return m;
+    }
+
+    public Map<String, Object> installSkill(String code, String targetAgent, String installMode) {
+        SkillAsset s = skillAssetMapper.selectById(code);
+        if (s == null) return null;
+        SkillInstall rec = new SkillInstall();
+        rec.setSkillCode(code);
+        rec.setSlug(s.getSlug());
+        rec.setNameCn(s.getNameCn());
+        rec.setVersion(s.getVersion());
+        rec.setTargetAgent(targetAgent);
+        rec.setInstallMode(installMode);
+        rec.setInstallPath("PROJECT".equals(installMode) ? ".cursor/skills/" + code : "~/.agents/skills/" + code);
+        rec.setInstalledAt(LocalDateTime.now().format(DT_MIN));
+        if (skillInstallMapper.selectById(code) != null) {
+            skillInstallMapper.updateById(rec);
+        } else {
+            skillInstallMapper.insert(rec);
+        }
+        s.setInstalls((s.getInstalls() != null ? s.getInstalls() : 0) + 1);
+        skillAssetMapper.updateById(s);
+        return skillInstallToMap(rec);
+    }
+
+    public void uninstallSkill(String code) {
+        skillInstallMapper.deleteById(code);
+    }
+
+    public Map<String, Object> toggleSkillStar(String code) {
+        SkillAsset s = skillAssetMapper.selectById(code);
+        if (s == null) return null;
+        LambdaQueryWrapper<SkillStar> qw = new LambdaQueryWrapper<SkillStar>().eq(SkillStar::getSkillCode, code);
+        boolean exists = skillStarMapper.selectCount(qw) > 0;
+        boolean starred;
+        if (exists) {
+            skillStarMapper.delete(qw);
+            s.setStars(Math.max(0, (s.getStars() != null ? s.getStars() : 1) - 1));
+            starred = false;
+        } else {
+            SkillStar st = new SkillStar();
+            st.setSkillCode(code);
+            st.setUserId(String.valueOf(currentUser.get("userId")));
+            st.setCreatedAt(LocalDateTime.now().format(DT_MIN));
+            skillStarMapper.insert(st);
+            s.setStars((s.getStars() != null ? s.getStars() : 0) + 1);
+            starred = true;
+        }
+        skillAssetMapper.updateById(s);
+        return Map.of("starred", starred, "stars", s.getStars(), "message", starred ? "已收藏该 Skill" : "已取消收藏");
+    }
 }

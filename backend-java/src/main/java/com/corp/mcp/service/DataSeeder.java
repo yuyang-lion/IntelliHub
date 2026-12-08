@@ -3,44 +3,160 @@ package com.corp.mcp.service;
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
 @Component
 public class DataSeeder implements CommandLineRunner {
+    private final JdbcTemplate jdbcTemplate;
     private final McpServiceMapper mcpMapper;
     private final McpOrderMapper orderMapper;
     private final McpSubscriptionMapper subMapper;
     private final McpAuditLogMapper auditMapper;
     private final WfProcessDefMapper wfDefMapper;
+    private final IamOrgUnitMapper orgUnitMapper;
+    private final IamServiceOrgMapper serviceOrgMapper;
+    private final IamAppMapper appMapper;
+    private final IamUserMapper userMapper;
+    private final IamRoleMapper roleMapper;
+    private final IamSodRuleMapper sodRuleMapper;
+    private final IamAuthProviderMapper authProviderMapper;
+    private final IamGatewayAuthConfigMapper gatewayAuthConfigMapper;
+    private final IamSessionMapper sessionMapper;
+    private final LegacyApiMapper legacyApiMapper;
+    private final NetDomainMapper netDomainMapper;
+    private final NetPolicyMapper netPolicyMapper;
+    private final SkillAssetMapper skillAssetMapper;
+    private final SkillInstallMapper skillInstallMapper;
+    private final SkillStarMapper skillStarMapper;
+    private final LlmModelConfigMapper llmModelConfigMapper;
+    private final WfCcRecordMapper ccRecordMapper;
 
-    public DataSeeder(McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
+    public DataSeeder(JdbcTemplate jdbcTemplate,
+                      McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
                       McpSubscriptionMapper subMapper, McpAuditLogMapper auditMapper,
-                      WfProcessDefMapper wfDefMapper) {
+                      WfProcessDefMapper wfDefMapper,
+                      IamOrgUnitMapper orgUnitMapper, IamServiceOrgMapper serviceOrgMapper,
+                      IamAppMapper appMapper, IamUserMapper userMapper,
+                      IamRoleMapper roleMapper, IamSodRuleMapper sodRuleMapper,
+                      IamAuthProviderMapper authProviderMapper, IamGatewayAuthConfigMapper gatewayAuthConfigMapper,
+                      IamSessionMapper sessionMapper, LegacyApiMapper legacyApiMapper,
+                      NetDomainMapper netDomainMapper, NetPolicyMapper netPolicyMapper,
+                      SkillAssetMapper skillAssetMapper, SkillInstallMapper skillInstallMapper,
+                      SkillStarMapper skillStarMapper, LlmModelConfigMapper llmModelConfigMapper,
+                      WfCcRecordMapper ccRecordMapper) {
+        this.jdbcTemplate = jdbcTemplate;
         this.mcpMapper = mcpMapper;
         this.orderMapper = orderMapper;
         this.subMapper = subMapper;
         this.auditMapper = auditMapper;
         this.wfDefMapper = wfDefMapper;
+        this.orgUnitMapper = orgUnitMapper;
+        this.serviceOrgMapper = serviceOrgMapper;
+        this.appMapper = appMapper;
+        this.userMapper = userMapper;
+        this.roleMapper = roleMapper;
+        this.sodRuleMapper = sodRuleMapper;
+        this.authProviderMapper = authProviderMapper;
+        this.gatewayAuthConfigMapper = gatewayAuthConfigMapper;
+        this.sessionMapper = sessionMapper;
+        this.legacyApiMapper = legacyApiMapper;
+        this.netDomainMapper = netDomainMapper;
+        this.netPolicyMapper = netPolicyMapper;
+        this.skillAssetMapper = skillAssetMapper;
+        this.skillInstallMapper = skillInstallMapper;
+        this.skillStarMapper = skillStarMapper;
+        this.llmModelConfigMapper = llmModelConfigMapper;
+        this.ccRecordMapper = ccRecordMapper;
     }
 
     @Override
     public void run(String... args) {
-        if (mcpMapper.selectCount(null) == 0) {
-            seedMcps();
+        ensureMcpArtifactColumn();
+        ensureOrderProcessCenterColumns();
+        ensureIamUserPasswordColumn();
+        seedMcps();
+        seedOrders();
+        seedSubscriptions();
+        if (auditMapper.selectCount(null) == 0) seedAudits();
+        seedWorkflows();
+        if (orgUnitMapper.selectCount(null) == 0) seedOrgUnits();
+        if (serviceOrgMapper.selectCount(null) == 0) seedServiceOrgs();
+        if (appMapper.selectCount(null) == 0) seedApps();
+        if (userMapper.selectCount(null) == 0) seedUsers();
+        if (roleMapper.selectCount(null) == 0) seedRoles();
+        if (sodRuleMapper.selectCount(null) == 0) seedSodRules();
+        if (authProviderMapper.selectCount(null) == 0) seedAuthProviders();
+        if (gatewayAuthConfigMapper.selectCount(null) == 0) seedGatewayAuthConfig();
+        if (sessionMapper.selectCount(null) == 0) seedSessions();
+        if (legacyApiMapper.selectCount(null) == 0) seedLegacyApis();
+        if (netDomainMapper.selectCount(null) == 0) seedNetDomains();
+        if (netPolicyMapper.selectCount(null) == 0) seedNetPolicies();
+        if (skillAssetMapper.selectCount(null) == 0) seedSkills();
+        if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
+        if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
+        if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
+    }
+
+    private void ensureIamUserPasswordColumn() {
+        String[] ddl = {
+                "ALTER TABLE iam_user ADD COLUMN password VARCHAR(255) DEFAULT NULL",
+                "ALTER TABLE iam_user MODIFY COLUMN password VARCHAR(255) DEFAULT NULL",
+                "ALTER TABLE iam_user ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0",
+                "ALTER TABLE mcp_order ADD COLUMN transferred_to_id VARCHAR(64) DEFAULT NULL",
+                "ALTER TABLE mcp_order ADD COLUMN transferred_to_name VARCHAR(100) DEFAULT NULL",
+                "ALTER TABLE mcp_order MODIFY COLUMN comment TEXT",
+                "ALTER TABLE wf_task_log MODIFY COLUMN decision VARCHAR(32) NOT NULL DEFAULT 'APPROVE'",
+                "ALTER TABLE wf_task_log MODIFY COLUMN comment TEXT"
+        };
+        for (String sql : ddl) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
         }
-        if (orderMapper.selectCount(null) == 0) {
-            seedOrders();
+    }
+
+    private void ensureOrderProcessCenterColumns() {
+        String[][] cols = {
+                {"security_level", "VARCHAR(32) DEFAULT 'PUBLIC'"},
+                {"read_user_ids_json", "TEXT"},
+                {"flow_status", "VARCHAR(32) DEFAULT 'RUNNING'"},
+                {"first_node_approved", "TINYINT(1) DEFAULT 0"},
+                {"ended_at", "VARCHAR(32) DEFAULT NULL"}
+        };
+        for (String[] col : cols) {
+            try {
+                Integer cnt = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mcp_order' AND COLUMN_NAME = ?",
+                        Integer.class, col[0]);
+                if (cnt != null && cnt == 0) {
+                    jdbcTemplate.execute("ALTER TABLE `mcp_order` ADD COLUMN `" + col[0] + "` " + col[1]);
+                }
+            } catch (Exception ignored) {
+            }
         }
-        if (subMapper.selectCount(null) == 0) {
-            seedSubscriptions();
+    }
+
+    private void ensureMcpArtifactColumn() {
+        try {
+            Integer cnt = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mcp_service' AND COLUMN_NAME = 'artifact_json'",
+                    Integer.class);
+            if (cnt != null && cnt == 0) {
+                jdbcTemplate.execute("ALTER TABLE `mcp_service` ADD COLUMN `artifact_json` TEXT AFTER `tools_json`");
+            }
+        } catch (Exception ignored) {
         }
-        if (auditMapper.selectCount(null) == 0) {
-            seedAudits();
-        }
-        if (wfDefMapper.selectCount(null) == 0) {
-            seedWorkflows();
+    }
+
+    private void upsertMcpIfMissingOrThin(McpService m) {
+        McpService existing = mcpMapper.selectById(m.getMcpCode());
+        if (existing == null) {
+            mcpMapper.insert(m);
+        } else if (existing.getToolsJson() == null || !existing.getToolsJson().contains("inputSchema")) {
+            existing.setToolsJson(m.getToolsJson());
+            if (m.getArtifactJson() != null) existing.setArtifactJson(m.getArtifactJson());
+            mcpMapper.updateById(existing);
         }
     }
 
@@ -72,10 +188,42 @@ public class DataSeeder implements CommandLineRunner {
         m1.setIconBg("#DBEAFE");
         m1.setIconColor("#1D4ED8");
         m1.setSummary("支持企业用户已订购套餐查询、业务办理及状态核验，高并发多活网关接入，内置 OBO 令牌隔离与高危 HITL 确认。");
-        m1.setUsageMd("1. 申请试用或正式授权获取专属 Endpoint 与 Bearer Token。\n2. 在 Cursor / 内部智能体平台粘贴右侧 JSON 配置即可调用。");
-        m1.setToolsJson("[{\"toolName\":\"order-business-query\",\"toolCnName\":\"已订购业务查询\",\"riskLevel\":\"READ_ONLY\",\"desc\":\"实时查询指定用户已办理的套餐及活动状态。\"},{\"toolName\":\"account-balance-adjust\",\"toolCnName\":\"账户调账与退费\",\"riskLevel\":\"HIGH_RISK\",\"desc\":\"涉及资金变动的高危工具，网关拦截并触发人工二次审批确认（HITL）。\"}]");
+        m1.setUsageMd("1. 申请试用或正式授权获取专属 Endpoint 与 Bearer Token。\n2. 在 Cursor / Cherry Studio / 内部智能体平台粘贴右侧 JSON 配置即可调用。\n3. 高危调账工具将触发网关人工二次确认（HITL）。");
+        m1.setToolsJson("""
+                [
+                  {
+                    "toolName":"order-business-query","toolCnName":"已订购业务查询","riskLevel":"READ_ONLY",
+                    "desc":"实时查询指定用户已办理的套餐、增值业务及活动状态。",
+                    "inputSchema":{"type":"object","required":["x-sg-route-type","ServiceNumber","BusiType"],"properties":{
+                      "x-sg-route-type":{"type":"string","description":"路由类型编码：00-手机号码；01-宽带账号","default":"00"},
+                      "ServiceNumber":{"type":"string","description":"11位业务号码","default":"13800138000"},
+                      "BusiType":{"type":"string","description":"业务范围：01-全部套餐；02-增值业务","default":"01"}
+                    }},
+                    "requestExample":{"x-sg-route-type":"00","ServiceNumber":"13800138000","BusiType":"01"}
+                  },
+                  {
+                    "toolName":"combo-order-submit","toolCnName":"综合业务订单受理","riskLevel":"WRITE",
+                    "desc":"发起标准化业务套餐变更与受理下单，支持幂等流水号校验。",
+                    "inputSchema":{"type":"object","required":["ServiceNumber","ProductId"],"properties":{
+                      "ServiceNumber":{"type":"string","description":"目标业务号码","default":"13800138000"},
+                      "ProductId":{"type":"string","description":"订购产品编码","default":"P5G002"}
+                    }},
+                    "requestExample":{"ServiceNumber":"13800138000","ProductId":"P5G002"}
+                  },
+                  {
+                    "toolName":"account-balance-adjust","toolCnName":"账户调账与退费","riskLevel":"HIGH_RISK",
+                    "desc":"涉及资金变动的高危工具，网关拦截并触发人工二次审批确认（HITL）。",
+                    "inputSchema":{"type":"object","required":["ServiceNumber","AmountYuan","Reason"],"properties":{
+                      "ServiceNumber":{"type":"string","description":"目标号码","default":"13800138000"},
+                      "AmountYuan":{"type":"number","description":"调账金额（元）","default":200},
+                      "Reason":{"type":"string","description":"调账原因","default":"套餐重复扣费退费"}
+                    }},
+                    "requestExample":{"ServiceNumber":"13800138000","AmountYuan":200,"Reason":"套餐重复扣费退费"}
+                  }
+                ]
+                """);
         m1.setUpdatedAt("2026-12-01");
-        mcpMapper.insert(m1);
+        upsertMcpIfMissingOrThin(m1);
 
         McpService m2 = new McpService();
         m2.setMcpCode("M0060100045");
@@ -85,6 +233,8 @@ public class DataSeeder implements CommandLineRunner {
         m2.setNameCn("智能图表处理 MCP");
         m2.setInvokeMode("REMOTE");
         m2.setTransportJson("[\"STREAMABLE_HTTP\",\"SSE\"]");
+        m2.setAuthMode("OAUTH21_OR_BEARER");
+        m2.setIdentityMode("PLATFORM_UNIFIED");
         m2.setCategoryId("bigdata");
         m2.setCategoryName("大数据与洞察");
         m2.setTagsJson("[\"图表\",\"BI可视化\"]");
@@ -103,81 +253,287 @@ public class DataSeeder implements CommandLineRunner {
         m2.setIconColor("#047857");
         m2.setSummary("自动将结构化表格数据生成柱状图、折线图、饼图并返回高清晰度图表链接，适配实验场内联渲染。");
         m2.setUsageMd("直接粘贴 Markdown 表格或 JSON 数组并指定图表类型，MCP 自动完成聚合与渲染。");
-        m2.setToolsJson("[{\"toolName\":\"generate_bar_chart\",\"toolCnName\":\"生成柱状图\",\"riskLevel\":\"READ_ONLY\",\"desc\":\"根据分类与数值数组生成对比柱状图。\"}]");
+        m2.setToolsJson("""
+                [
+                  {
+                    "toolName":"generate_bar_chart","toolCnName":"生成柱状图","riskLevel":"READ_ONLY",
+                    "desc":"根据分类与数值数组生成横向或纵向对比柱状图。",
+                    "inputSchema":{"type":"object","required":["title","data"],"properties":{
+                      "title":{"type":"string","description":"图表标题","default":"各业务线调用量对比"},
+                      "data":{"type":"string","description":"JSON 数据数组","default":"[{\\"label\\":\\"智慧办公\\",\\"value\\":146.7},{\\"label\\":\\"营销支撑\\",\\"value\\":118.2}]"}
+                    }},
+                    "requestExample":{"title":"各业务线调用量对比","data":"[{\\"label\\":\\"智慧办公\\",\\"value\\":146.7},{\\"label\\":\\"营销支撑\\",\\"value\\":118.2}]"}
+                  }
+                ]
+                """);
         m2.setUpdatedAt("2026-11-28");
-        mcpMapper.insert(m2);
+        upsertMcpIfMissingOrThin(m2);
 
         McpService m3 = new McpService();
-        m3.setMcpCode("M5710100001");
-        m3.setAppCode("57101004");
-        m3.setOrgName("浙江中台 · 数字内容");
-        m3.setNameEn("zj-seal-missing-mcp");
-        m3.setNameCn("印章缺失视觉检测 MCP");
+        m3.setMcpCode("M0060100062");
+        m3.setAppCode("00601001");
+        m3.setOrgName("云网运维中心");
+        m3.setNameEn("aiops-alarm-mcp");
+        m3.setNameCn("运维告警与排障 MCP");
         m3.setInvokeMode("REMOTE");
-        m3.setTransportJson("[\"STREAMABLE_HTTP\"]");
-        m3.setCategoryId("ai");
-        m3.setCategoryName("AI 智能与大模型");
-        m3.setTagsJson("[\"机器视觉\",\"待验证\"]");
-        m3.setFeatured(false);
+        m3.setTransportJson("[\"SSE\"]");
+        m3.setAuthMode("OAUTH21_OR_BEARER");
+        m3.setIdentityMode("PLATFORM_UNIFIED");
+        m3.setCategoryId("ops");
+        m3.setCategoryName("运维与可观测");
+        m3.setTagsJson("[\"AIOps\",\"告警排障\"]");
+        m3.setFeatured(true);
         m3.setHealth("HEALTHY");
-        m3.setStatus("PUBLISHING");
-        m3.setMarketStatus("UNLISTED");
+        m3.setStatus("PUBLISHED");
+        m3.setMarketStatus("LISTED");
         m3.setTrialEnabled(true);
         m3.setTrialHours(2);
         m3.setTrialQuota(25);
-        m3.setEndpoint("https://zj-seal.app.corp.internal:8443/mcp");
-        m3.setTimeoutMs(15000);
-        m3.setMaxQps(100);
-        m3.setIconText("印");
-        m3.setIconBg("#FCE7F3");
-        m3.setIconColor("#BE185D");
-        m3.setSummary("基于 CV 大模型自动检测扫描件合同中的骑缝章、公章缺失与伪造风险。");
-        m3.setUsageMd("传入扫描件影像 URL 返回检测框坐标与合规结论。");
-        m3.setToolsJson("[{\"toolName\":\"detect_seal_missing\",\"toolCnName\":\"印章缺失检测\",\"riskLevel\":\"READ_ONLY\",\"desc\":\"检测 PDF/图片中的印章完整性。\"}]");
-        m3.setUpdatedAt("2026-12-04");
-        mcpMapper.insert(m3);
+        m3.setEndpoint("https://aiops-00601001.app.corp.internal:8443/sse");
+        m3.setTimeoutMs(20000);
+        m3.setMaxQps(200);
+        m3.setIconText("维");
+        m3.setIconBg("#FEF3C7");
+        m3.setIconColor("#B45309");
+        m3.setSummary("聚合监控告警查询、日志溯源与自动化巡检工具，助力智能运维排障与根因定位。");
+        m3.setUsageMd("支持按服务名、集群名与时间窗拉取 P0/P1 告警并关联链路日志。");
+        m3.setToolsJson("""
+                [
+                  {
+                    "toolName":"query_active_alarms","toolCnName":"查询活跃告警","riskLevel":"READ_ONLY",
+                    "desc":"查询指定微服务或网关集群当前未恢复的告警列表。",
+                    "inputSchema":{"type":"object","required":["cluster"],"properties":{
+                      "cluster":{"type":"string","description":"集群名称","default":"prod-mcp-gw-hz"}
+                    }},
+                    "requestExample":{"cluster":"prod-mcp-gw-hz"}
+                  }
+                ]
+                """);
+        m3.setUpdatedAt("2026-11-22");
+        upsertMcpIfMissingOrThin(m3);
+
+        McpService m4 = new McpService();
+        m4.setMcpCode("M0060100074");
+        m4.setAppCode("00601002");
+        m4.setOrgName("法务与风控中心");
+        m4.setNameEn("contract-compliance-mcp");
+        m4.setNameCn("合同与文本合规审查 MCP");
+        m4.setInvokeMode("REMOTE");
+        m4.setTransportJson("[\"STREAMABLE_HTTP\"]");
+        m4.setAuthMode("OAUTH21_OR_BEARER");
+        m4.setIdentityMode("OBO_TOKEN_EXCHANGE");
+        m4.setCategoryId("security");
+        m4.setCategoryName("安全与风控合规");
+        m4.setTagsJson("[\"DLP脱敏\",\"法务审查\"]");
+        m4.setFeatured(false);
+        m4.setHealth("HEALTHY");
+        m4.setStatus("PUBLISHED");
+        m4.setMarketStatus("LISTED");
+        m4.setTrialEnabled(true);
+        m4.setTrialHours(2);
+        m4.setTrialQuota(25);
+        m4.setEndpoint("https://legal-00601002.app.corp.internal:8443/mcp");
+        m4.setTimeoutMs(15000);
+        m4.setMaxQps(150);
+        m4.setIconText("审");
+        m4.setIconBg("#EDE9FE");
+        m4.setIconColor("#6D28D9");
+        m4.setSummary("提供条款比对、风险点抽取及敏感词合规核查能力，响应自动开启网关 DLP 脱敏防护。");
+        m4.setUsageMd("传入合同段落文本即可返回风险等级、条款建议与脱敏后摘要。");
+        m4.setToolsJson("""
+                [
+                  {
+                    "toolName":"review_contract_clause","toolCnName":"合同条款合规核查","riskLevel":"READ_ONLY",
+                    "desc":"识别合同文本中的违约责任不对等与合规风险条款。",
+                    "inputSchema":{"type":"object","required":["clauseText"],"properties":{
+                      "clauseText":{"type":"string","description":"合同条款文本","default":"乙方逾期交付每日按合同总额5%支付违约金"}
+                    }},
+                    "requestExample":{"clauseText":"乙方逾期交付每日按合同总额5%支付违约金"}
+                  }
+                ]
+                """);
+        m4.setUpdatedAt("2026-11-18");
+        upsertMcpIfMissingOrThin(m4);
+
+        McpService m5 = new McpService();
+        m5.setMcpCode("M0060100082");
+        m5.setAppCode("00601001");
+        m5.setOrgName("终端研发效能组");
+        m5.setNameEn("local-desktop-files-mcp");
+        m5.setNameCn("本地桌面文件助手 MCP");
+        m5.setInvokeMode("LOCAL");
+        m5.setTransportJson("[\"STDIO\"]");
+        m5.setAuthMode("LOCAL_SELF");
+        m5.setIdentityMode("NONE");
+        m5.setCategoryId("office");
+        m5.setCategoryName("智慧办公协同");
+        m5.setTagsJson("[\"本地制品\",\"安全扫描通过\"]");
+        m5.setFeatured(false);
+        m5.setHealth("HEALTHY");
+        m5.setStatus("PUBLISHED");
+        m5.setMarketStatus("LISTED");
+        m5.setTrialEnabled(false);
+        m5.setTrialHours(0);
+        m5.setTrialQuota(0);
+        m5.setEndpoint("stdio://local-desktop-files-mcp");
+        m5.setTimeoutMs(10000);
+        m5.setMaxQps(100);
+        m5.setIconText("档");
+        m5.setIconBg("#E0F2FE");
+        m5.setIconColor("#0369A1");
+        m5.setSummary("支持检索本地文件、解析 Office 文档并安全打开桌面应用，已通过企业代码安全扫描。");
+        m5.setUsageMd("申请正式授权后下载 Zip 制品包解压至本地，按 JSON 模板配置到桌面客户端即可使用。");
+        m5.setToolsJson("""
+                [
+                  {
+                    "toolName":"search_files","toolCnName":"查找本地文件","riskLevel":"READ_ONLY",
+                    "desc":"按关键字或扩展名检索本地授权目录文件。",
+                    "inputSchema":{"type":"object","required":["keyword"],"properties":{
+                      "keyword":{"type":"string","description":"文件名关键词","default":"2026季度报告"}
+                    }},
+                    "requestExample":{"keyword":"2026季度报告"}
+                  }
+                ]
+                """);
+        m5.setArtifactJson("{\"fileName\":\"local-desktop-files-mcp-v1.4.2.zip\",\"size\":\"2.48 MB\",\"sha256\":\"e8f9a1c34d89b720...91a4\",\"scanStatus\":\"安全扫描通过 (0高危)\"}");
+        m5.setUpdatedAt("2026-11-10");
+        upsertMcpIfMissingOrThin(m5);
+
+        McpService m6 = new McpService();
+        m6.setMcpCode("M5710100001");
+        m6.setAppCode("57101004");
+        m6.setOrgName("浙江中台 · 数字内容");
+        m6.setNameEn("zj-seal-missing-mcp");
+        m6.setNameCn("印章缺失视觉检测 MCP");
+        m6.setInvokeMode("REMOTE");
+        m6.setTransportJson("[\"STREAMABLE_HTTP\"]");
+        m6.setAuthMode("OAUTH21_OR_BEARER");
+        m6.setIdentityMode("PLATFORM_UNIFIED");
+        m6.setCategoryId("ai");
+        m6.setCategoryName("AI 智能与大模型");
+        m6.setTagsJson("[\"机器视觉\",\"待验证\"]");
+        m6.setFeatured(false);
+        m6.setHealth("HEALTHY");
+        m6.setStatus("PUBLISHING");
+        m6.setMarketStatus("UNLISTED");
+        m6.setTrialEnabled(true);
+        m6.setTrialHours(2);
+        m6.setTrialQuota(25);
+        m6.setEndpoint("https://zj-seal.app.corp.internal:8443/mcp");
+        m6.setTimeoutMs(15000);
+        m6.setMaxQps(100);
+        m6.setIconText("印");
+        m6.setIconBg("#FCE7F3");
+        m6.setIconColor("#BE185D");
+        m6.setSummary("基于 CV 大模型自动检测扫描件合同中的骑缝章、公章缺失与伪造风险。");
+        m6.setUsageMd("传入扫描件影像 URL 返回检测框坐标与合规结论。");
+        m6.setToolsJson("""
+                [
+                  {
+                    "toolName":"detect_seal_missing","toolCnName":"印章缺失检测","riskLevel":"READ_ONLY",
+                    "desc":"检测 PDF/图片中的印章完整性。",
+                    "inputSchema":{"type":"object","required":["imageUrl"],"properties":{
+                      "imageUrl":{"type":"string","description":"影像URL","default":"https://oss.corp.internal/contracts/c2026.pdf"}
+                    }},
+                    "requestExample":{"imageUrl":"https://oss.corp.internal/contracts/c2026.pdf"}
+                  }
+                ]
+                """);
+        m6.setUpdatedAt("2026-12-04");
+        upsertMcpIfMissingOrThin(m6);
     }
 
     private void seedOrders() {
-        McpOrder o1 = new McpOrder();
-        o1.setOrderNo("MPB20261204001");
-        o1.setOrderType("PUBLISH_VERIFY");
-        o1.setTitle("Remote 发布与连通性验证 · 印章缺失视觉检测 MCP");
-        o1.setMcpCode("M5710100001");
-        o1.setApplicantId("u_chengong");
-        o1.setApplicantName("陈工 (浙江中台)");
-        o1.setOrgCode("57101");
-        o1.setStatus("PENDING");
-        o1.setCreatedAt("2026-12-04 10:15");
-        orderMapper.insert(o1);
-
-        McpOrder o2 = new McpOrder();
-        o2.setOrderNo("MCH20261204008");
-        o2.setOrderType("CHANGE");
-        o2.setTitle("服务变更审核 · 综合业务查询办理 MCP (新增工具参数)");
-        o2.setMcpCode("M0060100021");
-        o2.setApplicantId("u_lina");
-        o2.setApplicantName("李娜 (信息技术中心)");
-        o2.setOrgCode("00601");
-        o2.setStatus("PENDING");
-        o2.setImpactedAppsJson("[{\"appCode\":\"00601001\",\"appName\":\"能力交付中心\",\"owner\":\"张伟\"}]");
-        o2.setCreatedAt("2026-12-04 11:30");
-        orderMapper.insert(o2);
+        if (orderMapper.selectById("MPB20261204001") == null) {
+            McpOrder o1 = new McpOrder();
+            o1.setOrderNo("MPB20261204001");
+            o1.setOrderType("PUBLISH_VERIFY");
+            o1.setTitle("Remote 发布与连通性验证 · 印章缺失视觉检测 MCP");
+            o1.setMcpCode("M5710100001");
+            o1.setApplicantId("u_chengong");
+            o1.setApplicantName("陈工 (浙江中台)");
+            o1.setOrgCode("57101");
+            o1.setStatus("PENDING");
+            o1.setCreatedAt("2026-12-04 10:15");
+            orderMapper.insert(o1);
+        }
+        if (orderMapper.selectById("MCH20261204008") == null) {
+            McpOrder o2 = new McpOrder();
+            o2.setOrderNo("MCH20261204008");
+            o2.setOrderType("CHANGE");
+            o2.setTitle("服务变更审核 · 综合业务查询办理 MCP (新增工具参数)");
+            o2.setMcpCode("M0060100021");
+            o2.setApplicantId("u_lina");
+            o2.setApplicantName("李娜 (信息技术中心)");
+            o2.setOrgCode("00601");
+            o2.setStatus("PENDING");
+            o2.setImpactedAppsJson("[{\"appCode\":\"00601001\",\"appName\":\"能力交付中心\",\"owner\":\"张伟\"},{\"appCode\":\"00601002\",\"appName\":\"法务合规智能体应用\",\"owner\":\"李娜\"}]");
+            o2.setCreatedAt("2026-12-04 11:30");
+            orderMapper.insert(o2);
+        }
+        if (orderMapper.selectById("MAU20261204015") == null) {
+            McpOrder o3 = new McpOrder();
+            o3.setOrderNo("MAU20261204015");
+            o3.setOrderType("SUBSCRIBE");
+            o3.setTitle("正式授权审批 · 合同合规审查 MCP → 法务合规智能体应用");
+            o3.setMcpCode("M0060100074");
+            o3.setAppCode("00601002");
+            o3.setAllowedToolsJson("[\"review_contract_clause\"]");
+            o3.setApplicantId("u_lina");
+            o3.setApplicantName("李娜 (法务风控)");
+            o3.setOrgCode("00601");
+            o3.setStatus("PENDING");
+            o3.setReason("用于法务 AI 助手自动审查供应商标准采购合同条款。");
+            o3.setCreatedAt("2026-12-04 13:20");
+            orderMapper.insert(o3);
+        }
     }
 
     private void seedSubscriptions() {
-        McpSubscription s1 = new McpSubscription();
-        s1.setId("SUB1001");
-        s1.setMcpCode("M0060100021");
-        s1.setGrantType("FORMAL");
-        s1.setAppCode("00601001");
-        s1.setAppName("能力交付中心");
-        s1.setUserId("u_zhangwei");
-        s1.setAllowedToolsJson("[\"order-business-query\",\"account-balance-adjust\"]");
-        s1.setToken("mcp_live_7e3a91c4b2f08d61a9e2c118");
-        s1.setExpireAt("2027-12-01");
-        s1.setStatus("ACTIVE");
-        subMapper.insert(s1);
+        if (subMapper.selectById("SUB1001") == null) {
+            McpSubscription s1 = new McpSubscription();
+            s1.setId("SUB1001");
+            s1.setMcpCode("M0060100021");
+            s1.setGrantType("FORMAL");
+            s1.setAppCode("00601001");
+            s1.setAppName("能力交付中心");
+            s1.setUserId("u_zhangwei");
+            s1.setAllowedToolsJson("[\"order-business-query\",\"combo-order-submit\",\"account-balance-adjust\"]");
+            s1.setToken("mcp_live_7e3a91c4b2f08d61a9e2c118");
+            s1.setGraceOldToken("mcp_live_old_4a12b88c0091e2f1");
+            s1.setExpireAt("2027-12-01");
+            s1.setStatus("ACTIVE");
+            subMapper.insert(s1);
+        }
+        if (subMapper.selectById("SUB1002") == null) {
+            McpSubscription s2 = new McpSubscription();
+            s2.setId("SUB1002");
+            s2.setMcpCode("M0060100045");
+            s2.setGrantType("FORMAL");
+            s2.setAppCode("00601001");
+            s2.setAppName("能力交付中心");
+            s2.setUserId("u_zhangwei");
+            s2.setAllowedToolsJson("[\"generate_bar_chart\"]");
+            s2.setToken("mcp_live_2d8c55f190ae4b77c3119a04");
+            s2.setExpireAt("2027-10-15");
+            s2.setStatus("ACTIVE");
+            subMapper.insert(s2);
+        }
+        if (subMapper.selectById("SUB1003") == null) {
+            McpSubscription s3 = new McpSubscription();
+            s3.setId("SUB1003");
+            s3.setMcpCode("M0060100062");
+            s3.setGrantType("TRIAL");
+            s3.setAppName("当前个人试用");
+            s3.setUserId("u_zhangwei");
+            s3.setAllowedToolsJson("[\"query_active_alarms\"]");
+            s3.setToken("mcp_trial_9f8a2c41e7b04d88a120");
+            s3.setRemainingQuota(18);
+            s3.setTotalQuota(25);
+            s3.setExpireAt("2026-12-07 12:00:00");
+            s3.setStatus("ACTIVE");
+            subMapper.insert(s3);
+        }
     }
 
     private void seedAudits() {
@@ -198,24 +554,483 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedWorkflows() {
+        insertWfIfMissing("WF_GLOBAL_001", "wf_mcp_global_publish", "平台标准 MCP 发布审批流",
+                "平台全局兜底审批流", "GLOBAL", "ALL", "平台全局 · 默认", "MCP_CREATE_PUBLISH", 3, true, "ACTIVE",
+                "机构初审 → [Remote/Local] → 4步探测/安全扫描 → 技术复核 → 自动上架", BpmnTemplates.STANDARD_XML);
+        insertWfIfMissing("WF_ORG_00601_HR", "wf_00601_highrisk_dual", "信息技术中心高危双人会签流",
+                "针对 00601 机构含高危工具的 MCP 自动开启并行双人会签与连通探测", "ORG", "00601", "00601 · 信息技术中心",
+                "MCP_CREATE_PUBLISH", 2, false, "ACTIVE",
+                "机构初审 → [高危分支] → (技术安全双人会签 ∥ 4步探测) → 自动上架", BpmnTemplates.HIGHRISK_XML);
+        insertWfIfMissing("WF_CAT_SECURITY", "wf_cat_security_strict", "安全风控类 MCP 严审流程",
+                "安全与风控合规分类专属审批流", "CATEGORY", "security", "分类 · 安全与风控合规",
+                "MCP_CREATE_PUBLISH", 1, false, "ACTIVE",
+                "机构初审 → 高危双人会签 ∥ 4步探测 → 自动上架", BpmnTemplates.HIGHRISK_XML);
+        insertWfIfMissing("WF_USER_ZW_LITE", "wf_user_zhangwei_lite", "张伟个人研发快速单签流",
+                "个人级快速通道（仍保留 4步探测与 SoD 底线校验）", "USER", "u_zhangwei", "用户 · 张伟 (u_zhangwei)",
+                "MCP_CREATE_PUBLISH", 1, false, "DRAFT",
+                "指定审批人单签 → 4步探测 → 自动同步网关", BpmnTemplates.LITE_XML);
+        insertWfIfMissing("WF_GLOBAL_CHANGE", "wf_mcp_global_change", "平台标准 MCP 变更审批流",
+                "服务工具契约变更与下游影响面确认审批流", "GLOBAL", "ALL", "平台全局 · 变更",
+                "MCP_CHANGE", 1, true, "ACTIVE",
+                "机构初审 → 4步探测 → 技术安全复核 → 自动同步网关", BpmnTemplates.STANDARD_XML);
+    }
+
+    private void insertWfIfMissing(String id, String key, String name, String desc,
+                                   String scopeType, String scopeId, String scopeLabel, String triggerEvent,
+                                   int ver, boolean isDefault, String status, String preview, String xml) {
+        if (wfDefMapper.selectById(id) != null) return;
         WfProcessDef wf = new WfProcessDef();
-        wf.setId("WF_GLOBAL_001");
-        wf.setProcessKey("wf_mcp_global_publish");
-        wf.setName("平台标准 MCP 发布审批流");
-        wf.setDescription("平台全局兜底审批流");
-        wf.setScopeType("GLOBAL");
-        wf.setScopeId("ALL");
-        wf.setScopeLabel("平台全局 · 默认");
-        wf.setTriggerEvent("MCP_CREATE_PUBLISH");
-        wf.setVersion(3);
-        wf.setIsDefault(true);
-        wf.setStatus("ACTIVE");
-        wf.setChainPreview("机构初审 → [Remote/Local] → 4步探测/安全扫描 → 技术复核 → 自动上架");
-        wf.setBpmnXml(BpmnTemplates.STANDARD_XML);
+        wf.setId(id);
+        wf.setProcessKey(key);
+        wf.setName(name);
+        wf.setDescription(desc);
+        wf.setScopeType(scopeType);
+        wf.setScopeId(scopeId);
+        wf.setScopeLabel(scopeLabel);
+        wf.setTriggerEvent(triggerEvent);
+        wf.setVersion(ver);
+        wf.setIsDefault(isDefault);
+        wf.setStatus(status);
+        wf.setChainPreview(preview);
+        wf.setBpmnXml(xml);
         wf.setCreatedBy("u_zhangwei");
         wf.setCreatedByName("张伟");
         wf.setCreatedAt(LocalDateTime.now());
         wf.setUpdatedAt(LocalDateTime.now());
         wfDefMapper.insert(wf);
+    }
+
+    private void seedOrgUnits() {
+        insertOrgUnit("000", "", "000", "集团总部", "/000/", "GROUP", "集团CTO", 1420, "[]");
+        insertOrgUnit("006", "000", "006", "集团数智化部", "/000/006/", "DEPT", "周主任", 286, "[\"00601\"]");
+        insertOrgUnit("00601", "006", "00601", "信息技术中心", "/000/006/00601/", "TEAM", "张伟", 142, "[\"00601\"]");
+        insertOrgUnit("00602", "006", "00602", "数据中台研发部", "/000/006/00602/", "TEAM", "李明", 88, "[\"00601\"]");
+        insertOrgUnit("571", "000", "571", "浙江分公司", "/000/571/", "PROVINCE", "陈总", 410, "[\"57101\"]");
+    }
+
+    private void insertOrgUnit(String id, String parentId, String code, String name, String path,
+                               String type, String leader, int members, String linkedJson) {
+        IamOrgUnit o = new IamOrgUnit();
+        o.setOrgId(id);
+        o.setParentId(parentId);
+        o.setOrgCode(code);
+        o.setOrgName(name);
+        o.setOrgPath(path);
+        o.setType(type);
+        o.setLeader(leader);
+        o.setMemberCount(members);
+        o.setSource("OA主数据");
+        o.setLastSync("2026-12-04 02:00");
+        o.setLinkedServiceOrgsJson(linkedJson);
+        orgUnitMapper.insert(o);
+    }
+
+    private void seedServiceOrgs() {
+        IamServiceOrg s1 = new IamServiceOrg();
+        s1.setOrgCode("00601");
+        s1.setOrgName("信息技术中心能力运营中心");
+        s1.setDeptCode("006");
+        s1.setDeptName("集团数智化部");
+        s1.setStatus("ACTIVE");
+        serviceOrgMapper.insert(s1);
+
+        IamServiceOrg s2 = new IamServiceOrg();
+        s2.setOrgCode("57101");
+        s2.setOrgName("浙江中台能力运营中心");
+        s2.setDeptCode("571");
+        s2.setDeptName("浙江分公司");
+        s2.setStatus("ACTIVE");
+        serviceOrgMapper.insert(s2);
+    }
+
+    private void seedApps() {
+        insertApp("00601001", "00601", "能力交付中心", "集团AMG · 呼池/哈池双活", 500, 15000, "张伟 (138****8001)", "CREATED");
+        insertApp("00601002", "00601", "法务合规智能体应用", "集团AMG · 郑州节点", 200, 10000, "李娜 (139****2014)", "CREATED");
+        insertApp("00601003", "00601", "全渠道营销助手", "集团AMG · 宁波节点", 800, 15000, "王强 (137****9920)", "PENDING");
+        insertApp("57101004", "57101", "数字化内容运营平台", "省分AMG · 杭州节点", 300, 12000, "陈工 (135****6102)", "CREATED");
+    }
+
+    private void insertApp(String code, String orgCode, String name, String gw, int qps, int timeout, String admin, String status) {
+        IamApp a = new IamApp();
+        a.setAppCode(code);
+        a.setOrgCode(orgCode);
+        a.setAppName(name);
+        a.setGateway(gw);
+        a.setMaxQps(qps);
+        a.setTimeoutMs(timeout);
+        a.setKeyAdmin(admin);
+        a.setStatus(status);
+        appMapper.insert(a);
+    }
+
+    private void seedUsers() {
+        insertUser("u_zhangwei", "E0013001", "张伟", "138****8001", "zhangwei@corp.internal", "00601", "00601 · 信息技术中心", "zhangwei", "zhangwei_01", "[\"PLATFORM_ADMIN\",\"ORG_ADMIN\",\"KEY_ADMIN\"]", "2027-10-01", 301, "ACTIVE");
+        insertUser("u_lina", "E0013042", "李娜", "139****2014", "lina@corp.internal", "00601", "00601 · 法务合规组", "lina", "lina_02", "[\"PROVIDER\"]", "2026-12-18", 14, "EXPIRING");
+        insertUser("u_chengong", "E5710088", "陈工", "135****6102", "chengong@corp.internal", "571", "57101 · 浙江中台", "chengong", "chengong_01", "[\"TECH_REVIEWER\",\"OPS_VERIFIER\"]", "2027-08-15", 254, "ACTIVE");
+        insertUser("u_wangqiang", "E0013099", "王强", "137****9920", "wangqiang@corp.internal", "00602", "00602 · 营销支撑", "wangqiang", "wangqiang_03", "[\"CONSUMER\"]", "2027-06-01", 179, "ACTIVE");
+        insertUser("u_auditor", "E0010009", "林审计", "136****0009", "audit@corp.internal", "000", "000 · 集团安全审计部", "linaudit", "audit_01", "[\"SECURITY_AUDITOR\"]", "2027-11-30", 361, "ACTIVE");
+    }
+
+    private void insertUser(String uid, String empNo, String name, String phone, String email, String orgId, String orgName,
+                            String m4a, String subAcc, String rolesJson, String exp, int days, String status) {
+        IamUser u = new IamUser();
+        u.setUserId(uid);
+        u.setEmpNo(empNo);
+        u.setName(name);
+        u.setPhoneMasked(phone);
+        u.setEmail(email);
+        u.setOrgId(orgId);
+        u.setOrgName(orgName);
+        u.setMaster4aId(m4a);
+        u.setSubAccount(subAcc);
+        u.setRolesJson(rolesJson);
+        u.setExpireAt(exp);
+        u.setDaysLeft(days);
+        u.setStatus(status);
+        userMapper.insert(u);
+    }
+
+    private void seedRoles() {
+        insertRole("PLATFORM_ADMIN", "平台超级管理员", "ALL", true, "全局配置、组织/账户/IdP 管理与角色授权",
+                "[\"P01\",\"P02\",\"P03\",\"P04\",\"P05\",\"C01\",\"C02\",\"C03\",\"C04\",\"C05\",\"C06\",\"C07\",\"I01\",\"I02\",\"I03\",\"I04\"]");
+        insertRole("TECH_REVIEWER", "技术/安全审核员", "ALL", true, "审核 MCP 发布/变更/上下架与精选标记",
+                "[\"P01\",\"P02\",\"P03\",\"P04\",\"C02\",\"C04\",\"C06\",\"C07\"]");
+        insertRole("ORG_ADMIN", "双平面机构管理员 (244)", "SERVICE_ORG", true, "审批本机构应用申请、管理本机构成员与审批流",
+                "[\"P01\",\"P02\",\"P03\",\"P04\",\"P05\",\"C01\",\"C04\",\"C06\",\"C07\",\"I02\"]");
+        insertRole("PROVIDER", "双平面服务提供者 (219)", "SERVICE_ORG", true, "注册/封装/变更本机构 MCP 服务与个人审批流",
+                "[\"P01\",\"P02\",\"P03\",\"P04\",\"P05\",\"C01\",\"C02\",\"C03\",\"C05\",\"C07\"]");
+        insertRole("OPS_VERIFIER", "平台运维/验证人员", "ALL", true, "网关连通性验证、域名证书与网络策略审批",
+                "[\"C04\",\"C05\",\"C06\"]");
+        insertRole("SECURITY_AUDITOR", "独立安全审计员 (只读)", "ALL", true, "独立只读查阅与导出全链路审计日志，与业务角色互斥",
+                "[\"C06\"]");
+    }
+
+    private void insertRole(String code, String name, String scope, boolean builtin, String desc, String permsJson) {
+        IamRole r = new IamRole();
+        r.setRoleCode(code);
+        r.setRoleName(name);
+        r.setDataScope(scope);
+        r.setBuiltin(builtin);
+        r.setDescription(desc);
+        r.setPermissionsJson(permsJson);
+        roleMapper.insert(r);
+    }
+
+    private void seedSodRules() {
+        insertSod("SOD-001", "申请与审批强分离", "同一账号不可同时提交并审批同一工单（应用/MCP发布/正式授权）", "BLOCK", true);
+        insertSod("SOD-002", "密钥管理员与研发提供者分离", "生产高敏机构分配冲突角色时触发安全告警并记录审计", "WARN", true);
+        insertSod("SOD-003", "安全审计员独立只读互斥", "安全审计员严禁兼任服务提供者或平台管理员，保障审计独立性", "BLOCK", true);
+    }
+
+    private void insertSod(String id, String name, String desc, String action, boolean enabled) {
+        IamSodRule s = new IamSodRule();
+        s.setId(id);
+        s.setName(name);
+        s.setDescription(desc);
+        s.setAction(action);
+        s.setEnabled(enabled);
+        sodRuleMapper.insert(s);
+    }
+
+    private void seedAuthProviders() {
+        insertProvider("idp_4a", "集团 4A 统一账号平台", "4A SSO + 主从同步", "https://4a.corp.internal/oauth", "mcp-platform-prod", true, true, "2026-12-04 09:00 · 正常 (22ms)");
+        insertProvider("idp_oidc", "企业 OIDC (Keycloak)", "OAuth 2.1 / OIDC", "https://sso.corp.internal/realms/mcp", "mcp-gateway-as", true, false, "2026-12-04 09:00 · 正常 (15ms)");
+        insertProvider("idp_ldap", "企业 LDAP / AD 目录", "LDAPS 组织同步", "ldaps://ad.corp.internal:636", "cn=mcp-sync,dc=corp", true, false, "今日 02:00 同步成功");
+    }
+
+    private void insertProvider(String id, String name, String proto, String issuer, String cid, boolean enabled, boolean primary, String lastTest) {
+        IamAuthProvider p = new IamAuthProvider();
+        p.setId(id);
+        p.setName(name);
+        p.setProtocol(proto);
+        p.setIssuerUrl(issuer);
+        p.setClientId(cid);
+        p.setEnabled(enabled);
+        p.setIsPrimary(primary);
+        p.setLastTest(lastTest);
+        authProviderMapper.insert(p);
+    }
+
+    private void seedGatewayAuthConfig() {
+        IamGatewayAuthConfig cfg = new IamGatewayAuthConfig();
+        cfg.setConfigKey("default");
+        cfg.setConfigJson("{\"rfc9728Endpoint\":\"https://mcp.corp.internal/.well-known/oauth-protected-resource\",\"enforcePkce\":true,\"defaultObo\":true,\"jwtTtlMin\":15,\"maxFailedAttempts\":5,\"lockMinutes\":15,\"maxAccountDays\":365,\"requireMfaHighRisk\":true}");
+        gatewayAuthConfigMapper.insert(cfg);
+    }
+
+    private void seedSessions() {
+        insertSession("SES-9001", "u_zhangwei", "张伟 (E0013001)", "4A SSO 单点登录", "10.248.12.88", "Chrome 131 · macOS", "刚刚活跃");
+        insertSession("SES-9002", "u_lina", "李娜 (E0013042)", "短信验证码登录", "10.248.18.41", "Edge 131 · Windows", "3 分钟前");
+        insertSession("SES-9003", "u_chengong", "Cursor-Client (00601001)", "OAuth 2.1 PKCE", "10.248.33.19", "Cursor MCP Client", "1 分钟前");
+    }
+
+    private void insertSession(String sid, String uid, String uname, String ltype, String ip, String dev, String active) {
+        IamSession s = new IamSession();
+        s.setSessionId(sid);
+        s.setUserId(uid);
+        s.setUserName(uname);
+        s.setLoginType(ltype);
+        s.setIp(ip);
+        s.setDevice(dev);
+        s.setLastActiveAt(active);
+        s.setRevoked(false);
+        sessionMapper.insert(s);
+    }
+
+    private void seedLegacyApis() {
+        insertLegacyApi("S10060105227", "V1", "POST", "/api/crm/order/query", "客户订单查询接口", "根据客户编号查询近半年订单明细", "query_customer_orders", "READ_ONLY");
+        insertLegacyApi("S10060105277", "V1", "GET", "/api/crm/profile/basic", "客户基础画像查询", "获取脱敏后的客户星级、在网时长与标签", "get_customer_profile", "READ_ONLY");
+        insertLegacyApi("S10060105279", "V2", "POST", "/api/crm/ticket/create", "客服工单创建接口", "自动创建并派发标准化客户服务工单", "create_service_ticket", "WRITE");
+        insertLegacyApi("S10060105301", "V1", "POST", "/api/oa/meeting/book", "智慧会议室预定接口", "按时间与参会人数自动检索并预定空闲会议室", "book_meeting_room", "WRITE");
+    }
+
+    private void insertLegacyApi(String code, String ver, String method, String path, String cn, String desc, String tool, String risk) {
+        LegacyApi a = new LegacyApi();
+        a.setApiCode(code);
+        a.setVersion(ver);
+        a.setMethod(method);
+        a.setPath(path);
+        a.setCnName(cn);
+        a.setDescription(desc);
+        a.setDefaultTool(tool);
+        a.setRisk(risk);
+        legacyApiMapper.insert(a);
+    }
+
+    private void seedNetDomains() {
+        NetDomain d1 = new NetDomain();
+        d1.setId("DOM1");
+        d1.setDomain("order-00601001.app.corp.internal");
+        d1.setAppCode("00601001");
+        d1.setAppName("能力交付中心");
+        d1.setIp("10.248.51.129:8443");
+        d1.setCertType("平台标准泛域名 (*.app.corp.internal)");
+        d1.setAlgo("RSA-2048");
+        d1.setDaysLeft(258);
+        d1.setExpireAt("2027-08-19");
+        netDomainMapper.insert(d1);
+
+        NetDomain d2 = new NetDomain();
+        d2.setId("DOM2");
+        d2.setDomain("zj-seal.internal.cmcc.cn");
+        d2.setAppCode("57101004");
+        d2.setAppName("数字化内容运营平台");
+        d2.setIp("10.212.18.44:443");
+        d2.setCertType("自有 CA 证书 (PEM)");
+        d2.setAlgo("RSA-2048");
+        d2.setDaysLeft(21);
+        d2.setExpireAt("2026-12-25");
+        netDomainMapper.insert(d2);
+    }
+
+    private void seedNetPolicies() {
+        NetPolicy p1 = new NetPolicy();
+        p1.setPolicyNo("NET20261204001");
+        p1.setOrgName("57101 · 浙江中台");
+        p1.setRoute("集团MCP网关 → 10.212.18.44 (承载网)");
+        p1.setPort("HTTPS : 443");
+        p1.setStatus("APPROVED");
+        p1.setCreatedAt("2026-12-01");
+        netPolicyMapper.insert(p1);
+
+        NetPolicy p2 = new NetPolicy();
+        p2.setPolicyNo("NET20261204005");
+        p2.setOrgName("00601 · 信息技术中心");
+        p2.setRoute("集团MCP网关 → 10.248.52.88 (内网)");
+        p2.setPort("HTTPS : 8443");
+        p2.setStatus("PENDING");
+        p2.setCreatedAt("2026-12-04");
+        netPolicyMapper.insert(p2);
+    }
+
+    private void seedSkills() {
+        SkillAsset s1 = new SkillAsset();
+        s1.setSkillCode("S0060100001");
+        s1.setSlug("@corp/sql-insight-analyst");
+        s1.setNameCn("企业数据洞察与 BI 报告生成 Skill");
+        s1.setOrgName("数据中台 · BI 洞察组");
+        s1.setAuthor("李明");
+        s1.setCategoryId("data");
+        s1.setCategoryName("数据分析与可视化");
+        s1.setVersion("v1.4.0");
+        s1.setLicense("Enterprise Internal");
+        s1.setOfficial(true);
+        s1.setFeatured(true);
+        s1.setStatus("PUBLISHED");
+        s1.setMarketStatus("LISTED");
+        s1.setInstalls(3842);
+        s1.setStars(412);
+        s1.setIconText("数");
+        s1.setIconBg("#EDE9FE");
+        s1.setIconColor("#6D28D9");
+        s1.setSummary("封装企业数仓指标口径、SQL 规范与可视化图表 SOP，自动联动「智能图表处理 MCP」输出结构化 BI 经营洞察报告。");
+        s1.setTriggerDesc("当用户要求分析经营指标、撰写 SQL 查询、对比各业务线调用量或生成可视化周报/月报时触发。");
+        s1.setTagsJson("[\"BI洞察\",\"SQL规范\",\"MCP联动\",\"渐进式披露\"]");
+        s1.setCompatibleAgentsJson("[\"Cursor\",\"Claude Code\",\"Antigravity\",\"Dify\",\"Gemini CLI\"]");
+        s1.setBoundMcpsJson("[\"M0060100045\"]");
+        s1.setSecurityScanJson("{\"status\":\"PASSED\",\"engine\":\"Skill 安全扫描引擎 v3.2\",\"promptInjectionRisk\":\"0 高危\",\"scriptRisk\":\"0 越权命令\",\"sha256\":\"a94f81c2e70d4b31...8f2c\",\"scannedAt\":\"2026-12-03 18:20\"}");
+        s1.setVersionsJson("[{\"version\":\"v1.4.0\",\"date\":\"2026-12-03\",\"notes\":\"新增智能图表处理 MCP 联动模板与口径校验脚本\"},{\"version\":\"v1.3.0\",\"date\":\"2026-11-18\",\"notes\":\"支持渐进式披露 references/kpi-glossary.md\"}]");
+        s1.setFilesJson("""
+                [
+                  {"path":"SKILL.md","type":"markdown","size":"3.4 KB","content":"---\\nname: sql-insight-analyst\\nslug: \\"@corp/sql-insight-analyst\\"\\nversion: 1.4.0\\nrequired_mcps:\\n  - M0060100045 (chart-visual-mcp)\\n---\\n# 企业数据洞察与 BI 报告生成 SOP\\n\\n1. 优先读取 references/kpi-glossary.md 确认指标计算公式。\\n2. 按 references/sql-style-guide.md 强制添加分区过滤条件。\\n3. 调用 chart-visual-mcp (generate_bar_chart) 生成可视化图表。\\n4. 套用 assets/report-template.md 输出三段式经营报告。"},
+                  {"path":"references/kpi-glossary.md","type":"markdown","size":"1.8 KB","content":"# 企业核心数仓指标口径字典\\n\\n| 指标名称 | 字段编码 | 标准口径 |\\n| --- | --- | --- |\\n| 月均活跃调用量 | monthly_mcp_calls | 剔除健康检查与内部拨测后的有效调用总数 |\\n| 网关 P99 延迟 | gw_p99_overhead_ms | 请求进入 AMG 网关到转发后端的纯网关耗时 P99 |"},
+                  {"path":"references/sql-style-guide.md","type":"markdown","size":"1.2 KB","content":"# 数仓 SQL 编写安全规范\\n1. 所有大表查询必须显式声明 dt >= 'YYYY-MM-DD' 分区条件。\\n2. 禁止使用 SELECT *，仅拉取分析必需列。\\n3. 涉及用户标识字段统一通过 mask_phone(service_no) 脱敏。"},
+                  {"path":"scripts/validate_chart_json.py","type":"python","size":"0.9 KB","content":"#!/usr/bin/env python3\\nimport json, sys\\ndata = json.loads(sys.stdin.read())\\nassert isinstance(data, list) and len(data) > 0\\nprint('OK')"},
+                  {"path":"assets/report-template.md","type":"markdown","size":"0.7 KB","content":"# {{周期}} 经营洞察分析报告\\n\\n## 一、核心指标概览\\n## 二、分业务线对比可视化\\n## 三、根因拆解与改进建议"}
+                ]
+                """);
+        s1.setUpdatedAt("2026-12-03");
+        skillAssetMapper.insert(s1);
+
+        SkillAsset s2 = new SkillAsset();
+        s2.setSkillCode("S0060100002");
+        s2.setSlug("@corp/contract-risk-auditor");
+        s2.setNameCn("合同条款智能风控审查 Skill");
+        s2.setOrgName("法务与风控中心");
+        s2.setAuthor("李娜");
+        s2.setCategoryId("compliance");
+        s2.setCategoryName("法务风控与合规");
+        s2.setVersion("v2.1.0");
+        s2.setLicense("Enterprise Internal");
+        s2.setOfficial(true);
+        s2.setFeatured(true);
+        s2.setStatus("PUBLISHED");
+        s2.setMarketStatus("LISTED");
+        s2.setInstalls(2619);
+        s2.setStars(328);
+        s2.setIconText("法");
+        s2.setIconBg("#FCE7F3");
+        s2.setIconColor("#BE185D");
+        s2.setSummary("内置企业采购/政企合同红线条款库与分级审查清单，联动「合同与文本合规审查 MCP」自动识别违约金失衡与合规风险。");
+        s2.setTriggerDesc("当用户上传合同片段、要求审查供应商协议条款或起草法务修改意见时触发。");
+        s2.setTagsJson("[\"法务合规\",\"红线审查\",\"DLP脱敏\",\"MCP联动\"]");
+        s2.setCompatibleAgentsJson("[\"Cursor\",\"Claude Code\",\"Dify\",\"Antigravity\"]");
+        s2.setBoundMcpsJson("[\"M0060100074\"]");
+        s2.setSecurityScanJson("{\"status\":\"PASSED\",\"engine\":\"Skill 安全扫描引擎 v3.2\",\"promptInjectionRisk\":\"0 高危\",\"scriptRisk\":\"纯声明式 SOP\",\"sha256\":\"c31e90b4f21a7d88...11e9\",\"scannedAt\":\"2026-12-01 11:10\"}");
+        s2.setVersionsJson("[{\"version\":\"v2.1.0\",\"date\":\"2026-12-01\",\"notes\":\"补充 2026 版政企数据安全附则红线条款\"}]");
+        s2.setFilesJson("""
+                [
+                  {"path":"SKILL.md","type":"markdown","size":"2.9 KB","content":"---\\nname: contract-risk-auditor\\nslug: \\"@corp/contract-risk-auditor\\"\\nversion: 2.1.0\\nrequired_mcps:\\n  - M0060100074 (contract-compliance-mcp)\\n---\\n# 合同风控审查 SOP\\n1. 加载 references/redline-clauses.md 对照企业十大红线条款。\\n2. 逐段调用 contract-compliance-mcp 获取风险评分。\\n3. 按 assets/audit-summary-template.md 输出批注表格。"},
+                  {"path":"references/redline-clauses.md","type":"markdown","size":"1.5 KB","content":"# 企业合同十大合规红线\\n1. 日违约金不得超过合同总额的 0.1%。\\n2. 所有企业业务数据归属甲方。"},
+                  {"path":"assets/audit-summary-template.md","type":"markdown","size":"0.6 KB","content":"| 条款序号 | 风险等级 | 原文摘要 | 风险说明 | 推荐修订措辞 |"}
+                ]
+                """);
+        s2.setUpdatedAt("2026-12-01");
+        skillAssetMapper.insert(s2);
+
+        SkillAsset s3 = new SkillAsset();
+        s3.setSkillCode("S0060100003");
+        s3.setSlug("@ops/aiops-incident-triage");
+        s3.setNameCn("云网告警根因定位与排障 Skill");
+        s3.setOrgName("云网运维中心 · AIOps 团队");
+        s3.setAuthor("王强");
+        s3.setCategoryId("ops");
+        s3.setCategoryName("云网运维与排障");
+        s3.setVersion("v1.8.0");
+        s3.setLicense("Enterprise Internal");
+        s3.setOfficial(true);
+        s3.setFeatured(true);
+        s3.setStatus("PUBLISHED");
+        s3.setMarketStatus("LISTED");
+        s3.setInstalls(1290);
+        s3.setStars(214);
+        s3.setIconText("障");
+        s3.setIconBg("#E0F2FE");
+        s3.setIconColor("#0369A1");
+        s3.setSummary("联动「运维告警与排障 MCP」，按标准 SOP 自动拉取核心网/集群日志并输出分钟级根因定位报告。");
+        s3.setTriggerDesc("当出现网关超时、证书到期告警或微服务 P0/P1 故障排障时触发。");
+        s3.setTagsJson("[\"AIOps\",\"告警排障\",\"MCP联动\"]");
+        s3.setCompatibleAgentsJson("[\"Cursor\",\"Antigravity\",\"Dify\"]");
+        s3.setBoundMcpsJson("[\"M0060100062\"]");
+        s3.setSecurityScanJson("{\"status\":\"PASSED\",\"engine\":\"Skill 安全扫描引擎 v3.2\",\"promptInjectionRisk\":\"0 高危\",\"scriptRisk\":\"0 越权命令\",\"sha256\":\"b81e30c1...42e9\",\"scannedAt\":\"2026-12-01 09:30\"}");
+        s3.setVersionsJson("[{\"version\":\"v1.8.0\",\"date\":\"2026-12-01\",\"notes\":\"新增 TLS 证书到期自动巡检规则\"}]");
+        s3.setFilesJson("""
+                [
+                  {"path":"SKILL.md","type":"markdown","size":"2.1 KB","content":"---\\nname: aiops-incident-triage\\nslug: \\"@ops/aiops-incident-triage\\"\\nversion: 1.8.0\\n---\\n# 告警排障 SOP\\n1. 调用 aiops-alarm-mcp 查询近 30 分钟活跃告警。\\n2. 关联指标峰值并输出止损建议。"},
+                  {"path":"references/runbook-gateway.md","type":"markdown","size":"1.3 KB","content":"# 网关故障应急手册\\n- 检查呼池/哈池双活节点健康状态\\n- 核验 TLS 证书有效期"}
+                ]
+                """);
+        s3.setUpdatedAt("2026-12-01");
+        skillAssetMapper.insert(s3);
+
+        SkillAsset s4 = new SkillAsset();
+        s4.setSkillCode("S0060100004");
+        s4.setSlug("@corp/java-code-review");
+        s4.setNameCn("企业级 Java / Spring Boot 安全审计 Skill");
+        s4.setOrgName("信息技术中心 · 研发效能组");
+        s4.setAuthor("张伟");
+        s4.setCategoryId("dev");
+        s4.setCategoryName("研发与编程辅助");
+        s4.setVersion("v2.3.1");
+        s4.setLicense("Enterprise Internal");
+        s4.setOfficial(true);
+        s4.setFeatured(false);
+        s4.setStatus("PUBLISHED");
+        s4.setMarketStatus("LISTED");
+        s4.setInstalls(1842);
+        s4.setStars(326);
+        s4.setIconText("审");
+        s4.setIconBg("#DBEAFE");
+        s4.setIconColor("#1D4ED8");
+        s4.setSummary("内置集团安全编码红线与 SQL 注入/越权检测清单，自动审查 Pull Request 并生成可落地修复补丁。");
+        s4.setTriggerDesc("当进行 Java/Spring Boot 代码评审、安全基线扫描或 PR 检查时触发。");
+        s4.setTagsJson("[\"安全编码\",\"Java\",\"CodeReview\"]");
+        s4.setCompatibleAgentsJson("[\"Cursor\",\"Claude Code\",\"Antigravity\",\"Gemini CLI\"]");
+        s4.setBoundMcpsJson("[\"M0060100021\"]");
+        s4.setSecurityScanJson("{\"status\":\"PASSED\",\"engine\":\"Skill 安全扫描引擎 v3.2\",\"promptInjectionRisk\":\"0 高危\",\"scriptRisk\":\"0 越权命令\",\"sha256\":\"a9f2d8c4...77b1\",\"scannedAt\":\"2026-12-02 15:00\"}");
+        s4.setVersionsJson("[{\"version\":\"v2.3.1\",\"date\":\"2026-12-02\",\"notes\":\"新增 Spring Boot 3 与 MyBatis-Plus 预编译检查项\"}]");
+        s4.setFilesJson("""
+                [
+                  {"path":"SKILL.md","type":"markdown","size":"2.4 KB","content":"---\\nname: java-code-review\\nslug: \\"@corp/java-code-review\\"\\nversion: 2.3.1\\n---\\n# 审查红线\\n1. 严禁字符串拼接 SQL，强制 MyBatis #{} 预编译。\\n2. 接口必须校验租户隔离与 SoD 职责分离。\\n3. 严禁将数据库密码、Token 硬编码至配置文件。"},
+                  {"path":"references/owasp-java-checklist.md","type":"markdown","size":"1.1 KB","content":"# OWASP Java 安全检查清单\\n- SQL 注入防护\\n- SSRF 白名单校验\\n- 敏感配置环境变量注入"}
+                ]
+                """);
+        s4.setUpdatedAt("2026-12-02");
+        skillAssetMapper.insert(s4);
+    }
+
+    private void seedSkillInstalls() {
+        SkillInstall si = new SkillInstall();
+        si.setSkillCode("S0060100001");
+        si.setSlug("@corp/sql-insight-analyst");
+        si.setNameCn("企业数据洞察与 BI 报告生成 Skill");
+        si.setVersion("v1.4.0");
+        si.setTargetAgent("Cursor");
+        si.setInstallMode("GLOBAL");
+        si.setInstallPath("~/.agents/skills/sql-insight-analyst");
+        si.setInstalledAt("2026-12-03 14:20");
+        skillInstallMapper.insert(si);
+    }
+
+    private void seedSkillStars() {
+        SkillStar st = new SkillStar();
+        st.setSkillCode("S0060100001");
+        st.setUserId("u_zhangwei");
+        st.setCreatedAt("2026-12-03 14:25");
+        skillStarMapper.insert(st);
+    }
+
+    private void seedCcRecords() {
+        WfCcRecord c1 = new WfCcRecord();
+        c1.setId("CC2026120401");
+        c1.setOrderNo("MAU20261204015");
+        c1.setCcFromId("u_lina");
+        c1.setCcFromName("李娜");
+        c1.setCcToId("u_zhangwei");
+        c1.setCcToName("张伟");
+        c1.setIsRead(false);
+        c1.setCcAt("2026-12-04 13:25");
+        ccRecordMapper.insert(c1);
+
+        WfCcRecord c2 = new WfCcRecord();
+        c2.setId("CC2026120402");
+        c2.setOrderNo("MCH20261204008");
+        c2.setCcFromId("u_lina");
+        c2.setCcFromName("李娜");
+        c2.setCcToId("u_zhangwei");
+        c2.setCcToName("张伟");
+        c2.setIsRead(false);
+        c2.setCcAt("2026-12-04 11:35");
+        ccRecordMapper.insert(c2);
     }
 }

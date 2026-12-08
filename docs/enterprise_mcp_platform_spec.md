@@ -256,4 +256,86 @@ flowchart LR
 | 发布启用 | `POST /api/v1/workflows/{id}/publish` | 校验通过后发布为新版本（`ACTIVE`），支持设为作用域默认流程 | 机构管理员/超管（个人流可自发布） |
 | 流程轨迹 | `GET /api/v1/console/orders/{orderNo}/workflow-trace` | 返回工单绑定的 BPMN XML 快照、已完成/当前/待办节点 ID 与审批轨迹 | 审核员/申请人/管理员 |
 
+---
 
+## 7. 门户侧个人流程中心规格（`P06`，v2.3 新增）
+
+### 7.1 定位、入口与隔离原则
+- **入口位置**：在门户侧（`P01` MCP 广场、`S01` Skill 广场、`P04` AI 实验场、`P05` 我的服务与凭证）顶部导航栏新增 **「流程中心」** 一级菜单项（路由 `/portal/process-center`，附带当前用户未读待办数红色角标）。
+- **本人数据隔离原则（Self-Only Data Isolation）**：
+  - `C04` 管控台面向管理员，管理全平台/全机构工单与网关探测运维；
+  - `P06` 流程中心面向**全员个人视角**，接口层强制按当前登录人 `currentUser.userId` 过滤，用户仅可见与自己相关的 6 类流程事务（新建事项 / 我的待办 / 抄送我的 / 我的已办 / 我发起的 / 委托设置）。
+
+### 7.2 六大子模块核心产品逻辑与状态机约束
+
+| 子模块 | 数据过滤与分组规则 | 专属列表字段 | 核心操作与状态机规则 |
+| :--- | :--- | :--- | :--- |
+| **新建事项** | 事项权限体系与菜单权限体系保持一致，仅展示当前登录人有权限发起的流程表单/表单/数据列表 | 事项名称、分类、支持搜索当前登录人可见的新建事项 | 发起 MCP 正式授权、MCP 发布/变更、Skill 上架审批等 |
+| **我的待办** | `status = 'PENDING'` 且命中当前用户（或受托人）为活跃节点审批人（受 `SOD-001` 约束不可自审）；支持按 **流程分组 / 创建人分组 / 申请人部门分组**，支持 **已读 / 未读** 分组筛选 | `标题`（弱化独立单据号列，将表单编号拼接至标题中）、`流程名称`、`当前节点`、`创建时间`（**抵达当前节点的时间**）、`发起人` | 模糊搜索（标题/流程名称/申请人）、高级搜索弹窗（单号/标题/流程名称/发起人/创建人部门/应用名称/创建时间段）、点击人员头像弹出只读个人名片、快捷/批量审批 |
+| **抄送我的** | `cc_user_ids` 包含当前用户；支持按 **流程分组 / 创建人分组 / 申请人部门分组**；支持 **全部 / 已读 / 未读** 分组，红色角标仅统计**未读数量** | 同「我的待办」并增加 `抄送人`、`抄送时间` | 点击未读项打开详情后自动转为【已读】；高级搜索额外支持按**抄送时间段**检索 |
+| **我的已办** | `wf_task_log` 中 `assignee_id = currentUser.userId` 的历史办理记录；支持按**状态分组/筛选**（作废/恢复/暂停/通过/超时审批/跳过/撤回/超时跳过） | `标题`、`流程名称`、`审批节点`、`处理人`、`处理时间`、`状态` | 状态标准展示映射：通过→`已同意`、驳回→`已驳回`、撤回→`已撤回`、加签→`已加签`、转办→`已转办`、沟通→`已沟通`、作废→`已作废`、复活→`复活` |
+| **我发起的** | `applicant_id = currentUser.userId` 的全部流程实例 | `标题`、`流程名称`、`当前节点`、`当前节点处理人`（单人/多人）、`结束时间`、`流程状态`（`进行中`/`完成`/`作废`/`草稿`/`撤回`）、`操作` | **催办**（催促办理）；**撤回**（**仅第一个节点尚未审批通过时可撤回，已有节点审批通过则禁止撤回**）；**抄送**；**跟踪**（查看 BPMN 2.0 实时轨迹）；**作废**（**仅状态为【草稿】或【撤回】时可作废**）；状态为【草稿】/【撤回】打开表单必须提供【提交】按钮 |
+| **委托设置** | `delegator_id = currentUser.userId` 的审批委托规则 | 代理人、委托流程范围、生效起止时间、状态 | 新增 / 编辑 / 启停 / 删除个人委托规则 |
+
+### 7.3 数据表扩展与 REST API 契约
+
+- **`mcp_order` 扩展字段**：
+  - `process_name` (`VARCHAR(160)`)：流程表单名称（如 `MCP 正式授权申请`、`MCP 发布与变更审批`、`Skill 上架审批`）
+  - `applicant_dept` (`VARCHAR(120)`)：申请人部门名称（支撑按部门分组与高级搜索）
+  - `current_node_name` (`VARCHAR(120)`)：当前审批节点名称
+  - `current_assignees_json` (`TEXT`)：当前节点处理人列表（JSON）
+  - `node_arrived_at` (`VARCHAR(32)`)：抵达当前节点的时间
+  - `ended_at` (`VARCHAR(32)`)：流程结束时间
+  - `flow_status` (`ENUM('DRAFT','RUNNING','COMPLETED','WITHDRAWN','VOIDED')`)：我发起的流程状态（对应草稿/进行中/完成/撤回/作废）
+  - `first_node_approved` (`TINYINT(1) DEFAULT 0`)：首节点是否已审批通过（用于「撤回」规则强校验）
+  - `read_user_ids_json` (`TEXT`)：已读用户 ID 集合（支撑待办/抄送已读未读状态与红点统计）
+- **新增表 `wf_cc_record`（抄送记录表）**：`id`, `order_no`, `cc_from_id`, `cc_from_name`, `cc_to_id`, `cc_to_name`, `is_read`, `cc_at`
+- **新增表 `wf_approval_delegation`（个人委托设置表）**：`id`, `name`（代理简称/名称）, `delegator_id`, `delegator_name`, `delegatee_id`, `delegatee_name`, `delegate_type`（`ALL` 全部 / `PARTIAL` 部分）, `scope_types_json`, `start_at`, `end_at`, `enabled`（`1` 启动 / `0` 禁用）, `description`（描述 ≤ 100 字）, `created_at`
+- **新增字段（表单详情与密级）**：`mcp_order` 新增 `security_level`（`PUBLIC` 公开 / `SECRET` 秘密 / `CONFIDENTIAL` 机密 / `TOP_SECRET` 绝密，默认 `PUBLIC`）与 `form_data_json`（结构化双列键值表单快照）。
+
+### 7.4 流程表单详情页规格（弹窗 / 全屏 + 可收起审批历史）
+- **展示形态**：点击流程中心任意数据行，以居中大弹窗打开表单详情；右上角提供 **「全屏切换」** 按钮支持无缝切入全屏视图（并支持右上角 `⇥` 按钮一键**收起/展开右侧审批历史时间轴**，最大化表单阅读宽度）。
+- **头部操作区**：单据完整标题、**密级下拉选择器**（`公开` / `秘密` / `机密` / `绝密`）、红色 **「驳回」**、绿色 **「通过」**、全屏与关闭按钮。
+- **表单主体区**：
+  - 顶部单号胶囊（`单号：MAU9361936`）+ **申请人信息抬头**（头像、姓名、邮箱、所属部门[悬停气泡显示完整组织路径]、联系电话）+ **倾斜圆形状态印章**（`审批中` / `已通过` / `已驳回`）+ **单据二维码**（含单号编码，支持扫码查看/核验）；
+  - **分节双列结构化键值表格**（如 `▎ 申请基本信息`、`▎ 授权能力与安全基线`，4 列双栏表格，浅灰字段名 + 白底字段值，支持跨列多行备注）。
+- **右侧可收起审批历史时间轴**：
+  - 顶部支持切换 `审批记录` 与 `BPMN 流程进度`；
+  - 纵向时间轴倒序展示每个节点的处理状态胶囊（`发起` / `通过` / `驳回` / `结束`）、处理时间、审批人头像与岗位、审批意见；底部固定 `驳回` / `审批` 快捷栏。
+
+**新增流程中心 REST API**：
+
+| 模块 | Method & Path | 说明 | 权限与隔离 |
+| :--- | :--- | :--- | :--- |
+| 角标统计 | `GET /api/v1/portal/process-center/counts` | 返回当前用户的 `todo`（未读待办）、`ccUnread`（未读抄送）、`done`、`initiated` 计数 | 强制按 `currentUser.userId` |
+| 新建事项清单 | `GET /api/v1/portal/process-center/templates` | 按当前登录人菜单/角色权限返回可发起的流程表单清单，支持关键词搜索 | 与菜单权限体系一致 |
+| 流程列表查询 | `GET /api/v1/portal/process-center/list` | 参数：`tab(todo/cc/done/initiated)`、`groupBy(process/creator/dept/status)`、`readStatus(all/read/unread)`、`q`、高级搜索参数（`orderNo`/`title`/`processName`/`applicant`/`dept`/`appName`/`startAt`/`endAt`/`ccStartAt`/`ccEndAt`）、`page`、`pageSize` | 强制按 `currentUser.userId` 隔离 |
+| 标记已读 | `POST /api/v1/portal/process-center/{orderNo}/read` | 点击待办或未读抄送时自动转为已读并扣减未读红点 | 仅更新当前用户已读状态 |
+| 办理/催办/撤回/作废/抄送 | `POST /api/v1/portal/process-center/{orderNo}/action` | 支持 `APPROVE`/`REJECT`/`TRANSFER`/`ADD_SIGN`/`COMMUNICATE`/`URGE`/`WITHDRAW`/`VOID`/`CC`/`RESUBMIT`；后端强校验 `SOD-001`、首节点未过才可撤回、仅草稿/撤回可作废 | 校验当前用户操作权限 |
+| 人员只读名片 | `GET /api/v1/portal/users/{userId}/card` | 返回员工头像、姓名、只读签名、账号、邮箱 | 登录用户可查 |
+| 委托设置管理 | `GET/POST /api/v1/portal/process-center/delegations`、`POST .../toggle` | 管理当前登录人的个人委托规则 | 仅限 `delegator_id = currentUser.userId` |
+
+
+
+
+
+---
+
+## 8. v2.3 平台安全基线、C09 模型配置管理与多账号并发架构规格（2026-12-07 增补）
+
+### 8.1 并发多账号认证上下文（Bearer Token 隔离）
+- 后端通过 `AuthSessionFilter` + `UserSessionContext`（`ThreadLocal` + `ConcurrentHashMap<token, userId>`）解析请求头 `Authorization: Bearer <token>`，彻底消除全局单例登录态冲突，支持多浏览器/多标签页并发登录不同角色。
+- `POST /api/v1/auth/switch-user` 支持实时切换当前会话绑定账号并返回更新后的 `sessionToken`。
+- 登出、强制踢下线（`kick`）、冻结（`LOCKED`）、重置密码（`reset-password`）均同步吊销该用户所有活跃 Token。
+
+### 8.2 密码与密钥加密存储基线
+- **账户密码（`iam_user.password` / `must_change_password`）**：采用 JDK 17 标准 `PBKDF2WithHmacSHA256`（100,000 次迭代 + 16 字节随机盐）存储；`I02` 重置密码接口 `POST /api/v1/iam/users/{uid}/reset-password` 默认重置为 `12345678` 并标记 `mustChangePassword = true`，首次密码登录强制调用 `POST /api/v1/auth/change-password`（校验 ≥ 8 位且同时含字母和数字）。
+- **大模型 API Key（`llm_model_config.api_key`）**：采用 `AES/GCM/NoPadding`（256-bit 密钥源自环境变量 `MCP_CRYPTO_KEY` + 12 字节随机 IV，`enc:v1:` 前缀）加密落库，仅在 `P04 AI 实验场` 真实请求上游 LLM 时内存中解密。
+
+### 8.3 C09 模型配置管理与 P05/P06 数据隔离
+- `C09`（`ModelConfigController`）支持 OpenAI 兼容与 Anthropic 协议的真实模型配置管理、`/models` 实时拉取与启停控制；写接口实施 RBAC 拦截（仅 `PLATFORM_ADMIN` / `ORG_ADMIN`）。
+- `P05 我的服务与凭证`（`GET /api/v1/subscriptions` 与 `/api/v1/bootstrap` 统计）严格按当前登录人 `userId` 隔离。
+- `P06 流程中心` 正式授权申请（`SUBSCRIBE`）统一绑定标准两级 BPMN 2.0 审批流（`机构管理员初审 [ORG_ADMIN]` → `技术安全复核 [TECH_REVIEWER]`）；支持驳回重提同步重置 `wf_process_instance` 状态机、真实转办（`mcp_order.transferred_to_id` + 禁止转办给申请人 `SOD-001`）、委托生效时间窗与环形委托冲突检测、以及催办写入 `mcp_audit_log`。
+
+### 8.4 单端口生产部署
+- 通过 `SpaForwardController` 将 Vue Router 历史路径（`/login`、`/portal/**`、`/console/**`）转发至 `static/index.html`，执行 `scripts/build-and-start.sh` 即可将 `frontend-vue/dist` 打包进 Spring Boot 可执行 JAR，单端口 `8080` 同时提供前端 SPA 与后端 API。

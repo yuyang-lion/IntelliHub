@@ -1,13 +1,21 @@
-# 企业级内部 MCP 管理平台（Registry & Gateway）
+# 智枢 IntelliHub — 企业级 MCP 与技能管理平台
 
-基于《企业级内部 MCP 管理平台规格说明书（Spec v2.0）》与《产品需求文档（PRD v2.0）》及 Figma 16 画板高保真原型生成的完整全栈可运行系统（零外部 npm 依赖，Node.js ≥ 20 开箱即用）。
+> GitHub 仓库：<https://github.com/yuyang-lion/IntelliHub>
+
+**智枢（IntelliHub）**是面向企业的 MCP 与 AI Skill 统一治理与分发平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL + BPMN 2.0），覆盖能力发现、安全审批、OAuth 2.1 / OBO 网关鉴权、Skill 渐进式披露分发、AI 双引擎实验场与全链路可观测审计。
 
 ## 启动方式
 
+### 本地单端口一键构建启动
 ```bash
-cd /Users/fanfan/.gemini/antigravity/scratch/enterprise-mcp-platform
-npm start
-# 访问 http://127.0.0.1:3456
+./scripts/build-and-start.sh
+# 访问 http://127.0.0.1:8080
+```
+
+### Docker Compose 启动
+```bash
+docker compose up -d --build
+# 访问 http://127.0.0.1:8080
 ```
 
 ## 已完整实现的 11 大功能模块与核心交互

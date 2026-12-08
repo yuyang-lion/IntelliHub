@@ -8,10 +8,11 @@
       <div style="display:flex;gap:14px;align-items:center">
         <div class="mcp-icon" style="width:52px;height:52px;font-size:22px" :style="{ background: m.iconBg, color: m.iconColor }">{{ m.iconText }}</div>
         <div>
-          <div style="display:flex;align-items:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <h1 style="font-size:20px">{{ m.nameCn }}</h1>
             <span class="badge badge-blue">{{ m.invokeMode }}</span>
             <span class="badge badge-green">{{ (m.transport || []).join(' / ') }}</span>
+            <span v-if="m.featured" class="badge badge-amber">★ 精选推荐</span>
           </div>
           <div style="font-size:12px;color:#6b7280;margin-top:4px">
             服务编码：<code>{{ m.mcpCode }}</code> &nbsp;|&nbsp; 英文名：<code>{{ m.nameEn }}</code> &nbsp;|&nbsp; 提供方：{{ m.orgName }}
@@ -38,6 +39,19 @@
             <div style="background:#f8fafc;padding:12px;border-radius:8px;font-size:12.5px;white-space:pre-line;color:#4b5563">{{ m.usageMd }}</div>
           </div>
 
+          <div v-if="m.invokeMode === 'LOCAL' && m.artifact" class="card" style="margin-bottom:16px;border-left:4px solid #0284c7">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <h3 style="font-size:15px">📦 Local 本地制品包与安全扫描报告</h3>
+              <span class="badge badge-green">{{ m.artifact.scanStatus || '安全扫描通过' }}</span>
+            </div>
+            <div style="font-size:12.5px;color:#374151;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+              <div>制品文件：<code>{{ m.artifact.fileName }}</code></div>
+              <div>包体积：<strong>{{ m.artifact.size }}</strong></div>
+              <div style="grid-column:span 2">SHA-256 校验值：<code>{{ m.artifact.sha256 }}</code></div>
+            </div>
+            <button class="btn btn-outline btn-sm" @click="toast(`✓ 已开始下载离线制品包 ${m.artifact.fileName}`)">⬇ 下载本地制品 Zip 包</button>
+          </div>
+
           <div class="card">
             <h3 style="font-size:15px;margin-bottom:12px">已注册 Tools 列表</h3>
             <div v-for="t in m.tools || []" :key="t.toolName" class="tool-item">
@@ -51,28 +65,72 @@
                 </div>
                 <div style="font-size:12px;color:#6b7280">{{ t.desc }}</div>
               </div>
-              <button class="btn-link" @click="schemaTool = t">查看参数 Schema →</button>
+              <div style="display:flex;gap:10px;align-items:center">
+                <button class="btn-link" @click="jumpToInspector(t.toolName)">在线测试</button>
+                <button class="btn-link" @click="schemaTool = t">参数 Schema →</button>
+              </div>
             </div>
           </div>
         </template>
 
         <template v-else>
           <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
               <div style="display:flex;gap:10px;align-items:center">
                 <label class="form-label" style="margin:0">选择工具：</label>
-                <select v-model="selectedToolName" class="form-select" style="width:240px">
+                <select v-model="selectedToolName" class="form-select" style="width:260px" @change="syncFromSelectedTool">
                   <option v-for="t in m.tools || []" :key="t.toolName" :value="t.toolName">{{ t.toolCnName }} ({{ t.toolName }})</option>
                 </select>
+                <span v-if="selectedTool" class="badge" :class="selectedTool.riskLevel === 'HIGH_RISK' ? 'badge-red' : selectedTool.riskLevel === 'WRITE' ? 'badge-blue' : 'badge-green'">
+                  {{ selectedTool.riskLevel }}
+                </span>
               </div>
-              <div style="display:flex;gap:8px">
+              <div style="display:flex;gap:8px;align-items:center">
+                <div style="display:inline-flex;border:1px solid #d1d5db;border-radius:6px;overflow:hidden">
+                  <button class="btn btn-sm" :class="inputMode === 'form' ? 'btn-primary' : 'btn-secondary'" style="border-radius:0;border:none" @click="switchInputMode('form')">表单模式</button>
+                  <button class="btn btn-sm" :class="inputMode === 'json' ? 'btn-primary' : 'btn-secondary'" style="border-radius:0;border:none" @click="switchInputMode('json')">Raw JSON</button>
+                </div>
+                <button class="btn btn-outline btn-sm" @click="fillExample">✨ 一键填充示例</button>
                 <button class="btn btn-primary btn-sm" @click="runInvoke(false)">▶ 执行工具调用</button>
               </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label">请求参数 (JSON)</label>
-              <textarea v-model="rawArgs" class="form-textarea" rows="5" style="font-family:monospace"></textarea>
+            <div v-if="inputMode === 'form'" style="margin-bottom:14px">
+              <div v-if="schemaFields.length" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div v-for="f in schemaFields" :key="f.name" class="form-group" style="margin-bottom:4px">
+                  <label class="form-label">
+                    <span v-if="f.required" style="color:#dc2626">* </span>
+                    <code>{{ f.name }}</code>
+                    <span style="font-weight:400;color:#6b7280;margin-left:6px">({{ f.type }})</span>
+                  </label>
+                  <input
+                    v-if="f.type === 'number' || f.type === 'integer'"
+                    type="number"
+                    class="form-input"
+                    :value="formValues[f.name]"
+                    :placeholder="f.description"
+                    @input="updateFormField(f.name, Number($event.target.value))"
+                  />
+                  <input
+                    v-else
+                    type="text"
+                    class="form-input"
+                    :value="formValues[f.name]"
+                    :placeholder="f.description"
+                    @input="updateFormField(f.name, $event.target.value)"
+                  />
+                  <div style="font-size:11px;color:#9ca3af;margin-top:2px">{{ f.description }}</div>
+                </div>
+              </div>
+              <div v-else style="padding:14px;background:#f8fafc;border-radius:8px;font-size:12.5px;color:#6b7280">
+                该工具未声明结构化属性，请切换至 <strong>Raw JSON</strong> 模式输入参数。
+              </div>
+            </div>
+
+            <div v-else class="form-group">
+              <label class="form-label">请求参数 (Raw JSON，与表单模式实时双向同步)</label>
+              <textarea v-model="rawArgs" class="form-textarea" rows="7" style="font-family:monospace" @input="syncJsonToForm"></textarea>
+              <div v-if="jsonError" style="color:#dc2626;font-size:12px;margin-top:4px">JSON 语法错误：{{ jsonError }}</div>
             </div>
 
             <div v-if="invokeResult" style="background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;font-family:monospace;font-size:12px">
@@ -197,13 +255,39 @@ const showTrial = ref(false);
 const showFormal = ref(false);
 const showHitl = ref(false);
 const selectedToolName = ref("");
-const rawArgs = ref('{\n  "ServiceNumber": "13800138000",\n  "BusiType": "01"\n}');
+const inputMode = ref("form");
+const formValues = reactive({});
+const rawArgs = ref("{}");
+const jsonError = ref("");
 const invokeResult = ref(null);
 const formalForm = reactive({ appCode: "00601001", approvalMode: "ONLINE", reason: "用于企业智能体业务查询与流程编排。" });
 
 const activeSub = computed(() => m.value?.mySubscriptions?.[0] || null);
+const selectedTool = computed(() => (m.value?.tools || []).find((t) => t.toolName === selectedToolName.value) || null);
+const schemaFields = computed(() => {
+  const props = selectedTool.value?.inputSchema?.properties || {};
+  const req = new Set(selectedTool.value?.inputSchema?.required || []);
+  return Object.entries(props).map(([name, def]) => ({
+    name,
+    type: def.type || "string",
+    description: def.description || "",
+    defaultVal: def.default ?? "",
+    required: req.has(name),
+  }));
+});
+
 const configJson = computed(() => {
   if (!m.value || !activeSub.value) return "";
+  if (m.value.invokeMode === "LOCAL") {
+    return JSON.stringify({
+      mcpServers: {
+        [m.value.nameEn]: {
+          command: "npx",
+          args: ["-y", `@corp/${m.value.nameEn}`],
+        },
+      },
+    }, null, 2);
+  }
   return JSON.stringify({
     mcpServers: {
       [m.value.nameEn]: {
@@ -215,9 +299,59 @@ const configJson = computed(() => {
   }, null, 2);
 });
 
+function syncFromSelectedTool() {
+  Object.keys(formValues).forEach((k) => delete formValues[k]);
+  const t = selectedTool.value;
+  const example = t?.requestExample ? { ...t.requestExample } : {};
+  for (const f of schemaFields.value) {
+    formValues[f.name] = example[f.name] !== undefined ? example[f.name] : f.defaultVal;
+  }
+  rawArgs.value = JSON.stringify(Object.keys(formValues).length ? { ...formValues } : example, null, 2);
+  jsonError.value = "";
+}
+
+function updateFormField(name, val) {
+  formValues[name] = val;
+  rawArgs.value = JSON.stringify({ ...formValues }, null, 2);
+  jsonError.value = "";
+}
+
+function syncJsonToForm() {
+  try {
+    const parsed = JSON.parse(rawArgs.value || "{}");
+    jsonError.value = "";
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      Object.keys(formValues).forEach((k) => delete formValues[k]);
+      Object.assign(formValues, parsed);
+    }
+  } catch (e) {
+    jsonError.value = e.message;
+  }
+}
+
+function switchInputMode(next) {
+  if (next === "form") syncJsonToForm();
+  else rawArgs.value = JSON.stringify({ ...formValues }, null, 2);
+  inputMode.value = next;
+}
+
+function fillExample() {
+  syncFromSelectedTool();
+  toast("✓ 已一键填充当前工具标准示例参数");
+}
+
+function jumpToInspector(toolName) {
+  selectedToolName.value = toolName;
+  syncFromSelectedTool();
+  tab.value = "inspector";
+}
+
 async function load() {
   m.value = await api(`/api/v1/market/mcps/${route.params.code}`);
-  if (m.value.tools?.length) selectedToolName.value = m.value.tools[0].toolName;
+  if (m.value.tools?.length) {
+    selectedToolName.value = m.value.tools[0].toolName;
+    syncFromSelectedTool();
+  }
 }
 
 function copyConfig() {
@@ -241,7 +375,7 @@ async function submitFormal() {
 
 async function runInvoke(hitlConfirmed) {
   try {
-    const args = JSON.parse(rawArgs.value || "{}");
+    const args = inputMode.value === "form" ? { ...formValues } : JSON.parse(rawArgs.value || "{}");
     invokeResult.value = await api("/api/v1/inspector/invoke", {
       method: "POST",
       body: { mcpCode: m.value.mcpCode, toolName: selectedToolName.value, arguments: args, hitlConfirmed },

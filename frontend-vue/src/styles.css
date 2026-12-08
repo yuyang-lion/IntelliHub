@@ -54,6 +54,7 @@ input, select, textarea { font-family: inherit; font-size: 13px; }
 .nav-link {
   background: none; border: none; font-size: 14px; color: #4b5563;
   padding: 6px 2px; border-bottom: 2px solid transparent; transition: all .15s;
+  white-space: nowrap; flex-shrink: 0;
 }
 .nav-link:hover { color: var(--brand-primary); }
 .nav-link.active { color: var(--brand-primary); font-weight: 600; border-bottom-color: var(--brand-primary); }

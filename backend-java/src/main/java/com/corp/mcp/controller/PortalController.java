@@ -4,11 +4,20 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.BpmnWorkflowEngine;
+import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.UserSessionContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -21,18 +30,28 @@ public class PortalController {
     private final McpSubscriptionMapper subMapper;
     private final McpOrderMapper orderMapper;
     private final McpAuditLogMapper auditMapper;
+    private final LlmModelConfigMapper llmModelMapper;
     private final BpmnWorkflowEngine engine;
     private final IamMemoryStore iam;
+    private final UserSessionContext sessionContext;
+    private final CryptoService crypto;
+    private final ObjectMapper jsonMapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public PortalController(McpServiceMapper mcpMapper, McpSubscriptionMapper subMapper,
                             McpOrderMapper orderMapper, McpAuditLogMapper auditMapper,
-                            BpmnWorkflowEngine engine, IamMemoryStore iam) {
+                            LlmModelConfigMapper llmModelMapper,
+                            BpmnWorkflowEngine engine, IamMemoryStore iam,
+                            UserSessionContext sessionContext, CryptoService crypto) {
         this.mcpMapper = mcpMapper;
         this.subMapper = subMapper;
         this.orderMapper = orderMapper;
         this.auditMapper = auditMapper;
+        this.llmModelMapper = llmModelMapper;
         this.engine = engine;
         this.iam = iam;
+        this.sessionContext = sessionContext;
+        this.crypto = crypto;
     }
 
     private String maskToken(String tok) {
@@ -68,6 +87,9 @@ public class PortalController {
         map.put("summary", m.getSummary());
         map.put("usageMd", m.getUsageMd());
         map.put("updatedAt", m.getUpdatedAt());
+        if (m.getArtifactJson() != null && !m.getArtifactJson().isBlank()) {
+            map.put("artifact", iam.fromJsonMap(m.getArtifactJson()));
+        }
         map.put("docs", List.of(Map.of("name", m.getNameCn() + "_接入规范_v2.0.docx", "size", "1.42 MB")));
         try {
             map.put("tools", new com.fasterxml.jackson.databind.ObjectMapper().readValue(
@@ -112,8 +134,10 @@ public class PortalController {
         McpService m = mcpMapper.selectById(code);
         if (m == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "服务不存在"));
         Map<String, Object> v = toView(m);
+        String curUid = sessionContext.getCurrentUserId(iam);
         List<Map<String, Object>> subs = subMapper.selectList(new LambdaQueryWrapper<McpSubscription>()
                 .eq(McpSubscription::getMcpCode, code)
+                .eq(McpSubscription::getUserId, curUid)
                 .eq(McpSubscription::getStatus, "ACTIVE")).stream().map(s -> {
             Map<String, Object> sm = new LinkedHashMap<>();
             sm.put("id", s.getId());
@@ -135,7 +159,9 @@ public class PortalController {
 
     @GetMapping("/api/v1/subscriptions")
     public Map<String, Object> listSubs() {
-        List<McpSubscription> subs = subMapper.selectList(null);
+        String curUid = sessionContext.getCurrentUserId(iam);
+        List<McpSubscription> subs = subMapper.selectList(new LambdaQueryWrapper<McpSubscription>()
+                .eq(McpSubscription::getUserId, curUid));
         List<Map<String, Object>> items = subs.stream().map(s -> {
             McpService m = mcpMapper.selectById(s.getMcpCode());
             Map<String, Object> sm = new LinkedHashMap<>();
@@ -166,7 +192,7 @@ public class PortalController {
         sub.setMcpCode(code);
         sub.setGrantType("TRIAL");
         sub.setAppName("当前个人试用");
-        sub.setUserId(String.valueOf(iam.currentUser.get("userId")));
+        sub.setUserId(sessionContext.getCurrentUserId(iam));
         sub.setToken("mcp_trial_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         sub.setRemainingQuota(m.getTrialQuota());
         sub.setTotalQuota(m.getTrialQuota());
@@ -183,8 +209,7 @@ public class PortalController {
         String mode = String.valueOf(body.getOrDefault("approvalMode", "ONLINE"));
         McpService m = mcpMapper.selectById(mcpCode);
         if (m == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "服务不存在"));
-        String appName = iam.apps.stream().filter(a -> appCode.equals(a.get("appCode")))
-                .map(a -> String.valueOf(a.get("appName"))).findFirst().orElse(appCode);
+        String appName = iam.findAppName(appCode);
 
         if ("SMS_FAST".equals(mode)) {
             McpSubscription sub = new McpSubscription();
@@ -193,7 +218,7 @@ public class PortalController {
             sub.setGrantType("FORMAL");
             sub.setAppCode(appCode);
             sub.setAppName(appName);
-            sub.setUserId(String.valueOf(iam.currentUser.get("userId")));
+            sub.setUserId(sessionContext.getCurrentUserId(iam));
             sub.setToken("mcp_live_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
             sub.setExpireAt("2027-12-04");
             sub.setStatus("ACTIVE");
@@ -207,14 +232,15 @@ public class PortalController {
         order.setTitle("正式授权审批 · " + m.getNameCn() + " → " + appName);
         order.setMcpCode(mcpCode);
         order.setAppCode(appCode);
-        order.setApplicantId("u_external_req");
-        order.setApplicantName(String.valueOf(iam.currentUser.get("name")));
+        order.setApplicantId(sessionContext.getCurrentUserId(iam));
+        order.setApplicantName(sessionContext.getCurrentUserName(iam));
         order.setOrgCode("00601");
         order.setStatus("PENDING");
         order.setReason(String.valueOf(body.getOrDefault("reason", "业务智能体接入申请")));
         order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
         orderMapper.insert(order);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("fastApproved", false, "order", order, "message", "授权工单 " + order.getOrderNo() + " 已提交，请在 C04 审批工作台审批"));
+        engine.startStandardSubscribeWorkflow(m, order);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("fastApproved", false, "order", order, "message", "授权工单 " + order.getOrderNo() + " 已提交（已绑定标准两级 BPMN 审批流），请在流程中心跟踪进度"));
     }
 
     @PostMapping("/api/v1/subscriptions/{id}/rotate")
@@ -259,7 +285,7 @@ public class PortalController {
         log.setMcpCode(code);
         log.setMcpName(m != null ? m.getNameCn() : code);
         log.setToolName(toolName);
-        log.setCaller(String.valueOf(iam.currentUser.get("name")));
+        log.setCaller(sessionContext.getCurrentUserName(iam));
         log.setAgent("Tool Inspector (Spring Boot Gateway)");
         log.setLatencyMs(64);
         log.setStatus("200 OK");
@@ -275,11 +301,112 @@ public class PortalController {
         ));
     }
 
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> buildMountedMcpTools(List<String> mountedMcps, Map<String, Map<String, Object>> toolRegistry) {
+        List<Map<String, Object>> openAiTools = new ArrayList<>();
+        if (mountedMcps == null || mountedMcps.isEmpty()) return openAiTools;
+        for (String code : mountedMcps) {
+            McpService m = mcpMapper.selectById(code);
+            if (m == null || m.getToolsJson() == null || m.getToolsJson().isBlank()) continue;
+            try {
+                List<Map<String, Object>> tools = jsonMapper.readValue(m.getToolsJson(), List.class);
+                for (Map<String, Object> t : tools) {
+                    String rawName = String.valueOf(t.getOrDefault("toolName", "default_tool"));
+                    String safeFnName = (code + "__" + rawName).replaceAll("[^a-zA-Z0-9_-]", "_");
+                    if (safeFnName.length() > 64) safeFnName = safeFnName.substring(0, 64);
+                    String desc = String.valueOf(t.getOrDefault("desc", t.getOrDefault("toolCnName", rawName)));
+                    String risk = String.valueOf(t.getOrDefault("riskLevel", "READ_ONLY"));
+                    Object schemaObj = t.get("inputSchema");
+                    Map<String, Object> params = (schemaObj instanceof Map<?, ?> sm && !sm.isEmpty())
+                            ? (Map<String, Object>) sm
+                            : Map.of(
+                                    "type", "object",
+                                    "properties", Map.of(
+                                            "query", Map.of("type", "string", "description", "查询或操作参数"),
+                                            "target", Map.of("type", "string", "description", "目标对象标识")
+                                    ),
+                                    "required", List.of("query")
+                            );
+                    toolRegistry.put(safeFnName, Map.of(
+                            "mcpCode", code,
+                            "mcpName", m.getNameCn(),
+                            "toolName", rawName,
+                            "riskLevel", risk
+                    ));
+                    openAiTools.add(Map.of(
+                            "type", "function",
+                            "function", Map.of(
+                                    "name", safeFnName,
+                                    "description", "[" + m.getNameCn() + " / " + risk + "] " + desc,
+                                    "parameters", params
+                            )
+                    ));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return openAiTools;
+    }
+
+    private String buildMountedSkillPrompt(List<String> mountedSkills) {
+        if (mountedSkills == null || mountedSkills.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("\n已挂载企业 Skill 规范（请在回答与调用工具时遵循）：");
+        for (String sc : mountedSkills) {
+            Map<String, Object> sk = iam.findSkillMap(sc);
+            if (sk != null) {
+                sb.append("\n- ").append(sk.get("nameCn")).append("（").append(sk.get("slug")).append("）：")
+                        .append(sk.get("summary"));
+            }
+        }
+        return sb.toString();
+    }
+
+    private Map<String, Object> executeMountedTool(Map<String, Object> meta, Map<String, Object> args) {
+        long start = System.currentTimeMillis();
+        String mcpCode = String.valueOf(meta.get("mcpCode"));
+        String mcpName = String.valueOf(meta.get("mcpName"));
+        String toolName = String.valueOf(meta.get("toolName"));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("status", "success");
+        result.put("mcpCode", mcpCode);
+        result.put("toolName", toolName);
+        result.put("data", Map.of("BizCode", "0000", "executedBy", "MCP Gateway Function-Calling Runtime", "echoArgs", args));
+
+        McpAuditLog log = new McpAuditLog();
+        log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
+        log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+        log.setTime(LocalDateTime.now().format(FMT));
+        log.setMcpCode(mcpCode);
+        log.setMcpName(mcpName);
+        log.setToolName(toolName);
+        log.setCaller(sessionContext.getCurrentUserName(iam));
+        log.setAgent("P04 Playground Function Calling");
+        log.setLatencyMs((int) Math.max(18, System.currentTimeMillis() - start + 36));
+        log.setStatus("200 OK");
+        log.setReqSummary(engine.toJson(args));
+        log.setRespSummary(engine.toJson(result));
+        auditMapper.insert(log);
+
+        Map<String, Object> trace = new LinkedHashMap<>();
+        trace.put("mcpCode", mcpCode);
+        trace.put("mcpName", mcpName);
+        trace.put("toolName", toolName);
+        trace.put("latencyMs", log.getLatencyMs());
+        trace.put("arguments", args);
+        trace.put("result", result);
+        return trace;
+    }
+
     @PostMapping("/api/v1/playground/chat")
+    @SuppressWarnings("unchecked")
     public Map<String, Object> playgroundChat(@RequestBody Map<String, Object> body) {
         String prompt = String.valueOf(body.getOrDefault("prompt", ""));
-        String model = String.valueOf(body.getOrDefault("model", "Qwen3-Coder-480B"));
+        String modelLabel = String.valueOf(body.getOrDefault("model", ""));
         boolean hitlApproved = Boolean.TRUE.equals(body.get("hitlApproved"));
+        List<String> mountedMcps = body.get("mountedMcps") instanceof List<?> l
+                ? l.stream().map(String::valueOf).toList() : List.of();
+        List<String> mountedSkills = body.get("mountedSkills") instanceof List<?> l
+                ? l.stream().map(String::valueOf).toList() : List.of();
 
         if ((prompt.contains("调账") || prompt.contains("退费")) && !hitlApproved) {
             return Map.of(
@@ -290,22 +417,200 @@ public class PortalController {
                     "text", "检测到高危资金调账意图，MCP Gateway 已拦截调用并请求人工二次确认（HITL）。"
             );
         }
-        if (prompt.contains("图表") || prompt.contains("柱状图") || prompt.contains("对比")) {
-            return Map.of(
-                    "toolCall", Map.of("mcpName", "智能图表处理 MCP", "toolName", "generate_bar_chart", "latencyMs", 156, "status", "SUCCESS", "arguments", Map.of("title", "核心业务线调用量对比"), "result", Map.of("status", "success")),
-                    "chart", Map.of("title", "2026 核心业务线 MCP 调用量对比（万次）", "bars", List.of(
-                            Map.of("label", "智慧办公", "value", 146.7, "color", "#1677FF"),
-                            Map.of("label", "营销支撑", "value", 118.2, "color", "#0EA5E9"),
-                            Map.of("label", "云网运维", "value", 89.5, "color", "#10B981"),
-                            Map.of("label", "数据洞察", "value", 67.4, "color", "#8B5CF6")
-                    )),
-                    "text", "已通过 " + model + " 调用「智能图表处理 MCP」完成实时聚合与柱状图渲染。"
-            );
+
+        // Resolve configured real LLM provider & model from MySQL
+        LlmModelConfig matchedCfg = null;
+        String modelId = modelLabel;
+        if (modelLabel.contains(" · ")) {
+            int sep = modelLabel.lastIndexOf(" · ");
+            String pName = modelLabel.substring(0, sep);
+            modelId = modelLabel.substring(sep + 3);
+            List<LlmModelConfig> enabled = llmModelMapper.selectList(
+                    new LambdaQueryWrapper<LlmModelConfig>().eq(LlmModelConfig::getEnabled, true));
+            for (LlmModelConfig c : enabled) {
+                if (pName.equals(c.getProviderName())) {
+                    matchedCfg = c;
+                    break;
+                }
+            }
         }
-        return Map.of(
-                "toolCall", Map.of("mcpName", "综合业务查询办理 MCP", "toolName", "order-business-query", "latencyMs", 92, "status", "SUCCESS", "arguments", Map.of("query", prompt), "result", Map.of("BizCode", "0000", "status", "ACTIVE")),
-                "text", hitlApproved ? "✓ 人工确认已放行，高危调账操作执行成功（流水号 ADJ20261204009）。" : ("已通过 " + model + " 调用企业 MCP 网关完成查询并返回结果。")
-        );
+
+        Map<String, Map<String, Object>> toolRegistry = new LinkedHashMap<>();
+        List<Map<String, Object>> openAiTools = buildMountedMcpTools(mountedMcps, toolRegistry);
+        String systemPrompt = "你是企业级 MCP & Skill 连接器平台的 AI 助手，请使用简体中文简洁准确地回答用户问题。如果已挂载的 MCP 工具能帮助回答，请主动调用对应工具。"
+                + buildMountedSkillPrompt(mountedSkills);
+
+        if (matchedCfg != null && matchedCfg.getApiKey() != null && !matchedCfg.getApiKey().isBlank()) {
+            try {
+                String plainApiKey = crypto.decryptSecret(matchedCfg.getApiKey());
+                String baseUrl = matchedCfg.getBaseUrl().endsWith("/")
+                        ? matchedCfg.getBaseUrl().substring(0, matchedCfg.getBaseUrl().length() - 1)
+                        : matchedCfg.getBaseUrl();
+
+                if ("anthropic".equals(matchedCfg.getProviderId())) {
+                    List<Map<String, Object>> anthropicTools = openAiTools.stream().map(t -> {
+                        Map<String, Object> fn = (Map<String, Object>) t.get("function");
+                        return Map.<String, Object>of(
+                                "name", fn.get("name"),
+                                "description", fn.get("description"),
+                                "input_schema", fn.get("parameters")
+                        );
+                    }).toList();
+                    List<Map<String, Object>> conv = new ArrayList<>();
+                    conv.add(Map.of("role", "user", "content", prompt));
+                    List<Map<String, Object>> toolCallsTrace = new ArrayList<>();
+
+                    for (int round = 0; round < 3; round++) {
+                        Map<String, Object> reqBody = new LinkedHashMap<>();
+                        reqBody.put("model", modelId);
+                        reqBody.put("max_tokens", 1024);
+                        reqBody.put("system", systemPrompt);
+                        reqBody.put("messages", conv);
+                        if (!anthropicTools.isEmpty()) reqBody.put("tools", anthropicTools);
+
+                        HttpRequest req = HttpRequest.newBuilder()
+                                .uri(URI.create(baseUrl + "/messages"))
+                                .timeout(Duration.ofSeconds(30))
+                                .header("x-api-key", plainApiKey)
+                                .header("anthropic-version", "2023-06-01")
+                                .header("Content-Type", "application/json")
+                                .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(reqBody)))
+                                .build();
+                        HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                            return Map.of("text", "⚠ 模型接口调用失败（HTTP " + resp.statusCode() + "）：" + resp.body());
+                        }
+                        JsonNode root = jsonMapper.readTree(resp.body());
+                        JsonNode contentArr = root.path("content");
+                        List<JsonNode> toolUseBlocks = new ArrayList<>();
+                        StringBuilder textOut = new StringBuilder();
+                        if (contentArr.isArray()) {
+                            for (JsonNode blk : contentArr) {
+                                if ("tool_use".equals(blk.path("type").asText())) toolUseBlocks.add(blk);
+                                else if ("text".equals(blk.path("type").asText())) textOut.append(blk.path("text").asText());
+                            }
+                        }
+                        if (toolUseBlocks.isEmpty()) {
+                            Map<String, Object> out = new LinkedHashMap<>();
+                            out.put("text", textOut.length() > 0 ? textOut.toString() : "(模型未返回文本)");
+                            if (!toolCallsTrace.isEmpty()) {
+                                out.put("toolCall", toolCallsTrace.get(0));
+                                out.put("toolCalls", toolCallsTrace);
+                            }
+                            return out;
+                        }
+                        conv.add(Map.of("role", "assistant", "content", jsonMapper.convertValue(contentArr, List.class)));
+                        List<Map<String, Object>> toolResults = new ArrayList<>();
+                        for (JsonNode tu : toolUseBlocks) {
+                            String fnName = tu.path("name").asText();
+                            Map<String, Object> meta = toolRegistry.get(fnName);
+                            Map<String, Object> args = jsonMapper.convertValue(tu.path("input"), Map.class);
+                            if (meta != null && "HIGH_RISK".equals(meta.get("riskLevel")) && !hitlApproved) {
+                                return Map.of(
+                                        "hitlRequired", true,
+                                        "mcpName", meta.get("mcpName"),
+                                        "toolName", meta.get("toolName"),
+                                        "args", args != null ? args : Map.of(),
+                                        "text", "模型请求调用高危 MCP 工具「" + meta.get("toolName") + "」，已由网关挂起等待人工二次确认（HITL）。"
+                                );
+                            }
+                            Map<String, Object> trace = meta != null
+                                    ? executeMountedTool(meta, args != null ? args : Map.of())
+                                    : Map.of("mcpName", "未知 MCP", "toolName", fnName, "result", Map.of("status", "not_found"));
+                            toolCallsTrace.add(trace);
+                            toolResults.add(Map.of(
+                                    "type", "tool_result",
+                                    "tool_use_id", tu.path("id").asText(),
+                                    "content", jsonMapper.writeValueAsString(trace.get("result"))
+                            ));
+                        }
+                        conv.add(Map.of("role", "user", "content", toolResults));
+                    }
+                    return Map.of("text", "多轮 MCP 工具调用已完成。", "toolCalls", toolCallsTrace, "toolCall", toolCallsTrace.isEmpty() ? null : toolCallsTrace.get(0));
+                } else {
+                    // OpenAI-compatible multi-round Function Calling loop
+                    List<Map<String, Object>> conv = new ArrayList<>();
+                    conv.add(Map.of("role", "system", "content", systemPrompt));
+                    conv.add(Map.of("role", "user", "content", prompt));
+                    List<Map<String, Object>> toolCallsTrace = new ArrayList<>();
+
+                    for (int round = 0; round < 3; round++) {
+                        Map<String, Object> reqBody = new LinkedHashMap<>();
+                        reqBody.put("model", modelId);
+                        reqBody.put("messages", conv);
+                        if (!openAiTools.isEmpty()) {
+                            reqBody.put("tools", openAiTools);
+                            reqBody.put("tool_choice", "auto");
+                        }
+                        HttpRequest req = HttpRequest.newBuilder()
+                                .uri(URI.create(baseUrl + "/chat/completions"))
+                                .timeout(Duration.ofSeconds(30))
+                                .header("Authorization", "Bearer " + plainApiKey)
+                                .header("Content-Type", "application/json")
+                                .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(reqBody)))
+                                .build();
+                        HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                            return Map.of("text", "⚠ 模型接口调用失败（HTTP " + resp.statusCode() + "）：" + resp.body());
+                        }
+                        JsonNode root = jsonMapper.readTree(resp.body());
+                        JsonNode msgNode = root.path("choices").path(0).path("message");
+                        JsonNode toolCallsNode = msgNode.path("tool_calls");
+                        if (!toolCallsNode.isArray() || toolCallsNode.isEmpty()) {
+                            Map<String, Object> out = new LinkedHashMap<>();
+                            out.put("text", msgNode.path("content").asText("(模型未返回文本)"));
+                            if (!toolCallsTrace.isEmpty()) {
+                                out.put("toolCall", toolCallsTrace.get(0));
+                                out.put("toolCalls", toolCallsTrace);
+                            }
+                            return out;
+                        }
+                        conv.add(jsonMapper.convertValue(msgNode, Map.class));
+                        for (JsonNode tc : toolCallsNode) {
+                            String tcId = tc.path("id").asText();
+                            String fnName = tc.path("function").path("name").asText();
+                            String rawArgs = tc.path("function").path("arguments").asText("{}");
+                            Map<String, Object> args;
+                            try {
+                                args = jsonMapper.readValue(rawArgs, Map.class);
+                            } catch (Exception e) {
+                                args = Map.of("raw", rawArgs);
+                            }
+                            Map<String, Object> meta = toolRegistry.get(fnName);
+                            if (meta != null && "HIGH_RISK".equals(meta.get("riskLevel")) && !hitlApproved) {
+                                return Map.of(
+                                        "hitlRequired", true,
+                                        "mcpName", meta.get("mcpName"),
+                                        "toolName", meta.get("toolName"),
+                                        "args", args,
+                                        "text", "模型请求调用高危 MCP 工具「" + meta.get("toolName") + "」，已由网关挂起等待人工二次确认（HITL）。"
+                                );
+                            }
+                            Map<String, Object> trace = meta != null
+                                    ? executeMountedTool(meta, args)
+                                    : Map.of("mcpName", "未知 MCP", "toolName", fnName, "result", Map.of("status", "not_found"));
+                            toolCallsTrace.add(trace);
+                            conv.add(Map.of(
+                                    "role", "tool",
+                                    "tool_call_id", tcId,
+                                    "content", jsonMapper.writeValueAsString(trace.get("result"))
+                            ));
+                        }
+                    }
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("text", "已完成多轮 MCP Function Calling 编排。");
+                    if (!toolCallsTrace.isEmpty()) {
+                        out.put("toolCall", toolCallsTrace.get(0));
+                        out.put("toolCalls", toolCallsTrace);
+                    }
+                    return out;
+                }
+            } catch (Exception ex) {
+                return Map.of("text", "⚠ 调用真实模型接口异常（" + matchedCfg.getBaseUrl() + "）：" + ex.getMessage());
+            }
+        }
+
+        return Map.of("text", "⚠ 未找到已启用的真实模型配置，请前往「管控台 → C09 模型管理」配置供应商 API Key 并勾选模型。");
     }
 
     @PostMapping("/mcp/v1/{mcpCode}")

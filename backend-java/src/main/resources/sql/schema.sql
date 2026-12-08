@@ -51,8 +51,8 @@ CREATE TABLE IF NOT EXISTS `wf_task_log` (
   `node_type` VARCHAR(40) NOT NULL,
   `assignee_id` VARCHAR(64) DEFAULT NULL,
   `assignee_name` VARCHAR(100) DEFAULT NULL,
-  `decision` ENUM('APPROVE', 'REJECT', 'AUTO_PASS', 'AUTO_FAIL') NOT NULL,
-  `comment` VARCHAR(500) DEFAULT '',
+  `decision` VARCHAR(32) NOT NULL,
+  `comment` TEXT,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`task_id`),
   INDEX `idx_order_no` (`order_no`)
@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS `mcp_service` (
   `summary` TEXT,
   `usage_md` TEXT,
   `tools_json` LONGTEXT,
+  `artifact_json` TEXT,
   `updated_at` VARCHAR(32) DEFAULT '',
   PRIMARY KEY (`mcp_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -102,11 +103,18 @@ CREATE TABLE IF NOT EXISTS `mcp_order` (
   `org_code` VARCHAR(32) DEFAULT '00601',
   `status` VARCHAR(32) NOT NULL DEFAULT 'PENDING',
   `reason` VARCHAR(500) DEFAULT NULL,
-  `comment` VARCHAR(500) DEFAULT NULL,
+  `comment` TEXT,
   `allowed_tools_json` TEXT,
   `impacted_apps_json` TEXT,
   `probe_report_json` TEXT,
   `created_at` VARCHAR(32) NOT NULL,
+  `security_level` VARCHAR(32) DEFAULT 'PUBLIC',
+  `read_user_ids_json` TEXT,
+  `flow_status` VARCHAR(32) DEFAULT 'RUNNING',
+  `first_node_approved` TINYINT(1) NOT NULL DEFAULT 0,
+  `ended_at` VARCHAR(32) DEFAULT NULL,
+  `transferred_to_id` VARCHAR(64) DEFAULT NULL,
+  `transferred_to_name` VARCHAR(100) DEFAULT NULL,
   PRIMARY KEY (`order_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -142,4 +150,264 @@ CREATE TABLE IF NOT EXISTS `mcp_audit_log` (
   `req_summary` TEXT,
   `resp_summary` TEXT,
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== IAM & 组织应用表 =====================
+
+CREATE TABLE IF NOT EXISTS `iam_org_unit` (
+  `org_id` VARCHAR(64) NOT NULL,
+  `parent_id` VARCHAR(64) DEFAULT '',
+  `org_code` VARCHAR(64) NOT NULL,
+  `org_name` VARCHAR(160) NOT NULL,
+  `org_path` VARCHAR(255) NOT NULL,
+  `type` VARCHAR(32) NOT NULL DEFAULT 'TEAM',
+  `leader` VARCHAR(100) DEFAULT '',
+  `member_count` INT NOT NULL DEFAULT 0,
+  `source` VARCHAR(64) DEFAULT 'OA主数据',
+  `last_sync` VARCHAR(32) DEFAULT '',
+  `linked_service_orgs_json` TEXT,
+  PRIMARY KEY (`org_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_service_org` (
+  `org_code` VARCHAR(64) NOT NULL,
+  `org_name` VARCHAR(160) NOT NULL,
+  `dept_code` VARCHAR(32) DEFAULT '',
+  `dept_name` VARCHAR(120) DEFAULT '',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+  PRIMARY KEY (`org_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_app` (
+  `app_code` VARCHAR(64) NOT NULL,
+  `org_code` VARCHAR(64) NOT NULL,
+  `app_name` VARCHAR(160) NOT NULL,
+  `gateway` VARCHAR(160) DEFAULT '',
+  `max_qps` INT NOT NULL DEFAULT 300,
+  `timeout_ms` INT NOT NULL DEFAULT 15000,
+  `key_admin` VARCHAR(120) DEFAULT '',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'CREATED',
+  PRIMARY KEY (`app_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_user` (
+  `user_id` VARCHAR(64) NOT NULL,
+  `emp_no` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(100) NOT NULL,
+  `phone_masked` VARCHAR(32) DEFAULT '',
+  `email` VARCHAR(160) DEFAULT '',
+  `org_id` VARCHAR(64) DEFAULT '',
+  `org_name` VARCHAR(160) DEFAULT '',
+  `master4a_id` VARCHAR(100) DEFAULT '',
+  `sub_account` VARCHAR(100) DEFAULT '',
+  `roles_json` TEXT,
+  `expire_at` VARCHAR(32) DEFAULT '',
+  `days_left` INT NOT NULL DEFAULT 365,
+  `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+  `password` VARCHAR(255) DEFAULT NULL,
+  `must_change_password` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_role` (
+  `role_code` VARCHAR(64) NOT NULL,
+  `role_name` VARCHAR(120) NOT NULL,
+  `data_scope` VARCHAR(32) NOT NULL DEFAULT 'SERVICE_ORG',
+  `builtin` TINYINT(1) NOT NULL DEFAULT 0,
+  `description` VARCHAR(500) DEFAULT '',
+  `permissions_json` TEXT,
+  PRIMARY KEY (`role_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_sod_rule` (
+  `id` VARCHAR(32) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `description` VARCHAR(500) DEFAULT '',
+  `action` VARCHAR(32) NOT NULL DEFAULT 'BLOCK',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_auth_provider` (
+  `id` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `protocol` VARCHAR(120) DEFAULT '',
+  `issuer_url` VARCHAR(300) DEFAULT '',
+  `client_id` VARCHAR(120) DEFAULT '',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `is_primary` TINYINT(1) NOT NULL DEFAULT 0,
+  `last_test` VARCHAR(120) DEFAULT '',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_gateway_auth_config` (
+  `config_key` VARCHAR(64) NOT NULL,
+  `config_json` LONGTEXT NOT NULL,
+  PRIMARY KEY (`config_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `iam_session` (
+  `session_id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `user_name` VARCHAR(120) NOT NULL,
+  `login_type` VARCHAR(80) DEFAULT '',
+  `ip` VARCHAR(64) DEFAULT '',
+  `device` VARCHAR(160) DEFAULT '',
+  `last_active_at` VARCHAR(64) DEFAULT '',
+  `revoked` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`session_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 存量 API 与网络治理表 =====================
+
+CREATE TABLE IF NOT EXISTS `legacy_api` (
+  `api_code` VARCHAR(64) NOT NULL,
+  `version` VARCHAR(16) NOT NULL DEFAULT 'V1',
+  `method` VARCHAR(16) NOT NULL DEFAULT 'POST',
+  `path` VARCHAR(255) NOT NULL,
+  `cn_name` VARCHAR(160) NOT NULL,
+  `description` VARCHAR(500) DEFAULT '',
+  `default_tool` VARCHAR(120) NOT NULL,
+  `risk` VARCHAR(32) NOT NULL DEFAULT 'READ_ONLY',
+  PRIMARY KEY (`api_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `net_domain` (
+  `id` VARCHAR(64) NOT NULL,
+  `domain` VARCHAR(255) NOT NULL,
+  `app_code` VARCHAR(64) NOT NULL,
+  `app_name` VARCHAR(160) NOT NULL,
+  `ip` VARCHAR(100) NOT NULL,
+  `cert_type` VARCHAR(160) DEFAULT '',
+  `algo` VARCHAR(64) DEFAULT 'RSA-2048',
+  `days_left` INT NOT NULL DEFAULT 365,
+  `expire_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `net_policy` (
+  `policy_no` VARCHAR(64) NOT NULL,
+  `org_name` VARCHAR(160) NOT NULL,
+  `route` VARCHAR(300) NOT NULL,
+  `port` VARCHAR(64) NOT NULL,
+  `status` VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+  `created_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`policy_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== Skill 连接器资产表 =====================
+
+CREATE TABLE IF NOT EXISTS `skill_asset` (
+  `skill_code` VARCHAR(64) NOT NULL,
+  `slug` VARCHAR(160) NOT NULL,
+  `name_cn` VARCHAR(200) NOT NULL,
+  `org_name` VARCHAR(160) DEFAULT '',
+  `author` VARCHAR(80) DEFAULT '',
+  `category_id` VARCHAR(40) DEFAULT 'dev',
+  `category_name` VARCHAR(80) DEFAULT '',
+  `version` VARCHAR(32) DEFAULT 'v1.0.0',
+  `license` VARCHAR(80) DEFAULT 'Enterprise Internal',
+  `official` TINYINT(1) NOT NULL DEFAULT 0,
+  `featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `status` VARCHAR(32) NOT NULL DEFAULT 'PUBLISHED',
+  `market_status` VARCHAR(32) NOT NULL DEFAULT 'LISTED',
+  `installs` INT NOT NULL DEFAULT 0,
+  `stars` INT NOT NULL DEFAULT 0,
+  `icon_text` VARCHAR(16) DEFAULT '技',
+  `icon_bg` VARCHAR(24) DEFAULT '#EDE9FE',
+  `icon_color` VARCHAR(24) DEFAULT '#6D28D9',
+  `summary` TEXT,
+  `trigger_desc` TEXT,
+  `tags_json` TEXT,
+  `compatible_agents_json` TEXT,
+  `bound_mcps_json` TEXT,
+  `security_scan_json` TEXT,
+  `versions_json` TEXT,
+  `files_json` LONGTEXT,
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`skill_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `skill_install` (
+  `skill_code` VARCHAR(64) NOT NULL,
+  `slug` VARCHAR(160) NOT NULL,
+  `name_cn` VARCHAR(200) NOT NULL,
+  `version` VARCHAR(32) NOT NULL,
+  `target_agent` VARCHAR(64) NOT NULL,
+  `install_mode` VARCHAR(32) NOT NULL DEFAULT 'GLOBAL',
+  `install_path` VARCHAR(255) NOT NULL,
+  `installed_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`skill_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `skill_star` (
+  `skill_code` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL DEFAULT 'u_zhangwei',
+  `created_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`skill_code`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 模型供应商与 API Key 配置表 (C09) =====================
+
+CREATE TABLE IF NOT EXISTS `llm_model_config` (
+  `id` VARCHAR(64) NOT NULL,
+  `provider_id` VARCHAR(64) NOT NULL,
+  `provider_name` VARCHAR(120) NOT NULL,
+  `base_url` VARCHAR(300) NOT NULL,
+  `api_key` VARCHAR(500) NOT NULL,
+  `models_json` TEXT,
+  `default_model` VARCHAR(120) DEFAULT '',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `last_test` VARCHAR(120) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 门户个人流程中心表 (P06, v2.3) =====================
+
+CREATE TABLE IF NOT EXISTS `wf_cc_record` (
+  `id` VARCHAR(64) NOT NULL,
+  `order_no` VARCHAR(64) NOT NULL,
+  `cc_from_id` VARCHAR(64) NOT NULL,
+  `cc_from_name` VARCHAR(100) NOT NULL,
+  `cc_to_id` VARCHAR(64) NOT NULL,
+  `cc_to_name` VARCHAR(100) NOT NULL,
+  `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+  `cc_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_cc_to` (`cc_to_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `wf_approval_delegation` (
+  `id` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `delegator_id` VARCHAR(64) NOT NULL,
+  `delegator_name` VARCHAR(100) NOT NULL,
+  `delegatee_id` VARCHAR(64) NOT NULL,
+  `delegatee_name` VARCHAR(100) NOT NULL,
+  `delegate_type` VARCHAR(20) NOT NULL DEFAULT 'ALL',
+  `scope_types_json` TEXT,
+  `start_at` VARCHAR(32) NOT NULL,
+  `end_at` VARCHAR(32) NOT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `description` VARCHAR(255) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_delegator` (`delegator_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 站内信与 Webhook 消息通知表 =====================
+
+CREATE TABLE IF NOT EXISTS `sys_notification` (
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `content` VARCHAR(500) NOT NULL,
+  `category` VARCHAR(32) NOT NULL DEFAULT 'WORKFLOW',
+  `related_order_no` VARCHAR(64) DEFAULT NULL,
+  `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+  `webhook_status` VARCHAR(32) DEFAULT 'SKIPPED',
+  `created_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_notify_user` (`user_id`, `is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

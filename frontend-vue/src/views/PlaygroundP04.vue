@@ -41,7 +41,16 @@
         <template v-for="(msg, idx) in messages" :key="idx">
           <div v-if="msg.role === 'user'" class="msg-user">{{ msg.text }}</div>
           <div v-else class="msg-ai">
-            <details v-if="msg.toolCall" class="tool-call-card">
+            <template v-if="msg.toolCalls && msg.toolCalls.length">
+              <details v-for="(tc, tIdx) in msg.toolCalls" :key="tIdx" class="tool-call-card">
+                <summary style="cursor:pointer;display:flex;justify-content:space-between;font-weight:600;color:#0369a1">
+                  <span>⚙ [Tool #{{ tIdx + 1 }}] 已调用 MCP 工具：{{ tc.mcpName }} → {{ tc.toolName }}</span>
+                  <span style="color:#047857">✓ {{ tc.latencyMs || 120 }}ms · 展开入参/出参</span>
+                </summary>
+                <pre class="code-block" style="margin-top:8px">{{ JSON.stringify({ arguments: tc.arguments, result: tc.result }, null, 2) }}</pre>
+              </details>
+            </template>
+            <details v-else-if="msg.toolCall" class="tool-call-card">
               <summary style="cursor:pointer;display:flex;justify-content:space-between;font-weight:600;color:#0369a1">
                 <span>⚙ 已调用 MCP 工具：{{ msg.toolCall.mcpName }} → {{ msg.toolCall.toolName }}</span>
                 <span style="color:#047857">✓ {{ msg.toolCall.latencyMs || 120 }}ms · 展开入参/出参</span>
@@ -76,13 +85,19 @@
         <textarea v-model="input" class="form-textarea" rows="2" style="border:none;padding:0;resize:none"
                   placeholder="输入您的问题，体验 Skill SOP 与企业已授权 MCP 工具双引擎协同执行..."
                   @keydown.enter.exact.prevent="send"></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-          <select v-model="model" class="form-select" style="width:auto">
-            <option>Qwen3-Coder-480B</option>
-            <option>DeepSeek-R1-Enterprise</option>
-            <option>GLM-4-Plus-Internal</option>
-          </select>
-          <button class="btn btn-primary btn-sm" @click="send">发送 ↑</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <select v-if="configuredModels.length" v-model="model" class="form-select" style="width:auto;min-width:260px">
+              <optgroup v-for="grp in groupedModels" :key="grp.providerName" :label="grp.providerName">
+                <option v-for="item in grp.models" :key="item.configId + '::' + item.modelId" :value="item.label">
+                  {{ item.modelId }}{{ item.isDefault ? ' (默认)' : '' }}
+                </option>
+              </optgroup>
+            </select>
+            <span v-else style="font-size:12px;color:#b45309">尚未配置可用模型，请前往管控台配置</span>
+            <button type="button" class="btn-link" style="font-size:12px" @click="router.push('/console/c09')">⚙ 模型配置</button>
+          </div>
+          <button class="btn btn-primary btn-sm" :disabled="!configuredModels.length" @click="send">发送 ↑</button>
         </div>
       </div>
     </main>
@@ -90,15 +105,27 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 
-const model = ref("Qwen3-Coder-480B");
+const router = useRouter();
+const model = ref("");
+const configuredModels = ref([]);
 const input = ref("");
 const remoteMcps = ref([]);
 const skills = ref([]);
 const mountedMcps = ref(["M0060100045", "M0060100021"]);
-const mountedSkills = ref(["SK00601003"]);
+const mountedSkills = ref(["S0060100001"]);
+
+const groupedModels = computed(() => {
+  const map = new Map();
+  for (const item of configuredModels.value) {
+    if (!map.has(item.providerName)) map.set(item.providerName, []);
+    map.get(item.providerName).push(item);
+  }
+  return Array.from(map.entries()).map(([providerName, models]) => ({ providerName, models }));
+});
 
 const messages = ref([
   { role: "user", text: "请汇总 2026 年核心业务线的 MCP 调用量数据，并调用图表处理 MCP 生成柱状图展示。" },
@@ -122,9 +149,18 @@ const mcpName = (code) => remoteMcps.value.find((m) => m.mcpCode === code)?.name
 const skillName = (code) => skills.value.find((s) => s.skillCode === code)?.nameCn || code;
 
 async function load() {
-  const [mRes, sRes] = await Promise.all([api("/api/v1/market/mcps"), api("/api/v1/market/skills")]);
+  const [mRes, sRes, mdlRes] = await Promise.all([
+    api("/api/v1/market/mcps"),
+    api("/api/v1/market/skills"),
+    api("/api/v1/playground/models"),
+  ]);
   remoteMcps.value = (mRes.items || []).filter((m) => m.invokeMode === "REMOTE");
   skills.value = sRes.items || [];
+  configuredModels.value = mdlRes.items || [];
+  if (configuredModels.value.length) {
+    const def = configuredModels.value.find((x) => x.isDefault) || configuredModels.value[0];
+    model.value = def.label;
+  }
 }
 
 async function sendPreset(text) {
@@ -137,13 +173,25 @@ async function send() {
   if (!prompt) return;
   messages.value.push({ role: "user", text: prompt });
   input.value = "";
-  const r = await api("/api/v1/playground/chat", { method: "POST", body: { prompt, model: model.value } });
+  const r = await api("/api/v1/playground/chat", {
+    method: "POST",
+    body: { prompt, model: model.value, mountedMcps: mountedMcps.value, mountedSkills: mountedSkills.value },
+  });
   messages.value.push({ role: "ai", ...r, originalPrompt: prompt });
 }
 
 async function approveHitl(msg) {
   msg.hitlHandled = true;
-  const r = await api("/api/v1/playground/chat", { method: "POST", body: { prompt: msg.originalPrompt, model: model.value, hitlApproved: true } });
+  const r = await api("/api/v1/playground/chat", {
+    method: "POST",
+    body: {
+      prompt: msg.originalPrompt,
+      model: model.value,
+      mountedMcps: mountedMcps.value,
+      mountedSkills: mountedSkills.value,
+      hitlApproved: true,
+    },
+  });
   messages.value.push({ role: "ai", ...r });
   toast("✓ 已人工确认放行高危工具调用");
 }

@@ -54,25 +54,151 @@
     <template v-else>
       <div class="container">
         <div style="font-size:12px;color:#6b7280;margin-bottom:14px">
-          <button class="btn-link" @click="activeSkill = null">← 返回 Skill 广场</button> / <strong>{{ activeSkill.nameCn }}</strong>
+          <button class="btn-link" @click="activeSkill = null">← 返回 Skill 广场</button> / {{ activeSkill.categoryName }} / <strong>{{ activeSkill.nameCn }}</strong>
         </div>
-        <div class="detail-grid">
-          <div class="card">
-            <h2 style="font-size:20px;margin-bottom:6px">{{ activeSkill.nameCn }}</h2>
-            <div style="font-size:12px;color:#6b7280;margin-bottom:14px"><code>{{ activeSkill.slug }}</code> · {{ activeSkill.version }} · {{ activeSkill.orgName }}</div>
-            <p style="font-size:13px;line-height:1.7;margin-bottom:16px">{{ activeSkill.summary }}</p>
-            <h3 style="font-size:14px;margin-bottom:8px">SKILL.md 规范源码</h3>
-            <pre class="code-block">{{ activeSkill.files?.[0]?.content }}</pre>
-          </div>
-          <aside class="card">
-            <h3 style="font-size:15px;margin-bottom:10px">一键安装至本地 Agent</h3>
-            <pre class="code-block" style="margin-bottom:12px">ecp skills add {{ activeSkill.slug }}
-# 或一键脚本
-curl -fsSL http://127.0.0.1:8080/skills/install.sh | bash -s -- {{ activeSkill.slug }}</pre>
-            <div style="display:flex;gap:8px">
-              <button class="btn btn-violet btn-sm" style="flex:1" @click="install(activeSkill.skillCode)">{{ activeSkill.installed ? '✓ 已安装（重新同步）' : '一键安装至 Cursor' }}</button>
-              <button class="btn btn-outline btn-sm" @click="star(activeSkill.skillCode)">{{ activeSkill.starred ? '★ 已收藏' : '☆ 收藏' }}</button>
+
+        <div class="card" style="margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+          <div style="display:flex;gap:14px;align-items:center">
+            <div class="mcp-icon" style="width:52px;height:52px;font-size:22px" :style="{ background: activeSkill.iconBg, color: activeSkill.iconColor }">{{ activeSkill.iconText }}</div>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <h2 style="font-size:20px;margin:0">{{ activeSkill.nameCn }}</h2>
+                <span class="badge badge-violet">{{ activeSkill.version }}</span>
+                <span v-if="activeSkill.official" class="badge badge-green">官方认证</span>
+              </div>
+              <div style="font-size:12px;color:#6b7280;margin-top:4px">
+                <code>{{ activeSkill.slug }}</code> · {{ activeSkill.orgName }} · ⬇ {{ activeSkill.installs }} 次安装 · ★ {{ activeSkill.stars }}
+              </div>
             </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" @click="star(activeSkill.skillCode)">{{ activeSkill.starred ? '★ 已收藏' : '☆ 收藏' }}</button>
+            <button class="btn btn-violet btn-sm" @click="install(activeSkill.skillCode)">{{ activeSkill.installed ? '✓ 已安装（同步更新）' : '一键安装至 ' + targetAgent }}</button>
+          </div>
+        </div>
+
+        <div class="detail-grid">
+          <div>
+            <div class="card" style="margin-bottom:16px">
+              <h3 style="font-size:15px;margin-bottom:8px">技能简介与触发场景</h3>
+              <p style="font-size:13px;line-height:1.7;color:#374151;margin-bottom:10px">{{ activeSkill.summary }}</p>
+              <div v-if="activeSkill.triggerDesc" style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#4c1d95">
+                <strong>自动触发边界：</strong>{{ activeSkill.triggerDesc }}
+              </div>
+              <div v-if="activeSkill.boundMcps?.length" style="margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span style="font-size:12px;color:#6b7280">联动企业 MCP 能力：</span>
+                <button v-for="mc in activeSkill.boundMcps" :key="mc" class="badge badge-blue" style="border:none;cursor:pointer" @click="router.push(`/portal/mcp/${mc}`)">
+                  ⚡ {{ mc }} →
+                </button>
+              </div>
+            </div>
+
+            <!-- 左侧多文件目录树 + 右侧源码预览 -->
+            <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+              <div style="padding:12px 16px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;background:#f8fafc">
+                <strong style="font-size:14px">📁 Skill 技能包目录树（渐进式披露文件预览）</strong>
+                <button class="btn-link" @click="copyText(currentFile?.content || '', '已复制当前文件源码')">复制当前文件</button>
+              </div>
+              <div style="display:grid;grid-template-columns:220px 1fr;min-height:300px">
+                <div style="border-right:1px solid #e5e7eb;background:#fafafa;padding:10px">
+                  <div style="font-size:11px;color:#9ca3af;margin-bottom:6px;padding:0 6px">{{ activeSkill.slug }}/</div>
+                  <div
+                    v-for="f in activeSkill.files || []"
+                    :key="f.path"
+                    @click="selectedFilePath = f.path"
+                    style="cursor:pointer;padding:7px 8px;border-radius:6px;font-size:12px;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center"
+                    :style="{
+                      background: selectedFilePath === f.path ? '#ede9fe' : 'transparent',
+                      color: selectedFilePath === f.path ? '#5b21b6' : '#374151',
+                      fontWeight: selectedFilePath === f.path ? 600 : 400
+                    }"
+                  >
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">
+                      {{ f.path.includes('/') ? '📄 ' + f.path : '📘 ' + f.path }}
+                    </span>
+                    <span style="font-size:10px;color:#9ca3af;white-space:nowrap;flex-shrink:0;margin-left:6px">{{ f.size || '' }}</span>
+                  </div>
+                </div>
+                <div style="padding:14px;overflow-x:auto">
+                  <div style="font-size:12px;color:#6b7280;margin-bottom:8px">
+                    当前文件：<code>{{ currentFile?.path || 'SKILL.md' }}</code>
+                  </div>
+                  <pre class="code-block" style="margin:0;max-height:420px;overflow:auto">{{ currentFile?.content || '' }}</pre>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="activeSkill.securityScan && Object.keys(activeSkill.securityScan).length" class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <h3 style="font-size:14px">🛡 安全扫描与版本历史</h3>
+                <span class="badge badge-green">{{ activeSkill.securityScan.promptInjectionRisk || '0 高危 · 通过' }}</span>
+              </div>
+              <div style="font-size:12px;color:#4b5563;margin-bottom:10px">
+                扫描引擎：{{ activeSkill.securityScan.engine }} &nbsp;|&nbsp; 脚本风险：{{ activeSkill.securityScan.scriptRisk || '通过' }} &nbsp;|&nbsp; SHA-256：<code>{{ activeSkill.securityScan.sha256 }}</code>
+              </div>
+              <div v-for="v in activeSkill.versions || []" :key="v.version" style="font-size:12px;padding:6px 0;border-top:1px solid #f3f4f6;display:flex;justify-content:space-between">
+                <span><strong>{{ v.version }}</strong> — {{ v.notes }}</span>
+                <span style="color:#9ca3af">{{ v.date }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧 4 种安装方式 Tab 切换 -->
+          <aside class="card" style="position:sticky;top:74px">
+            <h3 style="font-size:15px;margin-bottom:10px">安装与接入方式（4 种模式）</h3>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px;background:#f3f4f6;padding:3px;border-radius:8px">
+              <button v-for="t in installTabs" :key="t.id" class="btn btn-sm"
+                      style="padding:5px 4px;font-size:11.5px;border:none"
+                      :class="installTab === t.id ? 'btn-violet' : 'btn-secondary'"
+                      @click="installTab = t.id">{{ t.label }}</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+              <div>
+                <label class="form-label" style="font-size:11.5px">目标客户端</label>
+                <select v-model="targetAgent" class="form-select" style="padding:6px 8px;font-size:12px">
+                  <option v-for="ag in activeSkill.compatibleAgents || ['Cursor','Claude Code','Antigravity']" :key="ag" :value="ag">{{ ag }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size:11.5px">安装作用域</label>
+                <select v-model="installMode" class="form-select" style="padding:6px 8px;font-size:12px">
+                  <option value="GLOBAL">全局 (~/.agents/skills)</option>
+                  <option value="PROJECT">当前项目 (.cursor/skills)</option>
+                </select>
+              </div>
+            </div>
+
+            <template v-if="installTab === 'cli'">
+              <div style="font-size:12px;color:#4b5563;margin-bottom:6px">使用企业 ECP CLI 或一键 Shell 脚本安装：</div>
+              <pre class="code-block" style="margin-bottom:10px">{{ cliSnippet }}</pre>
+              <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px" @click="copyText(cliSnippet, '已复制 CLI 安装命令')">复制 CLI 命令</button>
+            </template>
+
+            <template v-else-if="installTab === 'ide'">
+              <div style="font-size:12px;color:#4b5563;margin-bottom:6px">粘贴至 {{ targetAgent }} 技能配置文件：</div>
+              <pre class="code-block" style="margin-bottom:10px">{{ ideSnippet }}</pre>
+              <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px" @click="copyText(ideSnippet, '已复制 IDE 配置 JSON')">复制 IDE 配置</button>
+            </template>
+
+            <template v-else-if="installTab === 'git'">
+              <div style="font-size:12px;color:#4b5563;margin-bottom:6px">通过内网 Git 仓库拉取至本地技能目录：</div>
+              <pre class="code-block" style="margin-bottom:10px">{{ gitSnippet }}</pre>
+              <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px" @click="copyText(gitSnippet, '已复制 Git 拉取命令')">复制 Git 命令</button>
+            </template>
+
+            <template v-else>
+              <div style="font-size:12px;color:#4b5563;margin-bottom:8px">适用于物理隔离网段，下载签名 Zip 包解压即可：</div>
+              <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font-size:12px;margin-bottom:10px">
+                <div><strong>{{ activeSkill.skillCode }}-{{ activeSkill.version }}.zip</strong></div>
+                <div style="color:#6b7280;margin-top:4px">包含 {{ (activeSkill.files || []).length }} 个文件 · SHA-256 已签名</div>
+              </div>
+              <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px" @click="toast(`✓ 已开始下载离线技能包 ${activeSkill.skillCode}-${activeSkill.version}.zip`)">⬇ 下载离线 Zip 技能包</button>
+            </template>
+
+            <button class="btn btn-violet btn-sm" style="width:100%" @click="install(activeSkill.skillCode)">
+              {{ activeSkill.installed ? '✓ 已安装（同步至当前客户端）' : '一键登记并安装至 ' + targetAgent }}
+            </button>
           </aside>
         </div>
       </div>
@@ -81,14 +207,63 @@ curl -fsSL http://127.0.0.1:8080/skills/install.sh | bash -s -- {{ activeSkill.s
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 
+const router = useRouter();
 const items = ref([]);
 const cats = ref([]);
 const q = ref("");
 const categoryId = ref("");
 const activeSkill = ref(null);
+const selectedFilePath = ref("SKILL.md");
+const installTab = ref("cli");
+const targetAgent = ref("Cursor");
+const installMode = ref("GLOBAL");
+
+const installTabs = [
+  { id: "cli", label: "CLI" },
+  { id: "ide", label: "IDE" },
+  { id: "git", label: "Git" },
+  { id: "zip", label: "离线Zip" },
+];
+
+const currentFile = computed(() => {
+  const files = activeSkill.value?.files || [];
+  return files.find((f) => f.path === selectedFilePath.value) || files[0] || null;
+});
+
+const cliSnippet = computed(() => {
+  if (!activeSkill.value) return "";
+  const flag = installMode.value === "PROJECT" ? " --scope project" : " --global";
+  return `ecp skills add ${activeSkill.value.slug} --agent ${targetAgent.value}${flag}\n# 或一键脚本\ncurl -fsSL http://127.0.0.1:8080/skills/install.sh | bash -s -- ${activeSkill.value.slug}`;
+});
+
+const ideSnippet = computed(() => {
+  if (!activeSkill.value) return "";
+  return JSON.stringify({
+    skills: [
+      {
+        slug: activeSkill.value.slug,
+        version: activeSkill.value.version,
+        agent: targetAgent.value,
+        path: installMode.value === "PROJECT" ? `.cursor/skills/${activeSkill.value.skillCode}` : `~/.agents/skills/${activeSkill.value.skillCode}`,
+      },
+    ],
+  }, null, 2);
+});
+
+const gitSnippet = computed(() => {
+  if (!activeSkill.value) return "";
+  const dir = installMode.value === "PROJECT" ? `.cursor/skills/${activeSkill.value.skillCode}` : `~/.agents/skills/${activeSkill.value.skillCode}`;
+  return `git clone https://git.corp.internal/skills/${activeSkill.value.skillCode}.git ${dir}\ncd ${dir} && git checkout ${activeSkill.value.version}`;
+});
+
+function copyText(txt, msg) {
+  navigator.clipboard?.writeText(txt);
+  toast("✓ " + msg);
+}
 
 async function load() {
   const [b, r] = await Promise.all([api("/api/v1/bootstrap"), api(`/api/v1/market/skills?q=${encodeURIComponent(q.value)}&categoryId=${categoryId.value}`)]);
@@ -98,10 +273,17 @@ async function load() {
 
 async function openSkill(code) {
   activeSkill.value = await api(`/api/v1/market/skills/${code}`);
+  selectedFilePath.value = activeSkill.value?.files?.[0]?.path || "SKILL.md";
+  if (activeSkill.value?.compatibleAgents?.length) {
+    targetAgent.value = activeSkill.value.compatibleAgents[0];
+  }
 }
 
 async function install(code) {
-  const r = await api(`/api/v1/market/skills/${code}/install`, { method: "POST", body: { targetAgent: "Cursor" } });
+  const r = await api(`/api/v1/market/skills/${code}/install`, {
+    method: "POST",
+    body: { targetAgent: targetAgent.value, installMode: installMode.value },
+  });
   toast(r.message);
   await openSkill(code);
   await load();

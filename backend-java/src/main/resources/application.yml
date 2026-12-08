@@ -8,7 +8,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:mcp_platform}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true
     username: ${MYSQL_USER:root}
-    password: ${MYSQL_PASSWORD:123456}
+    password: ${MYSQL_PASSWORD:}
   sql:
     init:
       mode: always
@@ -19,3 +19,8 @@ mybatis-plus:
     map-underscore-to-camel-case: true
   global-config:
     banner: false
+
+app:
+  demo-mode: ${APP_DEMO_MODE:false}
+  jwt-secret: ${MCP_JWT_SECRET:mcp-platform-local-dev-jwt-hs256-secret-key-v1}
+  jwt-ttl-seconds: ${MCP_JWT_TTL_SECONDS:86400}
