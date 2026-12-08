@@ -1,4 +1,4 @@
-# 企业级内部 MCP 管理平台（Registry & Gateway）
+# 智枢 IntelliHub —— 企业级 MCP 与技能管理平台
 
 基于《企业级内部 MCP 管理平台规格说明书（Spec v2.0）》与《产品需求文档（PRD v2.0）》及 Figma 16 画板高保真原型生成的完整全栈可运行系统（零外部 npm 依赖，Node.js ≥ 20 开箱即用）。
 
