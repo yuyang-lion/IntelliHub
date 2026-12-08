@@ -31,18 +31,23 @@
 
     <div class="login-right">
       <div class="login-card">
-        <div>
-          <h2 style="font-size:22px;margin-bottom:4px">欢迎登录</h2>
-          <div style="font-size:12px;color:#6b7280">请选择企业统一身份认证方式进入智枢门户与管控台</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <div>
+            <h2 style="font-size:22px;margin-bottom:4px">{{ t('loginWelcome') }}</h2>
+            <div style="font-size:12px;color:#6b7280">{{ t('loginPrompt') }}</div>
+          </div>
+          <select :value="currentLocale" @change="setLocale($event.target.value)" class="form-select" style="width:auto;height:30px;padding:0 8px;font-size:12px" title="Language">
+            <option v-for="loc in SUPPORTED_LOCALES" :key="loc.code" :value="loc.code">{{ loc.label }}</option>
+          </select>
         </div>
 
         <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin('4A_SSO')">
-          🔐 企业 4A / SSO 一键单点登录（推荐）
+          {{ t('loginSso') }}
         </button>
 
         <div class="tabs" style="margin-bottom:4px">
-          <button class="tab-btn" :class="{ active: tab === 'SMS' }" @click="tab = 'SMS'">短信验证码登录</button>
-          <button class="tab-btn" :class="{ active: tab === 'PWD' }" @click="tab = 'PWD'">账号密码登录</button>
+          <button class="tab-btn" :class="{ active: tab === 'SMS' }" @click="tab = 'SMS'">{{ t('loginSms') }}</button>
+          <button class="tab-btn" :class="{ active: tab === 'PWD' }" @click="tab = 'PWD'">{{ t('loginPwd') }}</button>
         </div>
 
         <template v-if="tab === 'SMS'">
@@ -100,6 +105,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
+import { t, currentLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.js";
 
 const router = useRouter();
 const tab = ref("SMS");

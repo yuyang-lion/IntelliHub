@@ -1,7 +1,9 @@
 # 智枢 IntelliHub —— 企业级 MCP 与技能管理平台
 
 > **英文名**：IntelliHub ｜ **中文名**：智枢 ｜ **定位**：企业级 MCP 与技能管理平台  
-> **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>
+> **官方网站（GitHub Pages · 6 国语言）**：<https://yuyang-lion.github.io/IntelliHub/>  
+> **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
+> **国际化支持**：`简体中文` · `English` · `Русский` · `日本語` · `한국어` · `Deutsch`（应用前端与官方网站均内置实时语言切换）
 
 **智枢（IntelliHub）**是面向企业的 **MCP（Model Context Protocol）+ AI Skill** 统一注册、零信任网关鉴权、BPMN 2.0 审批编排与双引擎调试平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 + bpmn-js），采用单端口（`8080`）生产架构，开箱即用。
 
