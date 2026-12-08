@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智枢 IntelliHub · 全栈交互式系统架构图</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --border: #e2e8f0;
+      --card-border: #e5e7eb;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --code: #1d4ed8;
+      --primary: #1677ff;
+      --primary-fg: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --violet: #7c3aed;
+      --cyan: #0891b2;
+    }
+    html.dark {
+      --bg: #0b1120;
+      --card: #111827;
+      --content: #1e293b;
+      --border: #334155;
+      --card-border: #1f2937;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --code: #93c5fd;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --violet: #a78bfa;
+      --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .page { max-width: 1320px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px; background: var(--primary); color: var(--primary-fg);
+      font-size: 20px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    h1 { font-size: 20px; font-weight: 700; }
+    .repo-badge {
+      font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 2px 10px; border-radius: 999px; background: var(--content); border: 1px solid var(--border); color: var(--muted);
+      text-decoration: none;
+    }
+    .subtitle { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .metrics { display: grid; grid-template-columns: repeat(6, minmax(68px, 1fr)); gap: 8px; }
+    .metric {
+      background: var(--content); border: 1px solid var(--card-border); border-radius: 10px;
+      padding: 6px 10px; text-align: center;
+    }
+    .metric-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric-lbl { font-size: 12px; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      font-family: inherit; font-size: 12.5px; font-weight: 500; padding: 7px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--content); color: var(--fg); cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+    .flow-banner {
+      display: none; flex-direction: column; gap: 10px; padding: 14px 16px;
+      border: 1px solid var(--primary); border-radius: 14px; background: var(--card);
+    }
+    .flow-banner.show { display: flex; }
+    .flow-banner-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .steps-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 1040px) {
+      .workspace { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+    }
+    .canvas-wrap { overflow-x: auto; }
+    #diagramRoot { position: relative; min-width: 660px; display: flex; flex-direction: column; gap: 14px; }
+    #flowSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+    .tier {
+      position: relative; z-index: 20; background: var(--content); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 12px;
+    }
+    .tier-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+    .tier-title { font-weight: 600; }
+    .tier-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
+    .span-2 { grid-column: span 2; }
+    .span-3 { grid-column: span 3; }
+    .span-4 { grid-column: span 4; }
+    .span-5 { grid-column: span 5; }
+    .node-card {
+      font-family: inherit; text-align: left; padding: 10px 11px; border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border); color: var(--fg); cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
+    }
+    .node-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .node-title { font-size: 12.5px; font-weight: 600; display: flex; justify-content: space-between; gap: 4px; }
+    .node-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .node-dimmed { opacity: 0.34; }
+    .node-selected { box-shadow: 0 0 0 2px var(--primary); border-color: var(--primary) !important; }
+    .node-flow-hit { border-color: var(--primary) !important; box-shadow: 0 0 0 1px var(--primary); }
+    @keyframes flowDash { to { stroke-dashoffset: -28; } }
+    .flow-active { stroke-dasharray: 8 6; animation: flowDash 0.85s linear infinite; }
+    .inspector { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .insp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--card-border); }
+    .tag {
+      display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 6px;
+      background: var(--content); border: 1px solid var(--card-border); color: var(--primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pill-muted {
+      font-size: 12px; padding: 2px 10px; border-radius: 999px;
+      background: var(--content); border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+    }
+    .code-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .code-chip {
+      font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 2px 8px; border-radius: 6px; background: var(--content); border: 1px solid var(--card-border); color: var(--code);
+    }
+    .cap-list { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted); }
+    .deploy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 12px; border-top: 1px solid var(--card-border); }
+    .deploy-box { padding: 8px 10px; border-radius: 8px; background: var(--content); border: 1px solid var(--card-border); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="panel header">
+      <div class="brand">
+        <div class="logo">枢</div>
+        <div>
+          <div class="title-row">
+            <h1>智枢 IntelliHub · 全栈交互式系统架构图</h1>
+            <a class="repo-badge" href="https://github.com/yuyang-lion/IntelliHub" target="_blank" rel="noopener">github.com/yuyang-lion/IntelliHub</a>
+          </div>
+          <div class="subtitle">企业级 MCP 与技能管理平台 · Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 + BPMN 2.0（单端口 8080）</div>
+        </div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="metric-val" style="color:var(--primary)">18</div><div class="metric-lbl">Vue 视图</div></div>
+        <div class="metric"><div class="metric-val" style="color:var(--cyan)">8</div><div class="metric-lbl">控制器</div></div>
+        <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">核心引擎</div></div>
+        <div class="metric"><div class="metric-val" style="color:var(--warning)">26</div><div class="metric-lbl">数据表</div></div>
+        <div class="metric"><div class="metric-val" style="color:var(--success)">8080</div><div class="metric-lbl">单端口</div></div>
+        <div class="metric"><div class="metric-val" style="color:var(--primary)">4</div><div class="metric-lbl">核心链路</div></div>
+      </div>
+    </header>
+
+    <section class="panel toolbar">
+      <div class="tabs" id="flowTabs">
+        <button data-flow="all" class="btn active">✦ 架构全览</button>
+        <button data-flow="mcp-gateway" class="btn">⚡ MCP 网关鉴权调用</button>
+        <button data-flow="skill-dist" class="btn">🧩 Skill 渐进式分发</button>
+        <button data-flow="bpmn-flow" class="btn">🔄 BPMN 2.0 审批流</button>
+        <button data-flow="playground-hitl" class="btn">🤖 AI 实验场 + HITL</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button id="stepPlayBtn" class="btn" style="display:none">▶ 单步演示</button>
+        <button id="themeBtn" class="btn">🌓 切换深/浅色</button>
+      </div>
+    </section>
+
+    <section id="flowBanner" class="flow-banner">
+      <div class="flow-banner-top">
+        <div>
+          <div id="flowTitle" style="font-size:13px;font-weight:700;color:var(--primary)"></div>
+          <div id="flowDesc" style="font-size:12.5px;color:var(--muted);margin-top:2px"></div>
+        </div>
+        <button id="resetFlowBtn" class="btn">返回全览</button>
+      </div>
+      <div id="flowStepsBar" class="steps-bar"></div>
+    </section>
+
+    <div class="workspace">
+      <div class="panel canvas-wrap">
+        <div id="diagramRoot">
+          <svg id="flowSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+          <div class="tier">
+            <div class="tier-head"><span class="tier-title">01 · 接入端与外部生态 (Clients &amp; External)</span><span class="tier-meta">HTTP / JSON-RPC 2.0 / CLI</span></div>
+            <div class="grid-4">
+              <button data-node="client-browser" class="node-card"><div class="node-title">🌐 企业 Web 浏览器</div><div class="node-sub">门户广场 / 管控台 / 流程中心</div></button>
+              <button data-node="client-ide" class="node-card"><div class="node-title">💻 AI IDE &amp; Agent</div><div class="node-sub">Cursor / Claude Code / Antigravity</div></button>
+              <button data-node="ext-sso" class="node-card"><div class="node-title">🔐 企业 4A / SSO</div><div class="node-sub">单点登录 / 短信 OTP / 账密</div></button>
+              <button data-node="ext-upstream" class="node-card"><div class="node-title">☁️ 上游 MCP / LLM</div><div class="node-sub">企业业务 API / 大模型 / Webhook</div></button>
+            </div>
+          </div>
+
+          <div class="tier">
+            <div class="tier-head"><span class="tier-title">02 · 前端呈现层 (Vue 3 + Vite 6 + Vue Router 4 + bpmn-js)</span><span class="tier-meta">frontend-vue/ → static/</span></div>
+            <div class="grid-12">
+              <button data-node="fe-portal" class="node-card span-4"><div class="node-title"><span>🏪 门户广场 (P01–P05)</span><span style="color:var(--primary);font-size:12px">主包</span></div><div class="node-sub">MCP 广场 · 详情 Inspector · 凭证轮换</div></button>
+              <button data-node="fe-skills" class="node-card span-3"><div class="node-title">🧩 Skill 广场 (S01–S02)</div><div class="node-sub">SKILL.md 目录树 · 4 种安装</div></button>
+              <button data-node="fe-playground" class="node-card span-2"><div class="node-title">🤖 AI 实验场</div><div class="node-sub">双引擎 + HITL</div></button>
+              <button data-node="fe-process" class="node-card span-3"><div class="node-title">📋 流程中心 (P06)</div><div class="node-sub">待办 / 抄送 / 委派 / 流程图</div></button>
+
+              <button data-node="fe-console-iam" class="node-card span-4"><div class="node-title">🛡 管控台 IAM (I01–I04)</div><div class="node-sub">组织架构 · 角色 RBAC · SoD · 认证源</div></button>
+              <button data-node="fe-console-gov" class="node-card span-5"><div class="node-title">⚙️ 能力治理中心 (C01–C09)</div><div class="node-sub">MCP/Skill 上架 · API 封装 · 连通探测 · 模型配置</div></button>
+              <button data-node="fe-bpmn-designer" class="node-card span-3"><div class="node-title">📐 BPMN 设计器 (C07)</div><div class="node-sub">bpmn-js 可视化拖拽编排</div></button>
+            </div>
+          </div>
+
+          <div class="tier">
+            <div class="tier-head"><span class="tier-title">03 · 统一接入与零信任安全层 (Spring Boot 3 Embedded Tomcat :8080)</span><span class="tier-meta">com.corp.mcp.config</span></div>
+            <div class="grid-3">
+              <button data-node="gw-spa" class="node-card"><div class="node-title">🧭 SpaForwardController</div><div class="node-sub">History 路由回退 + no-store 禁缓存</div></button>
+              <button data-node="gw-auth" class="node-card"><div class="node-title">🔒 AuthSessionFilter</div><div class="node-sub">严格 JWT Bearer 鉴权 · 冻结/销户拦截</div></button>
+              <button data-node="gw-mcp" class="node-card"><div class="node-title">⚡ MCP Streamable HTTP 网关</div><div class="node-sub">/mcp/v1/{code} · OBO · 双活密钥 · DLP</div></button>
+            </div>
+          </div>
+
+          <div class="tier">
+            <div class="tier-head"><span class="tier-title">04 · 业务控制器与核心引擎层 (Java 17 + MyBatis-Plus)</span><span class="tier-meta">controller/ &amp; service/</span></div>
+            <div class="grid-4">
+              <button data-node="svc-portal" class="node-card"><div class="node-title">📦 Portal &amp; Console API</div><div class="node-sub">MCP 广场/订购/巡检/审计/模型</div></button>
+              <button data-node="svc-skills" class="node-card"><div class="node-title">🧩 SkillsController</div><div class="node-sub">检索 / 详情 / 安装登记 / 安全扫描</div></button>
+              <button data-node="svc-bpmn" class="node-card"><div class="node-title">🔄 BpmnWorkflowEngine</div><div class="node-sub">BPMN 解析 · SoD · 条件分流 · 自动上架</div></button>
+              <button data-node="svc-sec" class="node-card"><div class="node-title">🗝 Crypto &amp; Notify &amp; IAM</div><div class="node-sub">AES-256 加密 · JWT · 站内信/Webhook</div></button>
+            </div>
+          </div>
+
+          <div class="tier">
+            <div class="tier-head"><span class="tier-title">05 · 持久化存储与部署运行时 (MySQL 8.0 + Docker / Single-Port JAR)</span><span class="tier-meta">schema.sql · Dockerfile</span></div>
+            <div class="grid-4">
+              <button data-node="db-iam" class="node-card"><div class="node-title">🗄 IAM 身份域 (9 表)</div><div class="node-sub">user / role / sod / session / app</div></button>
+              <button data-node="db-mcp" class="node-card"><div class="node-title">🗄 MCP 治理域 (7 表)</div><div class="node-sub">service / order / sub / audit / net</div></button>
+              <button data-node="db-skill" class="node-card"><div class="node-title">🗄 Skill &amp; 模型域 (4 表)</div><div class="node-sub">skill_asset / install / star / llm</div></button>
+              <button data-node="db-wf" class="node-card"><div class="node-title">🗄 流程与通知域 (6 表)</div><div class="node-sub">wf_def / instance / task / cc / notify</div></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel inspector">
+        <div class="insp-head">
+          <div>
+            <span id="inspTier" class="tag">架构总览</span>
+            <h2 id="inspTitle" style="font-size:16px;font-weight:700;margin-top:8px">智枢 IntelliHub 核心架构</h2>
+          </div>
+          <span id="inspBadge" class="pill-muted">点击节点</span>
+        </div>
+        <p id="inspDesc" style="font-size:13px;color:var(--muted);line-height:1.65"></p>
+        <div>
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">核心源码与路由</div>
+          <div id="inspFiles" class="code-chips"></div>
+        </div>
+        <div>
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">关键职责与机制</div>
+          <ul id="inspCaps" class="cap-list"></ul>
+        </div>
+        <div id="inspTablesWrap" style="display:none">
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">关联数据表 / 存储</div>
+          <div id="inspTables" class="code-chips"></div>
+        </div>
+        <div class="deploy-grid">
+          <div class="deploy-box"><strong>单端口 Fat JAR</strong><div style="color:var(--muted);font-family:monospace;margin-top:2px">build-and-start.sh</div></div>
+          <div class="deploy-box"><strong>Docker Compose</strong><div style="color:var(--muted);font-family:monospace;margin-top:2px">App :8080 + MySQL</div></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const NODES = {
+      "client-browser": {
+        tier: "01 · 接入端", badge: "Web SPA", title: "🌐 企业 Web 浏览器客户端",
+        desc: "企业全员、服务提供者、审批员、安全审计员与平台超管通过浏览器访问统一单端口入口（http://127.0.0.1:8080），体验门户广场与管控运营中心。",
+        files: ["/portal/mcp", "/portal/skills", "/portal/playground", "/portal/process-center", "/console/*"],
+        caps: ["支持 4A SSO / 短信验证码 / 账密登录并持久化 JWT Token", "按角色动态渲染管控台菜单（RBAC 权限隔离）", "内置 vite:preloadError 与 router.onError 分包故障自动自愈"],
+        tables: []
+      },
+      "client-ide": {
+        tier: "01 · 接入端", badge: "MCP / Skill Client", title: "💻 AI IDE 与智能体客户端",
+        desc: "面向 Cursor、Claude Code、Antigravity、Dify 等外部智能体客户端，通过标准 Streamable HTTP / SSE 接入企业 MCP，并支持 CLI / IDE JSON / Git / 离线 Zip 一键安装 Skill。",
+        files: ["/mcp/v1/{mcpCode}", "/skills/install.sh", "SKILL.md"],
+        caps: ["标准 JSON-RPC 2.0 协议（initialize / ping / tools/list / tools/call）", "支持 Context Narrowing 按授权白名单动态裁剪可用工具集", "支持全局（~/.agents/skills）与项目级（.cursor/skills）技能作用域"],
+        tables: []
+      },
+      "ext-sso": {
+        tier: "01 · 外部生态", badge: "Identity Provider", title: "🔐 企业 4A / SSO 身份源",
+        desc: "对接企业 4A 统一认证、OIDC/OAuth2 与短信网关，向智枢提供员工身份、部门组织与多因素核验能力。",
+        files: ["AuthIamController.java", "LoginA01.vue"],
+        caps: ["支持生产认证模式（APP_DEMO_MODE=false）与演示快捷切换模式", "支持组织/用户同步、账号冻结与销户实时联动会话吊销"],
+        tables: ["iam_auth_provider", "iam_user", "iam_session"]
+      },
+      "ext-upstream": {
+        tier: "01 · 外部生态", badge: "Upstream & LLM", title: "☁️ 上游业务 MCP、大模型与 Webhook",
+        desc: "包含企业内部已托管的 Remote MCP 服务、存量 REST API、已配置的 LLM 模型供应商以及企业微信/钉钉告警 Webhook。",
+        files: ["ConsoleC03.vue", "ConsoleC09Models.vue", "NotificationService.java"],
+        caps: ["支持存量 API 零代码托管封装为标准 MCP 工具", "支持多供应商大模型统一接入与默认模型切换", "审批待办与安全告警同步推送至 NOTIFY_WEBHOOK_URL"],
+        tables: ["legacy_api", "llm_model_config", "sys_notification"]
+      },
+      "fe-portal": {
+        tier: "02 · 前端门户", badge: "静态主包", title: "🏪 门户广场与凭证中心 (P01–P05)",
+        desc: "面向全员的能力发现、试用订购、在线 Tool Inspector 调试与个人密钥凭证管理模块。核心视图静态打包在主包中，点击零延迟且永不发生分包失效。",
+        files: ["PortalMarketP01.vue", "PortalDetailP02P03.vue", "MyServicesP05.vue", "router.js"],
+        caps: ["P01：多维检索（分类/模式/协议/精选）与健康状态展示", "P02/P03：参数 Schema 抽屉、自助试用、正式工单申请与 Tool Inspector", "P05：24 小时双活密钥轮换（Rotate）与紧急吊销（Revoke）"],
+        tables: ["mcp_service", "mcp_subscription", "mcp_order"]
+      },
+      "fe-skills": {
+        tier: "02 · 前端门户", badge: "静态主包", title: "🧩 Skill 技能广场与详情 (S01–S02)",
+        desc: "遵循 SKILL.md 渐进式披露标准的企业级技能市场，支持浏览多文件目录树、查看安全扫描报告、关联企业 MCP 以及 4 种模式一键分发安装。",
+        files: ["SkillsMarketS01S02.vue", "SkillsController.java"],
+        caps: ["左侧技能包多文件目录树 + 右侧源码实时预览与复制", "支持 CLI / IDE JSON / Git / 离线签名 Zip 四种安装模式", "展示 Prompt 注入扫描、脚本 AST 风险与 SHA-256 签名"],
+        tables: ["skill_asset", "skill_install", "skill_star"]
+      },
+      "fe-playground": {
+        tier: "02 · 前端门户", badge: "静态主包", title: "🤖 AI 双引擎实验场 (P04)",
+        desc: "同时挂载企业 Skill SOP 与已授权 Remote MCP 工具的交互式调试沙箱，支持多模型切换、工具入参/出参折叠卡片、内联图表渲染与高危 HITL 人工拦截确认。",
+        files: ["PlaygroundP04.vue", "PortalController.java", "ModelConfigController.java"],
+        caps: ["最多同时挂载 3 个 Skill + 5 个 Remote MCP 协同推理", "高危写操作（如退费调账）自动挂起并弹出 HITL 放行/拒绝卡片", "实时从管控台 C09 读取可用模型列表并按供应商分组"],
+        tables: ["llm_model_config", "mcp_service", "skill_asset", "mcp_audit_log"]
+      },
+      "fe-process": {
+        tier: "02 · 前端门户", badge: "懒加载 + 自愈", title: "📋 统一流程中心 (P06)",
+        desc: "聚合全平台员工的「我的待办 / 我的已办 / 我发起的 / 抄送给我 / 审批委派」，内置富文本审批意见编辑器与 bpmn-js 实时高亮流程图。",
+        files: ["ProcessCenterP06.vue", "RichCommentEditor.vue", "ProcessCenterController.java"],
+        caps: ["顶部导航栏实时红点角标展示未读待办数量", "支持同意、驳回、转办、加签、抄送与时间段审批委派", "联动 SoD 职责分离校验，禁止申请人自审自己的工单"],
+        tables: ["wf_process_instance", "wf_task_log", "wf_cc_record", "wf_approval_delegation"]
+      },
+      "fe-console-iam": {
+        tier: "02 · 管控中心", badge: "RBAC 受控", title: "🛡 组织与身份认证管理 (I01–I04)",
+        desc: "统一管理企业多级组织架构、用户账号状态、6 大内置角色权限矩阵、SoD 互斥规则以及 4A/OIDC 认证源与网关鉴权策略。",
+        files: ["IamViews.vue", "ConsoleShell.vue", "AuthIamController.java"],
+        caps: ["I01 组织与服务机构 · I02 用户与冻结销户", "I03 角色权限与 SoD 职责分离规则", "I04 认证源与 OAuth 2.1 / OBO 网关鉴权配置"],
+        tables: ["iam_org_unit", "iam_user", "iam_role", "iam_sod_rule", "iam_auth_provider"]
+      },
+      "fe-console-gov": {
+        tier: "02 · 管控中心", badge: "Control Plane", title: "⚙️ MCP & Skill 能力治理中心 (C01–C09)",
+        desc: "覆盖应用管理、MCP 全生命周期发布、存量 API 零代码封装、工单审批与 4 步网关连通性自动探测、TLS 证书与网络策略、OpenTelemetry 审计大盘、Skill 治理与大模型配置。",
+        files: ["ConsoleC01.vue", "ConsoleMcpsView.vue", "ConsoleC03.vue", "ConsoleOrdersView.vue", "ConsoleC05.vue", "ConsoleC06.vue", "ConsoleC08Skills.vue", "ConsoleC09Models.vue"],
+        caps: ["C04 一键 4 步连通性探测（TLS + initialize + ping + tools/list）", "C06 全链路 TraceID / MessageID 审计溯源与 CSV 导出", "C08 Skill 安全扫描治理与 C09 LLM 密钥加密配置"],
+        tables: ["mcp_service", "mcp_order", "legacy_api", "net_domain", "net_policy", "mcp_audit_log"]
+      },
+      "fe-bpmn-designer": {
+        tier: "02 · 管控中心", badge: "bpmn-js Modeler", title: "📐 BPMN 2.0 可视化流程设计器 (C07)",
+        desc: "基于 bpmn-js 构建的企业级流程编排工作台，支持拖拽 UserTask、ExclusiveGateway、ServiceTask，配置审批角色与条件表达式并一键发布生效。",
+        files: ["WorkflowListView.vue", "WorkflowDesignerView.vue", "WorkflowController.java"],
+        caps: ["内置 MCP 发布、MCP 正式授权、Skill 安全上架 3 套标准模板", "支持按「是否含高危工具」「是否联动 MCP」动态分流双审/单签", "ServiceTask 自动执行网关路由编译与广场上架动作"],
+        tables: ["wf_process_def", "wf_process_instance", "wf_task_log"]
+      },
+      "gw-spa": {
+        tier: "03 · 统一接入层", badge: "No-Cache HTML", title: "🧭 SpaForwardController（SPA 路由转发）",
+        desc: "Spring Boot 单端口托管 Vue 3 History 模式路由，将 /, /login, /portal/**, /console/** 转发至 static/index.html，并强制返回无缓存响应头。",
+        files: ["SpaForwardController.java"],
+        caps: ["强制输出 Cache-Control: no-cache, no-store, must-revalidate", "彻底避免发版重建后浏览器命中过期 index.html 导致分包 404", "/assets/** 带内容哈希文件名，天然支持安全缓存"],
+        tables: []
+      },
+      "gw-auth": {
+        tier: "03 · 统一接入层", badge: "Zero Trust Filter", title: "🔒 AuthSessionFilter（严格 JWT 鉴权）",
+        desc: "继承 OncePerRequestFilter，拦截所有 /api/** 受保护端点，强制校验 Bearer JWT、会话吊销状态与用户实时状态。",
+        files: ["AuthSessionFilter.java", "UserSessionContext.java"],
+        caps: ["仅放行 /api/v1/auth/login、/api/v1/auth/config、/api/v1/health", "未认证或已吊销 Token 直接返回 HTTP 401，绝不静默降级默认用户", "检测到账户 LOCKED / CLOSED 时自动吊销 JTI 并终止会话"],
+        tables: ["iam_session", "iam_user"]
+      },
+      "gw-mcp": {
+        tier: "03 · 统一接入层", badge: "JSON-RPC 2.0", title: "⚡ MCP Streamable HTTP 网关",
+        desc: "企业级 MCP 统一流量入口，支持凭证校验、24h 双活旧钥平滑过渡、工具级白名单裁剪（Context Narrowing）、DLP 响应脱敏与审计日志落库。",
+        files: ["PortalController.java", "CryptoService.java"],
+        caps: ["校验 mcp_live_* / mcp_trial_* 凭证并兼容 24h 双活过渡旧钥", "高危工具自动触发 HITL 确认拦截，防止 AI 误操作生产数据", "每次调用生成 TraceID 与 x-sg-mcp-message-id 并写入审计表"],
+        tables: ["mcp_subscription", "mcp_service", "mcp_audit_log"]
+      },
+      "svc-portal": {
+        tier: "04 · 业务服务层", badge: "REST Controllers", title: "📦 Portal / Console / Model / Auth Controllers",
+        desc: "核心 REST API 控制器集群，负责 MCP 市场检索、订购审批、Tool Inspector、Playground 对话编排、存量 API 封装、网络策略与大模型配置管理。",
+        files: ["PortalController.java", "ConsoleController.java", "AuthIamController.java", "ModelConfigController.java"],
+        caps: ["统一 JSON 响应格式与异常语义透传", "Playground 自动拼装已挂载 Skill SOP 与 Remote MCP 工具上下文", "支持按租户/角色进行数据隔离与操作权限校验"],
+        tables: ["mcp_service", "mcp_order", "mcp_subscription", "llm_model_config"]
+      },
+      "svc-skills": {
+        tier: "04 · 业务服务层", badge: "Skill Engine", title: "🧩 SkillsController（技能治理与分发）",
+        desc: "提供企业 Skill 资产的检索、多文件包详情、收藏、安装登记、卸载以及一键安装 Shell 脚本（/skills/install.sh）下发能力。",
+        files: ["SkillsController.java", "SkillAsset.java", "SkillInstall.java"],
+        caps: ["支持按分类、关键词与官方/精选标签实时筛选 Skill", "安装时自动记录目标客户端与路径", "提交上架时自动触发安全扫描并启动 BPMN 审批流"],
+        tables: ["skill_asset", "skill_install", "skill_star"]
+      },
+      "svc-bpmn": {
+        tier: "04 · 业务服务层", badge: "Workflow Engine", title: "🔄 BpmnWorkflowEngine（BPMN 2.0 引擎）",
+        desc: "自研轻量级 BPMN 2.0 XML 解析与状态流转引擎，支持多分支条件网关、SoD 职责分离校验、委派转办、抄送记录以及终审自动执行 ServiceTask。",
+        files: ["BpmnWorkflowEngine.java", "BpmnTemplates.java", "WorkflowController.java", "ProcessCenterController.java"],
+        caps: ["解析标准 BPMN XML 中的 userTask / exclusiveGateway / serviceTask", "终审通过后自动触发 PUBLISH_MCP / GRANT_SUBSCRIPTION / PUBLISH_SKILL_MARKET", "全节点审批轨迹、耗时与富文本意见持久化至 wf_task_log"],
+        tables: ["wf_process_def", "wf_process_instance", "wf_task_log", "wf_cc_record", "wf_approval_delegation"]
+      },
+      "svc-sec": {
+        tier: "04 · 业务服务层", badge: "Security & Ops", title: "🗝 CryptoService / NotificationService / IamMemoryStore",
+        desc: "平台底层横切安全与通知支撑模块：AES-256-GCM 敏感凭据加密、HS256 JWT 签发校验、RBAC/SoD 策略加载以及站内信/Webhook 双通道消息触达。",
+        files: ["CryptoService.java", "UserSessionContext.java", "NotificationService.java", "IamMemoryStore.java", "DataSeeder.java"],
+        caps: ["LLM API Key 与 MCP 密钥经 AES-256 加密落库，接口仅返回脱敏值", "工单流转、驳回、上架自动生成站内消息并可选推送 Webhook", "DataSeeder 首次启动自动灌入标准演示数据与默认 BPMN 模板"],
+        tables: ["sys_notification", "iam_session", "llm_model_config"]
+      },
+      "db-iam": {
+        tier: "05 · 数据持久化", badge: "MySQL 8.0", title: "🗄 IAM 身份与权限域（9 张表）",
+        desc: "存储企业组织架构、服务机构、接入应用、用户账户、角色定义、SoD 互斥规则、外部认证源、网关鉴权配置与在线会话。",
+        files: ["backend-java/src/main/resources/sql/schema.sql"],
+        caps: ["支持多租户组织隔离与服务提供方/消费方角色分离", "iam_session 持久化活跃 JWT JTI，支持服务端主动踢人/吊销"],
+        tables: ["iam_org_unit", "iam_service_org", "iam_app", "iam_user", "iam_role", "iam_sod_rule", "iam_auth_provider", "iam_gateway_auth_config", "iam_session"]
+      },
+      "db-mcp": {
+        tier: "05 · 数据持久化", badge: "MySQL 8.0", title: "🗄 MCP 注册与网关治理域（7 张表）",
+        desc: "持久化 MCP 服务元数据、工具 Schema、授权/发布工单、双活订阅密钥、全链路调用审计日志、存量 API 资产及域名证书网络策略。",
+        files: ["schema.sql", "McpService.java", "McpSubscription.java", "McpAuditLog.java"],
+        caps: ["mcp_subscription 支持主密钥 + grace_old_token 24h 双活轮换", "mcp_audit_log 记录 TraceID、耗时、状态与脱敏入参/出参"],
+        tables: ["mcp_service", "mcp_order", "mcp_subscription", "mcp_audit_log", "legacy_api", "net_domain", "net_policy"]
+      },
+      "db-skill": {
+        tier: "05 · 数据持久化", badge: "MySQL 8.0", title: "🗄 Skill 技能与模型配置域（4 张表）",
+        desc: "存储 Skill 技能包多文件 JSON、安全扫描摘要、版本历史、员工安装记录、收藏记录以及加密存储的大模型供应商配置。",
+        files: ["SkillAsset.java", "SkillInstall.java", "LlmModelConfig.java"],
+        caps: ["skill_asset 存储完整 files 目录树、bound_mcps 与 security_scan 报告", "llm_model_config 支持多供应商、多模型与默认模型标记"],
+        tables: ["skill_asset", "skill_install", "skill_star", "llm_model_config"]
+      },
+      "db-wf": {
+        tier: "05 · 数据持久化", badge: "MySQL 8.0", title: "🗄 BPMN 流程与通知域（6 张表）",
+        desc: "存储 BPMN 2.0 流程定义 XML、运行实例状态、节点审批轨迹、抄送记录、代理委派配置以及站内消息通知。",
+        files: ["WfProcessDef.java", "WfProcessInstance.java", "WfTaskLog.java", "SysNotification.java"],
+        caps: ["完整留痕每一次审批、驳回、转办、加签与自动 ServiceTask 动作", "支持未读消息计数与工单跳转联动"],
+        tables: ["wf_process_def", "wf_process_instance", "wf_task_log", "wf_cc_record", "wf_approval_delegation", "sys_notification"]
+      }
+    };
+
+    const FLOWS = {
+      "mcp-gateway": {
+        title: "⚡ 链路 1：MCP 网关调用与双活鉴权链路",
+        desc: "AI IDE 或 Tool Inspector 携带 Bearer 密钥调用 /mcp/v1/{code}，经网关鉴权、白名单裁剪与 DLP 脱敏后路由至上游业务 MCP，并全链路写入审计日志。",
+        steps: [
+          { from: "client-ide", to: "gw-mcp", label: "1. JSON-RPC 2.0 请求" },
+          { from: "gw-mcp", to: "svc-sec", label: "2. 校验双活密钥与 OBO" },
+          { from: "gw-mcp", to: "db-mcp", label: "3. 白名单裁剪 & 写审计" },
+          { from: "gw-mcp", to: "ext-upstream", label: "4. 代理调用上游业务" }
+        ],
+        nodes: ["client-ide", "gw-mcp", "svc-sec", "db-mcp", "ext-upstream"]
+      },
+      "skill-dist": {
+        title: "🧩 链路 2：Skill 渐进式发现与一键分发链路",
+        desc: "员工在 Skill 广场预览 SKILL.md 目录树与安全扫描报告，选择 CLI / IDE / Git / Zip 一键安装并登记至个人资产库。",
+        steps: [
+          { from: "client-browser", to: "fe-skills", label: "1. 浏览 S01/S02 广场" },
+          { from: "fe-skills", to: "gw-auth", label: "2. JWT 鉴权请求" },
+          { from: "gw-auth", to: "svc-skills", label: "3. 拉取文件树/登记安装" },
+          { from: "svc-skills", to: "db-skill", label: "4. 读写 skill_asset/install" },
+          { from: "svc-skills", to: "client-ide", label: "5. 下发至本地 Agent 目录" }
+        ],
+        nodes: ["client-browser", "fe-skills", "gw-auth", "svc-skills", "db-skill", "client-ide"]
+      },
+      "bpmn-flow": {
+        title: "🔄 链路 3：BPMN 2.0 审批编排与流程中心闭环",
+        desc: "服务发布或正式授权触发 BPMN 2.0 实例，自动执行 SoD 校验与网关分支路由，待办推送至流程中心，终审通过自动触发 ServiceTask 上架。",
+        steps: [
+          { from: "fe-console-gov", to: "gw-auth", label: "1. 提交发布/授权工单" },
+          { from: "gw-auth", to: "svc-bpmn", label: "2. 启动 BPMN 流程实例" },
+          { from: "svc-bpmn", to: "db-wf", label: "3. 持久化任务与流转日志" },
+          { from: "svc-bpmn", to: "svc-sec", label: "4. 发送站内信/Webhook" },
+          { from: "fe-process", to: "svc-bpmn", label: "5. 流程中心审批 → 自动上架" }
+        ],
+        nodes: ["fe-console-gov", "fe-process", "gw-auth", "svc-bpmn", "svc-sec", "db-wf"]
+      },
+      "playground-hitl": {
+        title: "🤖 链路 4：AI 实验场双引擎协同 + 高危 HITL 拦截",
+        desc: "在 P04 实验场挂载 Skill SOP 与 Remote MCP，调用已配置 LLM 推理并执行工具；遇到高危写操作自动挂起等待人工二次确认后放行。",
+        steps: [
+          { from: "client-browser", to: "fe-playground", label: "1. 挂载 Skill + MCP 提问" },
+          { from: "fe-playground", to: "gw-auth", label: "2. Bearer JWT 请求" },
+          { from: "gw-auth", to: "svc-portal", label: "3. 读取模型与工具上下文" },
+          { from: "svc-portal", to: "db-skill", label: "4. 加载 LLM/Skill 配置" },
+          { from: "svc-portal", to: "ext-upstream", label: "5. 协同调用 LLM & MCP (HITL)" }
+        ],
+        nodes: ["client-browser", "fe-playground", "gw-auth", "svc-portal", "db-skill", "ext-upstream"]
+      }
+    };
+
+    let currentFlow = "all";
+    let selectedNode = "fe-portal";
+    let activeStepIdx = -1;
+    let stepTimer = null;
+
+    const flowTabs = document.querySelectorAll("#flowTabs .btn");
+    const nodeCards = document.querySelectorAll("[data-node]");
+    const flowSvg = document.getElementById("flowSvg");
+    const diagramRoot = document.getElementById("diagramRoot");
+    const flowBanner = document.getElementById("flowBanner");
+    const stepPlayBtn = document.getElementById("stepPlayBtn");
+
+    function renderInspector(nodeId) {
+      const data = NODES[nodeId];
+      if (!data) return;
+      selectedNode = nodeId;
+      document.getElementById("inspTier").textContent = data.tier;
+      document.getElementById("inspTitle").textContent = data.title;
+      document.getElementById("inspBadge").textContent = data.badge;
+      document.getElementById("inspDesc").textContent = data.desc;
+      document.getElementById("inspFiles").innerHTML = data.files.map((f) => `<code class="code-chip">${f}</code>`).join("");
+      document.getElementById("inspCaps").innerHTML = data.caps.map((c) => `<li>${c}</li>`).join("");
+      const tw = document.getElementById("inspTablesWrap");
+      if (data.tables && data.tables.length) {
+        tw.style.display = "block";
+        document.getElementById("inspTables").innerHTML = data.tables.map((t) => `<code class="code-chip" style="color:var(--violet)">${t}</code>`).join("");
+      } else {
+        tw.style.display = "none";
+      }
+      updateNodeHighlights();
+    }
+
+    function updateNodeHighlights() {
+      const flow = FLOWS[currentFlow];
+      const stepNodes = flow && activeStepIdx >= 0 && flow.steps[activeStepIdx] ? [flow.steps[activeStepIdx].from, flow.steps[activeStepIdx].to] : null;
+      nodeCards.forEach((card) => {
+        const id = card.dataset.node;
+        card.classList.remove("node-selected", "node-dimmed", "node-flow-hit");
+        if (id === selectedNode) card.classList.add("node-selected");
+        if (flow) {
+          if (!flow.nodes.includes(id)) card.classList.add("node-dimmed");
+          else if (!stepNodes || stepNodes.includes(id)) card.classList.add("node-flow-hit");
+        }
+      });
+    }
+
+    function drawConnections() {
+      const flow = FLOWS[currentFlow];
+      const rootRect = diagramRoot.getBoundingClientRect();
+      flowSvg.setAttribute("viewBox", `0 0 ${rootRect.width} ${rootRect.height}`);
+      if (!flow) { flowSvg.innerHTML = ""; return; }
+
+      const cs = getComputedStyle(document.documentElement);
+      const primary = cs.getPropertyValue("--primary").trim();
+      const muted = cs.getPropertyValue("--muted").trim();
+      const cardBg = cs.getPropertyValue("--card").trim();
+
+      let html = `<defs>
+        <marker id="arrowA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="${primary}"/></marker>
+        <marker id="arrowM" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="${muted}" opacity="0.45"/></marker>
+      </defs>`;
+
+      flow.steps.forEach((step, idx) => {
+        const fromEl = diagramRoot.querySelector(`[data-node="${step.from}"]`);
+        const toEl = diagramRoot.querySelector(`[data-node="${step.to}"]`);
+        if (!fromEl || !toEl) return;
+        const a = fromEl.getBoundingClientRect();
+        const b = toEl.getBoundingClientRect();
+        const ax = a.left - rootRect.left + a.width / 2, ay = a.top - rootRect.top + a.height / 2;
+        const bx = b.left - rootRect.left + b.width / 2, by = b.top - rootRect.top + b.height / 2;
+        const dy = by - ay, dx = bx - ax;
+        const ctrl = Math.max(36, Math.min(90, Math.abs(dy) * 0.45 + 24));
+        const focused = activeStepIdx === -1 || activeStepIdx === idx;
+        html += `<path d="M ${ax} ${ay} C ${ax + dx * 0.25} ${ay + (dy >= 0 ? ctrl : -ctrl)}, ${bx - dx * 0.25} ${by - (dy >= 0 ? ctrl : -ctrl)}, ${bx} ${by}" fill="none" stroke="${focused ? primary : muted}" stroke-width="${focused ? 2.6 : 1.6}" opacity="${focused ? 0.92 : 0.28}" class="${focused ? "flow-active" : ""}" marker-end="url(#${focused ? "arrowA" : "arrowM"})"/>`;
+        if (focused) {
+          html += `<g transform="translate(${(ax + bx) / 2},${(ay + by) / 2})"><circle r="10" fill="${primary}"/><text x="0" y="4" text-anchor="middle" font-size="12" font-weight="700" fill="${cardBg}">${idx + 1}</text></g>`;
+        }
+      });
+      flowSvg.innerHTML = html;
+    }
+
+    function stopStepPlay() {
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; stepPlayBtn.textContent = "▶ 单步演示"; }
+    }
+
+    function renderFlowBanner() {
+      const flow = FLOWS[currentFlow];
+      if (!flow) {
+        flowBanner.classList.remove("show");
+        stepPlayBtn.style.display = "none";
+        stopStepPlay();
+        return;
+      }
+      flowBanner.classList.add("show");
+      stepPlayBtn.style.display = "inline-block";
+      document.getElementById("flowTitle").textContent = flow.title;
+      document.getElementById("flowDesc").textContent = flow.desc;
+      const bar = document.getElementById("flowStepsBar");
+      bar.innerHTML = flow.steps.map((s, i) => `<button data-step="${i}" class="btn ${activeStepIdx === i ? "active" : ""}" style="padding:4px 10px">${s.label}</button>`).join(`<span style="color:var(--muted)">→</span>`);
+      bar.querySelectorAll("[data-step]").forEach((p) => p.addEventListener("click", () => {
+        stopStepPlay();
+        const idx = Number(p.dataset.step);
+        activeStepIdx = activeStepIdx === idx ? -1 : idx;
+        if (activeStepIdx >= 0) renderInspector(flow.steps[activeStepIdx].to);
+        renderFlowBanner(); updateNodeHighlights(); drawConnections();
+      }));
+    }
+
+    function selectFlow(key) {
+      stopStepPlay();
+      currentFlow = key;
+      activeStepIdx = -1;
+      flowTabs.forEach((b) => b.classList.toggle("active", b.dataset.flow === key));
+      renderFlowBanner();
+      const flow = FLOWS[key];
+      if (flow) renderInspector(flow.nodes[1] || flow.nodes[0]);
+      else updateNodeHighlights();
+      requestAnimationFrame(drawConnections);
+    }
+
+    flowTabs.forEach((b) => b.addEventListener("click", () => selectFlow(b.dataset.flow)));
+    nodeCards.forEach((c) => c.addEventListener("click", () => renderInspector(c.dataset.node)));
+    document.getElementById("resetFlowBtn").addEventListener("click", () => selectFlow("all"));
+    stepPlayBtn.addEventListener("click", () => {
+      const flow = FLOWS[currentFlow];
+      if (!flow) return;
+      if (stepTimer) { stopStepPlay(); activeStepIdx = -1; renderFlowBanner(); updateNodeHighlights(); drawConnections(); return; }
+      stepPlayBtn.textContent = "⏸ 停止演示";
+      activeStepIdx = 0;
+      renderInspector(flow.steps[0].to); renderFlowBanner(); updateNodeHighlights(); drawConnections();
+      stepTimer = setInterval(() => {
+        activeStepIdx = (activeStepIdx + 1) % flow.steps.length;
+        renderInspector(flow.steps[activeStepIdx].to); renderFlowBanner(); updateNodeHighlights(); drawConnections();
+      }, 1700);
+    });
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+      requestAnimationFrame(drawConnections);
+    });
+    window.addEventListener("resize", () => requestAnimationFrame(drawConnections));
+    renderInspector("fe-portal");
+  </script>
+</body>
+</html>
