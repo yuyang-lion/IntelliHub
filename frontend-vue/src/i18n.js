@@ -1,12 +1,13 @@
 import { ref, computed } from "vue";
+import { installControlI18n } from "./i18n-controls.js";
 
 export const SUPPORTED_LOCALES = [
-  { code: "zh", bcp47: "zh-CN", label: "简体中文", short: "中文" },
-  { code: "en", bcp47: "en-US", label: "English", short: "EN" },
-  { code: "ru", bcp47: "ru-RU", label: "Русский", short: "RU" },
-  { code: "ja", bcp47: "ja-JP", label: "日本語", short: "JA" },
-  { code: "ko", bcp47: "ko-KR", label: "한국어", short: "KO" },
-  { code: "de", bcp47: "de-DE", label: "Deutsch", short: "DE" },
+  { code: "zh", bcp47: "zh-CN", label: "简体中文", enName: "Chinese", short: "ZH", navShort: "中文" },
+  { code: "en", bcp47: "en-US", label: "English", enName: "English", short: "EN", navShort: "EN" },
+  { code: "ru", bcp47: "ru-RU", label: "Русский", enName: "Russian", short: "RU", navShort: "RU" },
+  { code: "ja", bcp47: "ja-JP", label: "日本語", enName: "Japanese", short: "JA", navShort: "JA" },
+  { code: "ko", bcp47: "ko-KR", label: "한국어", enName: "Korean", short: "KO", navShort: "KO" },
+  { code: "de", bcp47: "de-DE", label: "Deutsch", enName: "German", short: "DE", navShort: "DE" },
 ];
 
 const STORAGE_KEY = "intellihub_locale";
@@ -669,4 +670,5 @@ export function i18nPlugin(app) {
     document.documentElement.lang = found?.bcp47 || "zh-CN";
     document.title = t("pageTitle");
   }
+  installControlI18n();
 }
