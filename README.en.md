@@ -8,7 +8,7 @@
 
 [简体中文](./README.md) | **English** | [Русский](./README.ru.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md)
 
-[Website](https://yuyang-lion.github.io/IntelliHub/) · [Interactive Architecture](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [Live Prototype](https://yuyang-lion.github.io/IntelliHub/prototype/intellihub_prototype.html) · [User Manual](./docs/intellihub_user_manual.md) · [Tech Spec](./docs/intellihub_spec_v4.0.md)
+[Website](https://yuyang-lion.github.io/IntelliHub/) · [Interactive Architecture](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [User Manual](./docs/intellihub_user_manual.md)
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)
@@ -37,9 +37,6 @@
 | :--- | :--- | :--- |
 | **Official Website (6 Languages)** | GitHub Pages product homepage | <https://yuyang-lion.github.io/IntelliHub/> |
 | **Interactive Architecture** | 22 clickable nodes + 4 animated business flows | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) |
-| **Interactive Prototype (v4.0)** | All 18 Portal & Console screens with API/DB mapping | [Live Demo](https://yuyang-lion.github.io/IntelliHub/prototype/intellihub_prototype.html) |
-| **Product Requirements (PRD v4.0)** | Role matrix, 18-screen UX specs & acceptance criteria | [docs/intellihub_prd_v4.0.md](./docs/intellihub_prd_v4.0.md) |
-| **Technical Spec (Spec v4.0)** | Architecture, JWT security, 8 controllers & 26 MySQL tables | [docs/intellihub_spec_v4.0.md](./docs/intellihub_spec_v4.0.md) |
 | **Product User Manual (v4.0)** | End-to-end Portal/Console guides & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## Quick Start

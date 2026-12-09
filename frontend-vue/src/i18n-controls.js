@@ -1,0 +1,472 @@
+import { watch } from "vue";
+import { currentLocale } from "./i18n.js";
+
+/**
+ * Complete 6-language translation table for ALL buttons, placeholders, options,
+ * and dynamic interactive controls across the entire IntelliHub Vue 3 app.
+ * Tuple order: [en, ru, ja, ko, de]
+ */
+const DICT = {
+  // === Common Buttons ===
+  "取消": ["Cancel", "Отмена", "キャンセル", "취소", "Abbrechen"],
+  "确定创建": ["Create", "Создать", "作成する", "생성 확인", "Erstellen"],
+  "提交创建": ["Create", "Создать", "作成する", "생성 제출", "Erstellen"],
+  "提交申请": ["Submit", "Отправить", "申請を送信", "신청 제출", "Absenden"],
+  "提交": ["Submit", "Отправить", "送信", "제출", "Absenden"],
+  "保存草稿": ["Save Draft", "Черновик", "下書き保存", "임시 저장", "Entwurf speichern"],
+  "编辑": ["Edit", "Изменить", "編集", "편집", "Bearbeiten"],
+  "删除": ["Delete", "Удалить", "削除", "삭제", "Löschen"],
+  "关闭": ["Close", "Закрыть", "閉じる", "닫기", "Schließen"],
+  "✕ 关闭": ["✕ Close", "✕ Закрыть", "✕ 閉じる", "✕ 닫기", "✕ Schließen"],
+  "详情": ["Details", "Подробнее", "詳細", "상세", "Details"],
+  "启用": ["Enable", "Включить", "有効化", "활성화", "Aktivieren"],
+  "停用": ["Disable", "Отключить", "無効化", "비활성화", "Deaktivieren"],
+  "启动": ["Enable", "Запустить", "有効化", "시작", "Aktivieren"],
+  "禁用": ["Disable", "Отключить", "無効化", "비활성화", "Deaktivieren"],
+  "显示": ["Show", "Показать", "表示", "표시", "Anzeigen"],
+  "隐藏": ["Hide", "Скрыть", "非表示", "숨기기", "Verbergen"],
+  "全选": ["Select All", "Выбрать все", "すべて選択", "전체 선택", "Alle wählen"],
+  "清空": ["Clear", "Очистить", "クリア", "지우기", "Leeren"],
+  "清除": ["Clear", "Очистить", "クリア", "지우기", "Leeren"],
+  "收起": ["Collapse", "Свернуть", "折りたたむ", "접기", "Einklappen"],
+  "检索": ["Search", "Поиск", "検索", "검색", "Suchen"],
+  "全部已读": ["Mark All Read", "Прочитать все", "すべて既読", "모두 읽음", "Alle gelesen"],
+
+  // === RichCommentEditor ===
+  "• 列表": ["• List", "• Список", "• 箇条書き", "• 목록", "• Liste"],
+  "1. 编号": ["1. Numbered", "1. Нумерация", "1. 番号付き", "1. 번호", "1. Nummeriert"],
+
+  // === LoginA01 ===
+  "获取验证码": ["Send Code", "Получить код", "コード取得", "인증번호 받기", "Code senden"],
+  "登录进入平台": ["Sign In", "Войти в систему", "ログイン", "로그인", "Anmelden"],
+  "保存新密码并进入平台": ["Save Password & Enter", "Сохранить и войти", "パスワード保存して入場", "비밀번호 저장 후 입장", "Passwort speichern & anmelden"],
+  "张伟 (超管)": ["Zhang Wei (Admin)", "Чжан Вэй (Админ)", "張偉 (管理者)", "장웨이 (관리자)", "Zhang Wei (Admin)"],
+  "陈工 (审核员)": ["Chen (Reviewer)", "Чэнь (Ревьюер)", "陳 (審査官)", "천 (검토자)", "Chen (Prüfer)"],
+  "李娜 (提供者)": ["Li Na (Provider)", "Ли На (Провайдер)", "李娜 (提供者)", "리나 (제공자)", "Li Na (Anbieter)"],
+  "至少 8 位，包含字母和数字": ["At least 8 chars with letters & digits", "Минимум 8 символов (буквы и цифры)", "英数字を含む8文字以上", "영문·숫자 포함 8자 이상", "Mind. 8 Zeichen (Buchstaben & Zahlen)"],
+  "再次输入新密码": ["Re-enter new password", "Повторите новый пароль", "新しいパスワードを再入力", "새 비밀번호 다시 입력", "Neues Passwort wiederholen"],
+
+  // === PortalDetailP02P03 ===
+  "MCP 广场": ["MCP Hub", "Каталог MCP", "MCP マーケット", "MCP 마켓", "MCP-Hub"],
+  "申请自助试用": ["Self-Service Trial", "Пробный доступ", "セルフ試用申請", "셀프 체험 신청", "Testzugang anfordern"],
+  "自助试用": ["Free Trial", "Пробный доступ", "試用開始", "셀프 체험", "Testzugang"],
+  "申请正式授权": ["Request Formal Access", "Запросить доступ", "正式認可を申請", "정식 권한 신청", "Vollzugriff anfordern"],
+  "⚡ P03 工具在线测试 (Tool Inspector)": ["⚡ P03 Tool Inspector", "⚡ P03 Инспектор инструментов", "⚡ P03 ツール検証 (Inspector)", "⚡ P03 도구 테스트 (Inspector)", "⚡ P03 Tool-Inspektor"],
+  "⬇ 下载本地制品 Zip 包": ["⬇ Download Local Zip", "⬇ Скачать Zip-пакет", "⬇ ローカル Zip を取得", "⬇ 로컬 Zip 다운로드", "⬇ Lokales Zip laden"],
+  "在线测试": ["Test Online", "Тест онлайн", "オンライン検証", "온라인 테스트", "Online testen"],
+  "在线单测": ["Unit Test", "Тестировать", "単体テスト", "단위 테스트", "Testen"],
+  "参数 Schema →": ["Schema →", "Схема →", "スキーマ →", "스키마 →", "Schema →"],
+  "表单模式": ["Form Mode", "Форма", "フォーム形式", "폼 모드", "Formularmodus"],
+  "✨ 一键填充示例": ["✨ Fill Example", "✨ Заполнить пример", "✨ サンプル入力", "✨ 예시 자동 입력", "✨ Beispiel füllen"],
+  "▶ 执行工具调用": ["▶ Invoke Tool", "▶ Выполнить вызов", "▶ ツール実行", "▶ 도구 실행", "▶ Tool ausführen"],
+  "显示明文": ["Reveal Key", "Показать ключ", "平文表示", "키 표시", "Schlüssel zeigen"],
+  "隐藏凭证": ["Hide Key", "Скрыть ключ", "非表示", "키 숨기기", "Schlüssel verbergen"],
+  "复制配置 JSON": ["Copy Config JSON", "Копировать JSON", "設定 JSON コピー", "설정 JSON 복사", "Config-JSON kopieren"],
+  "去实验场体验 →": ["Try in Playground →", "Открыть в Полигоне →", "プレイグラウンドへ →", "플레이그라운드 체험 →", "Im Playground testen →"],
+  "确认开通试用": ["Confirm Trial", "Активировать тест", "試用を開始", "체험 시작 확인", "Test aktivieren"],
+  "提交授权申请": ["Submit Access Request", "Отправить заявку", "認可申請を送信", "권한 신청 제출", "Antrag senden"],
+  "确认放行执行": ["Approve & Execute", "Подтвердить и выполнить", "承認して実行", "승인 및 실행", "Freigeben & ausführen"],
+
+  // === SkillsMarketS01S02 ===
+  "★ 已收藏": ["★ Starred", "★ В избранном", "★ お気に入り済", "★ 즐겨찾기됨", "★ Gemerkt"],
+  "☆ 收藏": ["☆ Star", "☆ В избранное", "☆ お気に入り", "☆ 즐겨찾기", "☆ Merken"],
+  "复制当前文件": ["Copy Current File", "Копировать файл", "現在のファイルをコピー", "현재 파일 복사", "Datei kopieren"],
+  "复制 CLI 命令": ["Copy CLI Command", "Копировать CLI", "CLI コマンドをコピー", "CLI 명령 복사", "CLI-Befehl kopieren"],
+  "复制 IDE 配置": ["Copy IDE Config", "Копировать IDE JSON", "IDE 設定をコピー", "IDE 설정 복사", "IDE-Config kopieren"],
+  "复制 Git 命令": ["Copy Git Command", "Копировать Git", "Git コマンドをコピー", "Git 명령 복사", "Git-Befehl kopieren"],
+  "⬇ 下载离线 Zip 技能包": ["⬇ Download Offline Zip", "⬇ Скачать Zip-пакет", "⬇ オフライン Zip を取得", "⬇ 오프라인 Zip 다운로드", "⬇ Offline-Zip laden"],
+  "离线Zip": ["Zip", "Zip", "Zip", "Zip", "Zip"],
+  "✓ 已安装（同步更新）": ["✓ Installed (Sync)", "✓ Установлен (Обновить)", "✓ 導入済（同期更新）", "✓ 설치됨 (동기화)", "✓ Installiert (Sync)"],
+  "✓ 已安装（同步至当前客户端）": ["✓ Installed (Sync Client)", "✓ Установлен (Синхр.)", "✓ 導入済（クライアント同期）", "✓ 설치됨 (클라이언트 동기화)", "✓ Installiert (Sync)"],
+
+  // === PlaygroundP04 & MyServicesP05 ===
+  "📊 BI 洞察 Skill + 图表 MCP": ["📊 BI Insight Skill + Chart MCP", "📊 BI Skill + Графики MCP", "📊 BI 洞察 Skill + チャート MCP", "📊 BI 인사이트 Skill + 차트 MCP", "📊 BI-Skill + Diagramm-MCP"],
+  "🔍 综合业务套餐查询": ["🔍 Query Service Packages", "🔍 Поиск тарифов", "🔍 業務プラン照会", "🔍 업무 요금제 조회", "🔍 Pakete abfragen"],
+  "⚠ 高危调账 (触发 HITL)": ["⚠ High-Risk Refund (Trigger HITL)", "⚠ Опасный возврат (HITL)", "⚠ 高リスク返金 (HITL発火)", "⚠ 고위험 환불 (HITL 트리거)", "⚠ Hochrisiko-Erstattung (HITL)"],
+  "复制新密钥并关闭": ["Copy New Key & Close", "Скопировать ключ и закрыть", "新鍵をコピーして閉じる", "새 키 복사 후 닫기", "Neuen Schlüssel kopieren"],
+
+  // === ProcessCenterP06 ===
+  "新建事项": ["New Request", "Новая заявка", "新規申請", "새 요청", "Neuer Antrag"],
+  "我的待办": ["My To-Do", "К выполнению", "未処理タスク", "내 할 일", "Meine Aufgaben"],
+  "抄送我的": ["CC to Me", "Копии мне", "CC 受信", "참조됨", "In Kopie"],
+  "我的已办": ["Completed", "Выполненные", "処理済み", "처리 완료", "Erledigt"],
+  "我发起的": ["My Requests", "Мои заявки", "自分の申請", "내가 신청함", "Meine Anträge"],
+  "委托设置": ["Delegation", "Делегирование", "代理承認設定", "위임 설정", "Vertretung"],
+  "收起导航": ["Collapse Nav", "Свернуть меню", "ナビを閉じる", "메뉴 접기", "Menü einklappen"],
+  "展开导航": ["Expand Nav", "Развернуть меню", "ナビを開く", "메뉴 펼치기", "Menü ausklappen"],
+  "+ 新建事项 +": ["+ New Request", "+ Новая заявка", "+ 新規申請", "+ 새 요청", "+ Neuer Antrag"],
+  "☰ 收起导航": ["☰ Collapse Nav", "☰ Свернуть меню", "☰ ナビを閉じる", "☰ 메뉴 접기", "☰ Menü einklappen"],
+  "☰ 展开导航": ["☰ Expand Nav", "☰ Развернуть меню", "☰ ナビを開く", "☰ 메뉴 펼치기", "☰ Menü ausklappen"],
+  // === ConsoleC09 Provider Names ===
+  "阿里云通义千问 (DashScope)": ["Alibaba Qwen (DashScope)", "Alibaba Qwen (DashScope)", "Alibaba Qwen (DashScope)", "Alibaba Qwen (DashScope)", "Alibaba Qwen (DashScope)"],
+  "智谱清言 (GLM)": ["Zhipu GLM", "Zhipu GLM", "Zhipu GLM", "Zhipu GLM", "Zhipu GLM"],
+  "月之暗面 Kimi": ["Moonshot Kimi", "Moonshot Kimi", "Moonshot Kimi", "Moonshot Kimi", "Moonshot Kimi"],
+  "自定义 OpenAI 兼容服务": ["Custom OpenAI-Compatible", "Свой OpenAI-совместимый", "カスタム OpenAI 互換", "사용자 정의 OpenAI 호환", "Benutzerdef. OpenAI-kompatibel"],
+  "+ 新建委托": ["+ New Delegation", "+ Новое делегирование", "+ 代理承認を追加", "+ 새 위임 등록", "+ Neue Vertretung"],
+  "⧨ 高级搜索": ["⧨ Advanced Filter", "⧨ Расширенный поиск", "⧨ 詳細検索", "⧨ 상세 검색", "⧨ Erweiterte Suche"],
+  "批量转办": ["Batch Transfer", "Массовая передача", "一括転送", "일괄 전달", "Stapel-Weiterleitung"],
+  "批量驳回": ["Batch Reject", "Массовый отказ", "一括却下", "일괄 반려", "Stapel-Ablehnung"],
+  "催办": ["Nudge", "Напомнить", "催促", "독촉", "Erinnern"],
+  "撤销": ["Withdraw", "Отозвать", "取り下げ", "회수", "Zurückziehen"],
+  "作废": ["Void", "Аннулировать", "無効化", "무효화", "Stornieren"],
+  "抄送": ["CC", "Копия", "CC", "참조", "CC"],
+  "跟踪": ["Track", "Отследить", "追跡", "추적", "Verfolgen"],
+  "通过": ["Approve", "Одобрить", "承認", "승인", "Genehmigen"],
+  "审批通过": ["Approve", "Одобрить", "承認する", "승인 완료", "Genehmigen"],
+  "驳回": ["Reject", "Отклонить", "却下", "반려", "Ablehnen"],
+  "转办": ["Transfer", "Передать", "転送", "전달", "Weiterleiten"],
+  "表单详情": ["Form Details", "Детали формы", "フォーム詳細", "양식 상세", "Formulardetails"],
+  "重新提交": ["Resubmit", "Отправить снова", "再提出", "재제출", "Erneut senden"],
+  "⤢ 全屏": ["⤢ Fullscreen", "⤢ На весь экран", "⤢ 全画面", "⤢ 전체 화면", "⤢ Vollbild"],
+  "退出全屏": ["Exit Fullscreen", "Выйти из полноэкранного", "全画面終了", "전체 화면 종료", "Vollbild beenden"],
+  "⇤ 展开审批记录": ["⇤ Show History", "⇤ История согласований", "⇤ 承認履歴を表示", "⇤ 결재 이력 펼치기", "⇤ Verlauf anzeigen"],
+  "审批记录": ["Approval History", "История", "承認履歴", "결재 이력", "Verlauf"],
+  "流程图": ["Flowchart", "Схема BPMN", "フロー図", "흐름도", "Flussdiagramm"],
+  "自适应": ["Fit View", "По размеру", "画面に合わせる", "화면 맞춤", "Anpassen"],
+
+  // === ConsoleC01–C09 ===
+  "+ 新增应用": ["+ New App", "+ Новое приложение", "+ アプリ追加", "+ 앱 추가", "+ Neue App"],
+  "⚡ 一键提交封装并同步至 MCP 广场 →": ["⚡ Wrap & Publish to MCP Hub →", "⚡ Обернуть и опубликовать →", "⚡ ラップして MCP 広場へ公開 →", "⚡ 래핑 후 MCP 마켓 동기화 →", "⚡ Verpacken & im MCP-Hub veröffentlichen →"],
+  "+ 提交线上网络策略单": ["+ Submit Net Policy", "+ Заявка на сеть", "+ ネットワーク申請", "+ 네트워크 정책 신청", "+ Netzwerkrichtlinie beantragen"],
+  "↓ 导出脱敏审计报告 CSV": ["↓ Export Redacted Audit CSV", "↓ Экспорт аудита CSV", "↓ 監査レポート CSV 出力", "↓ 감사 보고서 CSV 내보내기", "↓ Audit-Bericht (CSV) exportieren"],
+  "链路详情": ["Trace Details", "Детали трассы", "トレース詳細", "추적 상세", "Trace-Details"],
+  "+ 发布新 Skill": ["+ Publish Skill", "+ Опубликовать Skill", "+ 新規 Skill 公開", "+ 새 Skill 게시", "+ Skill veröffentlichen"],
+  "设为精选": ["Feature", "В избранное", "厳選に設定", "추천 설정", "Hervorheben"],
+  "取消精选": ["Unfeature", "Убрать из избр.", "厳選解除", "추천 해제", "Entfernen"],
+  "上架": ["List", "Опубликовать", "公開", "게시", "Veröffentlichen"],
+  "下架": ["Unlist", "Снять с публ.", "非公開", "게시 중지", "Ausblenden"],
+  "发布并上架": ["Publish & List", "Опубликовать", "公開して掲載", "게시 및 등록", "Veröffentlichen"],
+  "去 P04 AI 实验场使用 →": ["Open AI Playground →", "Открыть AI Полигон →", "AI プレイグラウンドへ →", "AI 플레이그라운드 이동 →", "AI-Playground öffnen →"],
+  "+ 新增模型供应商": ["+ Add Provider", "+ Добавить провайдера", "+ プロバイダー追加", "+ 모델 공급사 추가", "+ Anbieter hinzufügen"],
+  "取消编辑": ["Cancel Edit", "Отменить правку", "編集をキャンセル", "편집 취소", "Bearbeitung abbrechen"],
+  "⚡ 获取供应商模型": ["⚡ Fetch Provider Models", "⚡ Загрузить модели", "⚡ モデル一覧を取得", "⚡ 공급사 모델 불러오기", "⚡ Modelle abrufen"],
+  "拉取中...": ["Fetching...", "Загрузка...", "取得中...", "불러오는 중...", "Laden..."],
+  "+ 追加": ["+ Add", "+ Добавить", "+ 追加", "+ 추가", "+ Hinzufügen"],
+  "💾 保存模型配置并同步至 AI 实验场": ["💾 Save & Sync to AI Playground", "💾 Сохранить и синхронизировать", "💾 保存してプレイグラウンドへ同期", "💾 저장 후 AI 플레이그라운드 동기화", "💾 Speichern & mit Playground synchronisieren"],
+  "⚡ 存量 API 零代码封装": ["⚡ Wrap Legacy API", "⚡ Обернуть REST API", "⚡ 既存 API ノーコード化", "⚡ 기존 API 노코드 래핑", "⚡ Legacy-API verpacken"],
+  "⚙ 调整 BPMN 审批流": ["⚙ Configure BPMN", "⚙ Настроить BPMN", "⚙ BPMN フロー設定", "⚙ BPMN 결재선 설정", "⚙ BPMN konfigurieren"],
+  "+ 新增 MCP 服务": ["+ New MCP Service", "+ Новый MCP сервис", "+ MCP サービス追加", "+ MCP 서비스 추가", "+ Neuer MCP-Dienst"],
+  "调整流程 →": ["Edit Workflow →", "Изменить процесс →", "フロー編集 →", "워크플로 편집 →", "Workflow bearbeiten →"],
+  "Remote 远程网关 (Streamable HTTP / SSE)": ["Remote Gateway (Streamable HTTP / SSE)", "Удаленный шлюз (HTTP / SSE)", "Remote ゲートウェイ (HTTP / SSE)", "Remote 게이트웨이 (HTTP / SSE)", "Remote-Gateway (HTTP / SSE)"],
+  "Local 本地制品 (Stdio Zip 包)": ["Local Artifact (Stdio Zip)", "Локальный пакет (Stdio Zip)", "Local パッケージ (Stdio Zip)", "Local 패키지 (Stdio Zip)", "Lokales Paket (Stdio Zip)"],
+  "⬆ 模拟上传 Zip 制品并触发扫描": ["⬆ Upload Zip & Run Scan", "⬆ Загрузить Zip и сканировать", "⬆ Zip アップロード＆スキャン", "⬆ Zip 업로드 및 보안 스캔", "⬆ Zip hochladen & scannen"],
+  "⚡ 自动探测后端 Tools": ["⚡ Auto-Probe Backend Tools", "⚡ Автопоиск инструментов", "⚡ バックエンド Tools 自動検出", "⚡ 백엔드 도구 자동 탐지", "⚡ Backend-Tools erkennen"],
+  "← 上一步": ["← Previous", "← Назад", "← 前へ", "← 이전", "← Zurück"],
+  "下一步 →": ["Next →", "Далее →", "次へ →", "다음 →", "Weiter →"],
+  "提交并触发 BPMN 审批 →": ["Submit & Start BPMN →", "Отправить на BPMN →", "提出して BPMN 承認開始 →", "제출 및 BPMN 결재 시작 →", "Senden & BPMN starten →"],
+  "提交审批": ["Submit Approval", "На согласование", "承認申請", "결재 요청", "Zur Freigabe"],
+  "⚙ 自定义 BPMN 2.0 审批流程": ["⚙ Customize BPMN 2.0", "⚙ Настроить BPMN 2.0", "⚙ BPMN 2.0 カスタマイズ", "⚙ BPMN 2.0 맞춤 설정", "⚙ BPMN 2.0 anpassen"],
+  "立即探测": ["Probe Now", "Проверить", "今すぐ検証", "즉시 탐지", "Jetzt prüfen"],
+  "重新探测": ["Re-probe", "Проверить снова", "再検証", "다시 탐지", "Erneut prüfen"],
+  "✓ 审核通过并同步网关": ["✓ Approve & Sync Gateway", "✓ Одобрить и синхронизировать", "✓ 承認してゲートウェイ同期", "✓ 승인 및 게이트웨이 동기화", "✓ Freigeben & Gateway sync"],
+
+  // === IAM Views ===
+  "⚡ 立即同步 OA / LDAP": ["⚡ Sync OA / LDAP", "⚡ Синхр. OA / LDAP", "⚡ OA / LDAP 即時同期", "⚡ OA / LDAP 즉시 동기화", "⚡ OA / LDAP synchronisieren"],
+  "+ 新增子组织": ["+ Add Sub-Org", "+ Подразделение", "+ 子組織を追加", "+ 하위 조직 추가", "+ Unterorganisation"],
+  "+ 关联 5 位服务机构": ["+ Link Service Org", "+ Привязать орг.", "+ サービス機関を紐付", "+ 서비스 기관 연결", "+ Dienststelle verknüpfen"],
+  "+ 新增账户 / 4A 开户": ["+ New User / 4A", "+ Новый аккаунт 4A", "+ アカウント作成 / 4A", "+ 계정 추가 / 4A", "+ Benutzer / 4A anlegen"],
+  "分配角色": ["Assign Roles", "Роли", "ロール割当", "역할 할당", "Rollen zuweisen"],
+  "重置密码": ["Reset Password", "Сброс пароля", "パスワード再設定", "비밀번호 초기화", "Passwort zurücksetzen"],
+  "续期1年": ["Extend 1 Yr", "Продлить на год", "1年延長", "1년 연장", "+1 Jahr"],
+  "冻结": ["Lock", "Блокировать", "凍結", "잠금", "Sperren"],
+  "解锁": ["Unlock", "Разблокировать", "解除", "잠금 해제", "Entsperren"],
+  "踢下线": ["Kick Session", "Завершить сессию", "強制ログアウト", "강제 로그아웃", "Sitzung beenden"],
+  "强制踢出": ["Force Kick", "Выгнать", "強制切断", "강제 종료", "Trennen"],
+  "离职销户": ["Close Account", "Закрыть аккаунт", "退職・削除", "퇴사/폐쇄", "Konto schließen"],
+  "提交开户": ["Create User", "Создать аккаунт", "アカウント作成", "계정 생성", "Konto anlegen"],
+  "保存角色授权": ["Save Roles", "Сохранить роли", "ロール保存", "역할 저장", "Rollen speichern"],
+  "确认重置密码": ["Confirm Reset", "Подтвердить сброс", "再設定を確認", "초기화 확인", "Zurücksetzen bestätigen"],
+  "确认执行离职销户": ["Confirm Closure", "Подтвердить закрытие", "アカウント削除確認", "폐쇄 실행 확인", "Schließung bestätigen"],
+  "+ 新建自定义角色": ["+ New Custom Role", "+ Новая роль", "+ カスタムロール作成", "+ 맞춤 역할 추가", "+ Benutzerdefinierte Rolle"],
+  "保存权限矩阵并实时下发": ["Save & Push RBAC Matrix", "Сохранить матрицу RBAC", "権限マトリクスを即時反映", "권한 매트릭스 저장 및 반영", "RBAC-Matrix speichern"],
+  "⚡ 测试连通": ["⚡ Test Connection", "⚡ Тест связи", "⚡ 接続テスト", "⚡ 연결 테스트", "⚡ Verbindung testen"],
+  "保存并热更新基线": ["Save & Hot-Reload Policy", "Сохранить политику", "ポリシーを即時反映", "정책 저장 및 즉시 반영", "Richtlinie speichern"],
+
+  // === Workflow List & Designer ===
+  "← 返回列表": ["← Back to List", "← К списку", "← 一覧へ戻る", "← 목록으로", "← Zur Liste"],
+  "重做": ["Redo", "Повторить", "やり直し", "다시 실행", "Wiederholen"],
+  "适应画布": ["Fit Canvas", "Вписать", "キャンバスに合わせる", "캔버스 맞춤", "Anpassen"],
+  "导出 .bpmn": ["Export .bpmn", "Экспорт .bpmn", ".bpmn 出力", ".bpmn 내보내기", ".bpmn exportieren"],
+  "XML 源码": ["XML Source", "Исходный XML", "XML ソース", "XML 소스", "XML-Quelltext"],
+  "⚡ 校验流程": ["⚡ Validate Flow", "⚡ Проверить схему", "⚡ フロー検証", "⚡ 워크플로 검증", "⚡ Prüfen"],
+  "发布启用": ["Publish & Enable", "Опубликовать", "公開して有効化", "게시 및 활성화", "Veröffentlichen"],
+  "↑ 导入 .bpmn 文件": ["↑ Import .bpmn", "↑ Импорт .bpmn", "↑ .bpmn 読込", "↑ .bpmn 가져오기", "↑ .bpmn importieren"],
+  "+ 新建审批流程": ["+ New Workflow", "+ Новый процесс", "+ 新規承認フロー", "+ 새 결재 흐름", "+ Neuer Workflow"],
+  "设计流程": ["Design", "Редактор", "フロー設計", "흐름 설계", "Entwerfen"],
+  "复制模板": ["Clone", "Копировать", "複製", "복제", "Duplizieren"],
+  "设为默认": ["Set Default", "По умолчанию", "デフォルト設定", "기본값 설정", "Als Standard"],
+  "基于此模板创建 →": ["Use Template →", "Из шаблона →", "テンプレートから作成 →", "이 템플릿으로 생성 →", "Vorlage nutzen →"],
+  "创建并进入画布": ["Create & Open Canvas", "Создать и открыть", "作成して画布を開く", "생성 후 캔버스 열기", "Erstellen & öffnen"],
+
+  // === All Input / Textarea Placeholders ===
+  "如：智能客服 Agent 平台": ["e.g., Smart Support Agent Platform", "Напр.: Платформа AI-поддержки", "例：スマートカスタマー対応 Agent", "예: 스마트 고객상담 Agent 플랫폼", "z.B. Smart-Support-Agent-Plattform"],
+  "按 TraceID / MCP / Tool 检索...": ["Search by TraceID / MCP / Tool...", "Поиск по TraceID / MCP / Tool...", "TraceID / MCP / Tool で検索...", "TraceID / MCP / Tool 검색...", "Nach TraceID / MCP / Tool suchen..."],
+  "如：SQL 性能优化专家 Skill": ["e.g., SQL Performance Tuning Skill", "Напр.: Эксперт оптимизации SQL", "例：SQL パフォーマンス最適化 Skill", "예: SQL 성능 최적화 전문가 Skill", "z.B. SQL-Performance-Experte Skill"],
+  "输入供应商 API Key，如 sk-xxxxxxxx...": ["Enter provider API Key, e.g. sk-xxxx...", "Введите API-ключ (sk-xxxx...)", "API Key を入力（例：sk-xxxx...）", "공급사 API Key 입력 (sk-xxxx...)", "Anbieter-API-Key eingeben (sk-xxxx...)"],
+  "自定义模型 ID...": ["Custom model ID...", "ID модели...", "カスタムモデル ID...", "사용자 정의 모델 ID...", "Eigene Modell-ID..."],
+  "如：crm-insight-mcp": ["e.g., crm-insight-mcp", "Напр.: crm-insight-mcp", "例：crm-insight-mcp", "예: crm-insight-mcp", "z.B. crm-insight-mcp"],
+  "如：客户洞察分析 MCP": ["e.g., Customer Insight MCP", "Напр.: Аналитика клиентов MCP", "例：顧客インサイト分析 MCP", "예: 고객 인사이트 분석 MCP", "z.B. Kundenanalyse-MCP"],
+  "简述服务能力、适用场景与安全边界...": ["Describe capabilities, use cases, and security boundaries...", "Опишите возможности, сценарии и границы безопасности...", "機能・利用シーン・セキュリティ境界を入力...", "서비스 기능, 활용 시나리오 및 보안 경계 입력...", "Fähigkeiten, Einsatzszenarien & Sicherheitsgrenzen beschreiben..."],
+  "如：00604": ["e.g., 00604", "Напр.: 00604", "例：00604", "예: 00604", "z.B. 00604"],
+  "如：AI 基础设施研发部": ["e.g., AI Infrastructure Dept", "Напр.: Отдел AI-инфраструктуры", "例：AI 基盤開発部", "예: AI 인프라 개발부", "z.B. KI-Infrastrukturabteilung"],
+  "如：刘洋": ["e.g., Liu Yang", "Напр.: Лю Ян", "例：劉洋", "예: 류양", "z.B. Liu Yang"],
+  "如：liuyang": ["e.g., liuyang", "Напр.: liuyang", "例：liuyang", "예: liuyang", "z.B. liuyang"],
+  "如：省分运营专员": ["e.g., Regional Ops Specialist", "Напр.: Региональный оператор", "例：地域運用担当", "예: 지역 운영 담당자", "z.B. Betriebs-Spezialist"],
+  "搜索 MCP 服务名称...": ["Search MCP service name...", "Поиск MCP-сервиса...", "MCP サービス名を検索...", "MCP 서비스명 검색...", "MCP-Dienst suchen..."],
+  "🔍 搜索事项名称...": ["🔍 Search request title...", "🔍 Поиск по названию...", "🔍 案件名を検索...", "🔍 항목명 검색...", "🔍 Vorgang suchen..."],
+  "🔍 搜索标题、流程、申请人": ["🔍 Search title, workflow, applicant", "🔍 Поиск по заголовку, процессу, автору", "🔍 件名・フロー・申請者を検索", "🔍 제목, 프로세스, 신청자 검색", "🔍 Titel, Workflow, Antragsteller suchen"],
+  "填写审批意见（选填，支持加粗/列表/标红）...": ["Approval comment (optional, rich text supported)...", "Комментарий к согласованию (необязательно)...", "承認コメントを入力（任意・リッチテキスト対応）...", "결재 의견 입력 (선택, 서식 지원)...", "Freigabekommentar (optional, Rich-Text)..."],
+  "填写修改说明后重新提交（选填）...": ["Add revision notes before resubmitting (optional)...", "Комментарий к доработке (необязательно)...", "修正内容を入力して再提出（任意）...", "수정 설명 입력 후 재제출 (선택)...", "Änderungshinweis vor erneutem Senden (optional)..."],
+  "如：MAU9361936": ["e.g., MAU9361936", "Напр.: MAU9361936", "例：MAU9361936", "예: MAU9361936", "z.B. MAU9361936"],
+  "如：MCP 正式授权": ["e.g., MCP Formal Grant", "Напр.: Официальный доступ MCP", "例：MCP 正式認可", "예: MCP 정식 권한", "z.B. MCP-Vollzugriff"],
+  "如：张伟": ["e.g., Zhang Wei", "Напр.: Чжан Вэй", "例：張偉", "예: 장웨이", "z.B. Zhang Wei"],
+  "如：信息技术中心": ["e.g., IT Center", "Напр.: ИТ-центр", "例：情報技術センター", "예: 정보기술센터", "z.B. IT-Zentrum"],
+  "如：出差期间审批代理": ["e.g., Out-of-office approval proxy", "Напр.: Замещение в командировке", "例：出張中の承認代理", "예: 출장 중 결재 위임", "z.B. Urlaubsvertretung"],
+  "请输入委托说明...": ["Enter delegation notes...", "Введите описание делегирования...", "委任の説明を入力...", "위임 설명을 입력하세요...", "Vertretungshinweis eingeben..."],
+  "如：请协助核验该能力的接口安全规范...": ["e.g., Please help verify API security compliance...", "Напр.: Прошу проверить безопасность API...", "例：このAPIのセキュリティ準拠を確認してください...", "예: 해당 API의 보안 규격 검증을 부탁드립니다...", "z.B. Bitte API-Sicherheit prüfen..."],
+  "搜索流程名称 / Key...": ["Search workflow name / Key...", "Поиск процесса / Key...", "フロー名 / Key を検索...", "워크플로 이름 / Key 검색...", "Workflow-Name / Key suchen..."],
+  "如：营销插件快速审批流": ["e.g., Fast-Track Plugin Approval", "Напр.: Быстрое согласование плагина", "例：高速プラグイン承認フロー", "예: 플러그인 빠른 승인 흐름", "z.B. Schnellfreigabe-Workflow"],
+
+  // === Select Options ===
+  "全局 (~/.agents/skills)": ["Global (~/.agents/skills)", "Глобально (~/.agents/skills)", "グローバル (~/.agents/skills)", "전역 (~/.agents/skills)", "Global (~/.agents/skills)"],
+  "当前项目 (.cursor/skills)": ["Project (.cursor/skills)", "Проект (.cursor/skills)", "プロジェクト (.cursor/skills)", "현재 프로젝트 (.cursor/skills)", "Projekt (.cursor/skills)"],
+  "全部状态": ["All Statuses", "Все статусы", "全ステータス", "전체 상태", "Alle Status"],
+  "全部类型": ["All Types", "Все типы", "全タイプ", "전체 유형", "Alle Typen"],
+  "仅看已读": ["Read Only", "Только прочитанные", "既読のみ", "읽음만 보기", "Nur gelesene"],
+  "仅看未读": ["Unread Only", "Только непрочитанные", "未読のみ", "안 읽음만 보기", "Nur ungelesene"],
+  "默认分组": ["Default Group", "По умолчанию", "デフォルト分類", "기본 그룹", "Standardgruppe"],
+  "按流程分组": ["Group by Workflow", "По процессу", "フロー別", "프로세스별 그룹", "Nach Workflow"],
+  "按创建人分组": ["Group by Applicant", "По автору", "申請者別", "신청자별 그룹", "Nach Antragsteller"],
+  "按申请人部门分组": ["Group by Department", "По отделу", "部門別", "부서별 그룹", "Nach Abteilung"],
+  "已同意": ["Approved", "Одобрено", "承認済", "승인됨", "Genehmigt"],
+  "已驳回": ["Rejected", "Отклонено", "却下済", "반려됨", "Abgelehnt"],
+  "已撤回": ["Withdrawn", "Отозвано", "取下済", "회수됨", "Zurückgezogen"],
+  "已转办": ["Transferred", "Передано", "転送済", "전달됨", "Weitergeleitet"],
+  "内网": ["Intranet", "Интранет", "社内網", "사내망", "Intranet"],
+  "IP承载网": ["IP Bearer Network", "IP-магистраль", "IP バックボーン網", "IP 백본망", "IP-Trägernetz"],
+  "线上工单审批（流转至 C04 工作台）": ["Online Workflow Approval (C04)", "Онлайн-согласование (C04)", "オンライン承認（C04へ連携）", "온라인 결재 승인 (C04)", "Online-Freigabe (C04)"],
+  "密钥管理员短信验证码快速核验（即时生效）": ["Key Admin SMS Fast-Track (Instant)", "SMS-подтверждение (мгновенно)", "鍵管理者 SMS 即時認証", "키 관리자 SMS 빠른 인증 (즉시)", "SMS-Schnellprüfung (sofort)"],
+  "平台全局 (ALL)": ["Platform Global (ALL)", "Глобально (ALL)", "プラットフォーム全体 (ALL)", "플랫폼 전역 (ALL)", "Plattformweit (ALL)"],
+  "本服务机构 (SERVICE_ORG)": ["Service Org (SERVICE_ORG)", "Организация (SERVICE_ORG)", "所属機関 (SERVICE_ORG)", "소속 기관 (SERVICE_ORG)", "Organisation (SERVICE_ORG)"],
+  "不指定交接人（测试主密钥管理员拦截）": ["No Handover (Test Key-Admin Block)", "Без преемника (Тест блокировки)", "引継者なし（鍵管理者ブロック検証）", "인계자 미지정 (키 관리자 차단 테스트)", "Kein Nachfolger (Sperrtest)"],
+};
+
+const LANG_INDEX = { en: 0, ru: 1, ja: 2, ko: 3, de: 4 };
+
+// Dynamic pattern rules for interpolated controls
+const PATTERNS = [
+  {
+    re: /^批量通过 \((\d+)\)$/,
+    fn: (m, i) => [`Batch Approve (${m[1]})`, `Одобрить (${m[1]})`, `一括承認 (${m[1]})`, `일괄 승인 (${m[1]})`, `Alle freigeben (${m[1]})`][i],
+  },
+  {
+    re: /^服务详情与 Tools \((\d+)\)$/,
+    fn: (m, i) => [`Overview & Tools (${m[1]})`, `Обзор и Tools (${m[1]})`, `詳細と Tools (${m[1]})`, `상세 및 Tools (${m[1]})`, `Details & Tools (${m[1]})`][i],
+  },
+  {
+    re: /^全部流程 \((\d+)\)$/,
+    fn: (m, i) => [`All Workflows (${m[1]})`, `Все процессы (${m[1]})`, `全フロー (${m[1]})`, `전체 워크플로 (${m[1]})`, `Alle Workflows (${m[1]})`][i],
+  },
+  {
+    re: /^我的自定义 \((\d+)\)$/,
+    fn: (m, i) => [`My Custom (${m[1]})`, `Мои шаблоны (${m[1]})`, `マイ定義 (${m[1]})`, `내 맞춤 (${m[1]})`, `Eigene (${m[1]})`][i],
+  },
+  {
+    re: /^机构 (\d+) \((\d+)\)$/,
+    fn: (m, i) => [`Org ${m[1]} (${m[2]})`, `Орг. ${m[1]} (${m[2]})`, `機関 ${m[1]} (${m[2]})`, `기관 ${m[1]} (${m[2]})`, `Org ${m[1]} (${m[2]})`][i],
+  },
+  {
+    re: /^平台全局 \((\d+)\)$/,
+    fn: (m, i) => [`Platform Global (${m[1]})`, `Глобальные (${m[1]})`, `プラットフォーム全体 (${m[1]})`, `플랫폼 전역 (${m[1]})`, `Plattformweit (${m[1]})`][i],
+  },
+  {
+    re: /^一键安装至 (.+)$/,
+    fn: (m, i) => [`1-Click Install to ${m[1]}`, `Установить в ${m[1]}`, `${m[1]} へワンクリック導入`, `${m[1]}에 원클릭 설치`, `1-Klick-Install (${m[1]})`][i],
+  },
+  {
+    re: /^一键登记并安装至 (.+)$/,
+    fn: (m, i) => [`Register & Install to ${m[1]}`, `Регистрация и установка в ${m[1]}`, `${m[1]} へ登録＆導入`, `${m[1]}에 등록 및 설치`, `Registrieren & Install (${m[1]})`][i],
+  },
+  {
+    re: /^✓ 通过「(.+)」并推进$/,
+    fn: (m, i) => [`✓ Approve "${m[1]}" & Advance`, `✓ Одобрить «${m[1]}»`, `✓ 「${m[1]}」を承認して進行`, `✓ "${m[1]}" 승인 후 진행`, `✓ "${m[1]}" freigeben`][i],
+  },
+  {
+    re: /^(\d+)\s*个预置模型$/,
+    fn: (m, i) => [`${m[1]} preset models`, `${m[1]} моделей`, `${m[1]} プリセット`, `${m[1]}개 기본 모델`, `${m[1]} Modelle`][i],
+  },
+  {
+    re: /^(.+) (\d+) 个预置模型$/,
+    fn: (m, i) => [`${m[1]} (${m[2]} preset)`, `${m[1]} (${m[2]} моделей)`, `${m[1]} (${m[2]} モデル)`, `${m[1]} (${m[2]}개 기본)`, `${m[1]} (${m[2]} Modelle)`][i],
+  },
+  {
+    re: /^(.+) \(默认\)$/,
+    fn: (m, i) => [`${m[1]} (Default)`, `${m[1]} (По умолч.)`, `${m[1]} (既定)`, `${m[1]} (기본)`, `${m[1]} (Standard)`][i],
+  },
+];
+
+const ZH_RE = /[\u4e00-\u9fff]/;
+
+export function translateControlText(raw, locale = currentLocale.value) {
+  if (!raw || locale === "zh") return raw;
+  const idx = LANG_INDEX[locale];
+  if (idx === undefined) return raw;
+  const trimmed = raw.trim();
+  if (!trimmed) return raw;
+
+  const exact = DICT[trimmed];
+  if (exact) return raw.replace(trimmed, exact[idx]);
+
+  for (const p of PATTERNS) {
+    const m = trimmed.match(p.re);
+    if (m) return raw.replace(trimmed, p.fn(m, idx));
+  }
+  return raw;
+}
+
+const origTextNodeMap = new WeakMap();
+const origPlaceholderMap = new WeakMap();
+const origDataPlaceholderMap = new WeakMap();
+
+let isApplying = false;
+
+function processTextNode(node, locale) {
+  const cur = node.nodeValue || "";
+  if (!cur.trim()) return;
+  let orig = origTextNodeMap.get(node);
+  if (orig === undefined) {
+    if (!ZH_RE.test(cur)) return;
+    // Only claim nodes that we actually know how to translate (avoid overwriting Vue t() bindings)
+    if (translateControlText(cur, "en") === cur) return;
+    orig = cur;
+    origTextNodeMap.set(node, orig);
+  } else if (ZH_RE.test(cur) && cur !== orig) {
+    if (translateControlText(cur, "en") === cur) return;
+    orig = cur;
+    origTextNodeMap.set(node, orig);
+  }
+  const target = locale === "zh" ? orig : translateControlText(orig, locale);
+  if (node.nodeValue !== target) {
+    node.nodeValue = target;
+  }
+}
+
+function processControlElement(el, locale) {
+  if (!el || el.nodeType !== 1) return;
+  if (el.closest && el.closest(".ih-lang-wrap")) return;
+
+  const tag = el.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") {
+    const ph = el.getAttribute("placeholder");
+    if (ph) {
+      let orig = origPlaceholderMap.get(el);
+      if (orig === undefined) {
+        if (ZH_RE.test(ph) && translateControlText(ph, "en") !== ph) {
+          orig = ph;
+          origPlaceholderMap.set(el, orig);
+        }
+      } else if (ZH_RE.test(ph) && ph !== orig && translateControlText(ph, "en") !== ph) {
+        orig = ph;
+        origPlaceholderMap.set(el, orig);
+      }
+      if (orig !== undefined) {
+        const target = locale === "zh" ? orig : translateControlText(orig, locale);
+        if (ph !== target) el.setAttribute("placeholder", target);
+      }
+    }
+    return;
+  }
+
+  if (el.hasAttribute && el.hasAttribute("data-placeholder")) {
+    const dp = el.getAttribute("data-placeholder");
+    if (dp) {
+      let orig = origDataPlaceholderMap.get(el);
+      if (orig === undefined && ZH_RE.test(dp) && translateControlText(dp, "en") !== dp) {
+        orig = dp;
+        origDataPlaceholderMap.set(el, orig);
+      } else if (orig !== undefined && ZH_RE.test(dp) && dp !== orig && translateControlText(dp, "en") !== dp) {
+        orig = dp;
+        origDataPlaceholderMap.set(el, orig);
+      }
+      if (orig !== undefined) {
+        const target = locale === "zh" ? orig : translateControlText(orig, locale);
+        if (dp !== target) el.setAttribute("data-placeholder", target);
+      }
+    }
+  }
+
+  if (tag === "BUTTON" || tag === "OPTION") {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      processTextNode(n, locale);
+    }
+  }
+}
+
+function sweepSubtree(root, locale) {
+  if (!root || isApplying) return;
+  isApplying = true;
+  try {
+    if (root.nodeType === 1) {
+      processControlElement(root, locale);
+      const controls = root.querySelectorAll("button, input[placeholder], textarea[placeholder], option, [data-placeholder]");
+      for (const el of controls) {
+        processControlElement(el, locale);
+      }
+    } else if (root.nodeType === 3 && root.parentElement) {
+      const btnOrOpt = root.parentElement.closest("button, option");
+      if (btnOrOpt && !btnOrOpt.closest(".ih-lang-wrap")) {
+        processTextNode(root, locale);
+      }
+    }
+  } finally {
+    isApplying = false;
+  }
+}
+
+let installed = false;
+
+export function installControlI18n() {
+  if (installed || typeof document === "undefined") return;
+  installed = true;
+
+  const start = () => {
+    const appRoot = document.getElementById("app") || document.body;
+    sweepSubtree(appRoot, currentLocale.value);
+
+    const observer = new MutationObserver((mutations) => {
+      if (isApplying) return;
+      const loc = currentLocale.value;
+      for (const m of mutations) {
+        if (m.type === "characterData") {
+          sweepSubtree(m.target, loc);
+        } else if (m.type === "attributes") {
+          sweepSubtree(m.target, loc);
+        } else if (m.type === "childList") {
+          for (const added of m.addedNodes) {
+            sweepSubtree(added, loc);
+          }
+        }
+      }
+    });
+
+    observer.observe(appRoot, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "data-placeholder"],
+    });
+
+    watch(currentLocale, (newLoc) => {
+      requestAnimationFrame(() => sweepSubtree(appRoot, newLoc));
+    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    setTimeout(start, 0);
+  }
+}

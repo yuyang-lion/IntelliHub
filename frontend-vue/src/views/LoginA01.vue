@@ -36,9 +36,7 @@
             <h2 style="font-size:22px;margin-bottom:4px">{{ t('loginWelcome') }}</h2>
             <div style="font-size:12px;color:#6b7280">{{ t('loginPrompt') }}</div>
           </div>
-          <select :value="currentLocale" @change="setLocale($event.target.value)" class="form-select" style="width:auto;height:30px;padding:0 8px;font-size:12px" title="Language">
-            <option v-for="loc in SUPPORTED_LOCALES" :key="loc.code" :value="loc.code">{{ loc.label }}</option>
-          </select>
+          <LanguageSwitcher />
         </div>
 
         <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin('4A_SSO')">
@@ -105,7 +103,8 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
-import { t, currentLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.js";
+import { t } from "../i18n.js";
+import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 
 const router = useRouter();
 const tab = ref("SMS");

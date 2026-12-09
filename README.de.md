@@ -8,7 +8,7 @@
 
 [简体中文](./README.md) | [English](./README.en.md) | [Русский](./README.ru.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | **Deutsch**
 
-[Website](https://yuyang-lion.github.io/IntelliHub/) · [Interaktive Architektur](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [Live-Prototyp](https://yuyang-lion.github.io/IntelliHub/prototype/intellihub_prototype.html) · [Benutzerhandbuch](./docs/intellihub_user_manual.md) · [Spezifikation](./docs/intellihub_spec_v4.0.md)
+[Website](https://yuyang-lion.github.io/IntelliHub/) · [Interaktive Architektur](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [Benutzerhandbuch](./docs/intellihub_user_manual.md)
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)

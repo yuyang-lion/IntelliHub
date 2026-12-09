@@ -24,9 +24,7 @@
         </div>
       </div>
       <div class="topnav-right">
-        <select :value="currentLocale" @change="setLocale($event.target.value)" class="form-select" style="width:auto;height:30px;padding:0 8px;font-size:12px" title="Language / 语言">
-          <option v-for="loc in SUPPORTED_LOCALES" :key="loc.code" :value="loc.code">{{ loc.label }}</option>
-        </select>
+        <LanguageSwitcher />
         <button v-if="route.path.startsWith('/portal') && canAccessConsole" class="btn btn-outline btn-sm" @click="router.push(pendingOrders > 0 ? '/console/c04' : '/console/c02')">
           {{ t('enterConsole') }}
           <span v-if="pendingOrders" class="badge badge-amber">{{ pendingOrders }}</span>
@@ -96,7 +94,8 @@
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, toast, toastState } from "./api.js";
-import { t, currentLocale, setLocale, SUPPORTED_LOCALES } from "./i18n.js";
+import { t } from "./i18n.js";
+import LanguageSwitcher from "./components/LanguageSwitcher.vue";
 
 const route = useRoute();
 const router = useRouter();
