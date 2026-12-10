@@ -335,6 +335,14 @@ public class AuthIamController {
                 iam.updateUser(u);
                 return ResponseEntity.ok(Map.of("user", iam.userToMap(u), "message", "账户及角色有效期已顺延 1 年"));
             }
+            case "org" -> {
+                String orgId = body != null ? String.valueOf(body.getOrDefault("orgId", "")) : "";
+                Map<String, Object> updated = iam.moveUserToOrg(uid, orgId);
+                if (updated == null) {
+                    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", "请选择有效的所属公司/组织/部门"));
+                }
+                return ResponseEntity.ok(Map.of("user", updated, "message", "已将「" + u.getName() + "」迁入 " + updated.get("orgName")));
+            }
             case "roles" -> {
                 @SuppressWarnings("unchecked")
                 List<String> nextRoles = body != null && body.get("roles") != null ? new ArrayList<>((List<String>) body.get("roles")) : new ArrayList<>();

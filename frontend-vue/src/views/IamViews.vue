@@ -35,7 +35,10 @@
               <span v-for="so in curOrg.linkedServiceOrgs || []" :key="so" class="badge badge-blue" style="margin-right:4px">{{ so }}</span>
               <span v-if="!curOrg.linkedServiceOrgs?.length">暂无</span>
             </div>
-            <button class="btn btn-outline btn-sm" @click="bindServiceOrg">+ 关联 5 位服务机构</button>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary btn-sm" @click="openAddUser(curOrg.orgId)">+ 新增成员</button>
+              <button class="btn btn-outline btn-sm" @click="bindServiceOrg">+ 关联 5 位服务机构</button>
+            </div>
           </div>
 
           <div class="card">
@@ -76,7 +79,7 @@
     <template v-else-if="mode === 'I02'">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
         <h2 style="font-size:20px">I02 账户与 4A 主从账号全生命周期管理</h2>
-        <button class="btn btn-primary btn-sm" @click="showAddUser = true">+ 新增账户 / 4A 开户</button>
+        <button class="btn btn-primary btn-sm" @click="openAddUser()">+ 新增账户 / 4A 开户</button>
       </div>
       <div class="card" style="overflow-x:auto">
         <table class="data-table">
@@ -91,6 +94,7 @@
               <td><span class="badge" :class="u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-red' : 'badge-amber'">{{ u.status }}</span></td>
               <td style="white-space:nowrap">
                 <button class="btn-link" @click="openRoleModal(u)">分配角色</button>
+                <button class="btn-link" @click="openOrgModal(u)">调整组织</button>
                 <button class="btn-link" @click="openResetPwdModal(u)">重置密码</button>
                 <button class="btn-link" @click="userAct(u.userId, 'renew')">续期1年</button>
                 <button class="btn-link" @click="userAct(u.userId, 'status', { status: u.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED' })">{{ u.status === 'LOCKED' ? '解锁' : '冻结' }}</button>
@@ -100,19 +104,6 @@
             </tr>
           </tbody>
         </table>
-      </div>
-
-      <!-- 开户弹窗 -->
-      <div v-if="showAddUser" class="backdrop" @click.self="showAddUser = false">
-        <div class="modal">
-          <h3 style="margin-bottom:12px">新增账户 / 4A 从账号开户（有效期 ≤ 1 年）</h3>
-          <div class="form-group"><label class="form-label">* 姓名</label><input v-model="newUser.name" class="form-input" placeholder="如：刘洋" /></div>
-          <div class="form-group"><label class="form-label">* 4A 主账号</label><input v-model="newUser.master4aId" class="form-input" placeholder="如：liuyang" /></div>
-          <div style="display:flex;justify-content:flex-end;gap:10px">
-            <button class="btn btn-secondary" @click="showAddUser = false">取消</button>
-            <button class="btn btn-primary" @click="submitUser">提交开户</button>
-          </div>
-        </div>
       </div>
 
       <!-- 角色勾选弹窗（含 SoD-003 实时冲突预警） -->
@@ -301,6 +292,50 @@
         </table>
       </div>
     </template>
+
+    <!-- 开户弹窗（I01 / I02 共用，支持指定所属公司/组织/部门） -->
+    <div v-if="showAddUser" class="backdrop" @click.self="showAddUser = false">
+      <div class="modal">
+        <h3 style="margin-bottom:12px">新增账户 / 4A 从账号开户（有效期 ≤ 1 年）</h3>
+        <div class="form-group"><label class="form-label">* 姓名</label><input v-model="newUser.name" class="form-input" placeholder="如：刘洋" /></div>
+        <div class="form-group"><label class="form-label">* 4A 主账号</label><input v-model="newUser.master4aId" class="form-input" placeholder="如：liuyang" /></div>
+        <div class="form-group">
+          <label class="form-label">* 所属公司 / 组织 / 部门</label>
+          <select v-model="newUser.orgId" class="form-select">
+            <option v-for="o in orgOptions" :key="o.orgId" :value="o.orgId">
+              {{ '　'.repeat(orgDepth(o)) }}{{ o.orgName }}（{{ o.orgCode }}）
+            </option>
+          </select>
+          <div style="font-size:11px;color:#6b7280;margin-top:4px">开户后该人员将归属所选组织，组织人数会实时重新统计。</div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button class="btn btn-secondary" @click="showAddUser = false">取消</button>
+          <button class="btn btn-primary" @click="submitUser">提交开户</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 调整人员所属组织弹窗 -->
+    <div v-if="orgModalUser" class="backdrop" @click.self="orgModalUser = null">
+      <div class="modal">
+        <h3 style="margin-bottom:12px">调整所属组织 · {{ orgModalUser.name }} ({{ orgModalUser.empNo }})</h3>
+        <div style="font-size:12px;color:#6b7280;margin-bottom:10px">
+          当前归属：<strong>{{ orgModalUser.orgName }}</strong>
+        </div>
+        <div class="form-group">
+          <label class="form-label">* 迁入公司 / 组织 / 部门</label>
+          <select v-model="orgDraft" class="form-select">
+            <option v-for="o in orgOptions" :key="o.orgId" :value="o.orgId">
+              {{ '　'.repeat(orgDepth(o)) }}{{ o.orgName }}（{{ o.orgCode }}）
+            </option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button class="btn btn-secondary" @click="orgModalUser = null">取消</button>
+          <button class="btn btn-primary" @click="confirmMoveOrg">确认迁移</button>
+        </div>
+      </div>
+    </div>
   </ConsoleShell>
 </template>
 
@@ -330,11 +365,13 @@ const resetPwdUser = ref(null);
 const resetPwdValue = ref("12345678");
 const offboardModalUser = ref(null);
 const handoverTo = ref("");
+const orgModalUser = ref(null);
+const orgDraft = ref("00601");
 const selectedRole = ref(null);
 const rolePermDraft = ref([]);
 
 const newOrg = reactive({ orgCode: "", orgName: "", leader: "周工" });
-const newUser = reactive({ name: "", master4aId: "" });
+const newUser = reactive({ name: "", master4aId: "", orgId: "00601" });
 const newRole = reactive({ roleName: "", dataScope: "SERVICE_ORG" });
 
 const permTree = [
@@ -351,6 +388,7 @@ const curOrgMembers = computed(() => {
   return users.value.filter((u) => u.orgId === id || (u.orgId && u.orgId.startsWith(id)));
 });
 const sodConflict = computed(() => roleDraft.value.includes("SECURITY_AUDITOR") && (roleDraft.value.includes("PROVIDER") || roleDraft.value.includes("PLATFORM_ADMIN")));
+const orgOptions = computed(() => [...orgUnits.value].sort((a, b) => String(a.orgPath || "").localeCompare(String(b.orgPath || ""))));
 
 function orgDepth(o) {
   const parts = String(o.orgPath || "").split("/").filter(Boolean);
@@ -363,7 +401,8 @@ async function load() {
     orgUnits.value = oRes.orgUnits || [];
     users.value = uRes.items || [];
   } else if (mode.value === "I02") {
-    const [uRes, rRes] = await Promise.all([api("/api/v1/iam/users"), api("/api/v1/iam/roles")]);
+    const [oRes, uRes, rRes] = await Promise.all([api("/api/v1/iam/orgs"), api("/api/v1/iam/users"), api("/api/v1/iam/roles")]);
+    orgUnits.value = oRes.orgUnits || [];
     users.value = uRes.items || [];
     roles.value = rRes.roles || [];
   } else if (mode.value === "I03") {
@@ -463,7 +502,43 @@ async function saveAuthCfg() {
 async function syncHr() { const r = await api("/api/v1/iam/orgs/sync-hr", { method: "POST" }); toast(r.summary); await load(); }
 async function submitOrg() { const r = await api("/api/v1/iam/orgs", { method: "POST", body: { parentId: selectedOrgId.value, ...newOrg } }); showAddOrg.value = false; toast(r.message); await load(); }
 async function bindServiceOrg() { const r = await api(`/api/v1/iam/orgs/${selectedOrgId.value}/bind-service-org`, { method: "POST", body: { serviceOrgCode: "00602", serviceOrgName: "一级营销能力中心" } }); toast(r.message); await load(); }
-async function submitUser() { const r = await api("/api/v1/iam/users", { method: "POST", body: newUser }); showAddUser.value = false; toast(r.message); await load(); }
+function openAddUser(orgId = "00601") {
+  newUser.name = "";
+  newUser.master4aId = "";
+  newUser.orgId = orgId || "00601";
+  showAddUser.value = true;
+}
+
+async function submitUser() {
+  try {
+    if (!newUser.name.trim() || !newUser.master4aId.trim() || !newUser.orgId) {
+      toast("请填写姓名、4A 主账号并选择所属组织");
+      return;
+    }
+    const r = await api("/api/v1/iam/users", { method: "POST", body: newUser });
+    showAddUser.value = false;
+    toast(r.message);
+    await load();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function openOrgModal(u) {
+  orgModalUser.value = u;
+  orgDraft.value = u.orgId || "00601";
+}
+
+async function confirmMoveOrg() {
+  try {
+    const r = await api(`/api/v1/iam/users/${orgModalUser.value.userId}/org`, { method: "POST", body: { orgId: orgDraft.value } });
+    orgModalUser.value = null;
+    toast(r.message);
+    await load();
+  } catch (e) {
+    toast(e.message);
+  }
+}
 async function userAct(uid, act, body = {}) { const r = await api(`/api/v1/iam/users/${uid}/${act}`, { method: "POST", body }); toast(r.message); await load(); }
 async function toggleSod(id, enabled) { const r = await api("/api/v1/iam/sod-rules", { method: "PUT", body: { id, enabled } }); toast(r.message); await load(); }
 async function idpAct(id, act) { const r = await api(`/api/v1/iam/providers/${id}/${act}`, { method: "POST" }); toast(r.message); await load(); }

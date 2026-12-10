@@ -137,7 +137,39 @@ public class IamMemoryStore {
     // ===================== Org Units & Service Orgs =====================
 
     public List<Map<String, Object>> listOrgUnits() {
-        return orgUnitMapper.selectList(null).stream().map(this::orgUnitToMap).toList();
+        List<IamOrgUnit> orgs = orgUnitMapper.selectList(null);
+        Map<String, String> pathByOrgId = new HashMap<>();
+        for (IamOrgUnit o : orgs) {
+            pathByOrgId.put(o.getOrgId(), normalizeOrgPath(o.getOrgPath(), o.getOrgId()));
+        }
+
+        List<String> activeUserPaths = new ArrayList<>();
+        for (IamUser u : userMapper.selectList(null)) {
+            if ("CLOSED".equalsIgnoreCase(u.getStatus())) continue;
+            if (u.getOrgId() == null || u.getOrgId().isBlank()) continue;
+            activeUserPaths.add(pathByOrgId.getOrDefault(u.getOrgId(), "/" + u.getOrgId() + "/"));
+        }
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (IamOrgUnit o : orgs) {
+            String orgPath = pathByOrgId.get(o.getOrgId());
+            int headcount = 0;
+            for (String userPath : activeUserPaths) {
+                if (userPath.startsWith(orgPath)) headcount++;
+            }
+            Map<String, Object> m = orgUnitToMap(o);
+            m.put("memberCount", headcount);
+            out.add(m);
+        }
+        return out;
+    }
+
+    private String normalizeOrgPath(String path, String orgId) {
+        if (path == null || path.isBlank()) return "/" + orgId + "/";
+        String p = path.trim();
+        if (!p.startsWith("/")) p = "/" + p;
+        if (!p.endsWith("/")) p = p + "/";
+        return p;
     }
 
     private Map<String, Object> orgUnitToMap(IamOrgUnit o) {
@@ -296,7 +328,12 @@ public class IamMemoryStore {
         String name = String.valueOf(body.getOrDefault("name", "新员工"));
         String m4a = String.valueOf(body.getOrDefault("master4aId", "user" + cnt));
         String orgId = String.valueOf(body.getOrDefault("orgId", "00601"));
+        if (orgId.isBlank() || "null".equals(orgId)) orgId = "00601";
         IamOrgUnit ou = orgUnitMapper.selectById(orgId);
+        if (ou == null) {
+            orgId = "00601";
+            ou = orgUnitMapper.selectById(orgId);
+        }
         String orgName = ou != null ? (ou.getOrgCode() + " · " + ou.getOrgName()) : "00601 · 信息技术中心";
 
         IamUser u = new IamUser();
@@ -314,6 +351,17 @@ public class IamMemoryStore {
         u.setDaysLeft(365);
         u.setStatus("ACTIVE");
         userMapper.insert(u);
+        return userToMap(u);
+    }
+
+    public Map<String, Object> moveUserToOrg(String uid, String orgId) {
+        IamUser u = userMapper.selectById(uid);
+        if (u == null) return null;
+        IamOrgUnit ou = orgUnitMapper.selectById(orgId);
+        if (ou == null) return null;
+        u.setOrgId(ou.getOrgId());
+        u.setOrgName(ou.getOrgCode() + " · " + ou.getOrgName());
+        userMapper.updateById(u);
         return userToMap(u);
     }
 
