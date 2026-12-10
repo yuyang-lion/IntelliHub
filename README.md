@@ -99,7 +99,10 @@ cp .env.example .env
 # 访问 http://127.0.0.1:8080
 ```
 
+> **登录说明**：生产模式（`APP_DEMO_MODE=false`）仅启用账号密码登录，并强制校验密码哈希。内置演示账号初始密码由 `APP_SEED_PASSWORD` 控制（默认 `Admin@2026`，生产请务必覆盖）。4A SSO / 短信验证码目前仅为演示占位，真实 IdP 与短信网关尚未接入。
+
 ## MCP Streamable HTTP 网关调用示例
+网关会校验 `Authorization: Bearer <token>`（或 `X-MCP-Token`）是否匹配 `mcp_subscription` 中 `ACTIVE` 且未过期的订阅令牌；缺失或无效时返回 `401` 与 JSON-RPC 错误。
 ```bash
 curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
   -H "Authorization: Bearer mcp_live_7e3a91c4b2f08d61a9e2c118" \

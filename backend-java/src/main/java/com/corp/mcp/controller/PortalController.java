@@ -7,6 +7,7 @@ import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.UserSessionContext;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -17,7 +18,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -613,17 +617,176 @@ public class PortalController {
         return Map.of("text", "⚠ 未找到已启用的真实模型配置，请前往「管控台 → C09 模型管理」配置供应商 API Key 并勾选模型。");
     }
 
-    @PostMapping("/mcp/v1/{mcpCode}")
-    public Map<String, Object> mcpGateway(@PathVariable String mcpCode, @RequestBody Map<String, Object> rpc) {
-        String method = String.valueOf(rpc.getOrDefault("method", "ping"));
-        Object id = rpc.getOrDefault("id", 1);
-        McpService m = mcpMapper.selectById(mcpCode);
-        if ("initialize".equals(method)) {
-            return Map.of("jsonrpc", "2.0", "id", id, "result", Map.of(
-                    "protocolVersion", "2025-03-26",
-                    "serverInfo", Map.of("name", m != null ? m.getNameEn() : mcpCode, "version", "2.2.0-java")
-            ));
+    private String extractBearerToken(String authorization) {
+        if (authorization == null || authorization.isBlank()) return null;
+        String v = authorization.trim();
+        if (v.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            v = v.substring(7).trim();
         }
-        return Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("status", "ok", "mcpCode", mcpCode, "gateway", "Spring Boot 3 MCP Gateway"));
+        return v.isBlank() ? null : v;
+    }
+
+    private boolean safeTokenEquals(String a, String b) {
+        if (a == null || b == null || a.isBlank() || b.isBlank()) return false;
+        return MessageDigest.isEqual(
+                a.getBytes(StandardCharsets.UTF_8),
+                b.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private boolean isSubscriptionExpired(String expireAt) {
+        if (expireAt == null || expireAt.isBlank()) return false;
+        try {
+            String v = expireAt.trim().replace('/', '-');
+            if (v.length() == 10) {
+                return LocalDate.parse(v).isBefore(LocalDate.now());
+            }
+            DateTimeFormatter fmt = v.length() > 16
+                    ? DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                    : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+            return LocalDateTime.parse(v, fmt).isBefore(LocalDateTime.now());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private McpSubscription authenticateMcpToken(String mcpCode, String token) {
+        if (token == null || token.isBlank()) return null;
+        List<McpSubscription> subs = subMapper.selectList(new LambdaQueryWrapper<McpSubscription>()
+                .eq(McpSubscription::getMcpCode, mcpCode)
+                .eq(McpSubscription::getStatus, "ACTIVE"));
+        for (McpSubscription s : subs) {
+            if (safeTokenEquals(token, s.getToken()) || safeTokenEquals(token, s.getGraceOldToken())) {
+                return isSubscriptionExpired(s.getExpireAt()) ? null : s;
+            }
+        }
+        return null;
+    }
+
+    private Map<String, Object> jsonRpcResult(Object id, Object result) {
+        Map<String, Object> ok = new LinkedHashMap<>();
+        ok.put("jsonrpc", "2.0");
+        ok.put("id", id);
+        ok.put("result", result);
+        return ok;
+    }
+
+    private ResponseEntity<?> jsonRpcError(Object id, int code, String message, HttpStatus status) {
+        Map<String, Object> err = new LinkedHashMap<>();
+        err.put("jsonrpc", "2.0");
+        err.put("id", id);
+        err.put("error", Map.of("code", code, "message", message));
+        return ResponseEntity.status(status).body(err);
+    }
+
+    @PostMapping("/mcp/v1/{mcpCode}")
+    public ResponseEntity<?> mcpGateway(@PathVariable String mcpCode,
+                                        @RequestHeader(value = "Authorization", required = false) String authorization,
+                                        @RequestHeader(value = "X-MCP-Token", required = false) String altToken,
+                                        @RequestBody(required = false) Map<String, Object> rpc) {
+        Map<String, Object> request = rpc != null ? rpc : new LinkedHashMap<>();
+        Object id = request.getOrDefault("id", 1);
+        String token = extractBearerToken(authorization);
+        if (token == null) token = altToken != null ? altToken.trim() : null;
+
+        McpSubscription sub = authenticateMcpToken(mcpCode, token);
+        if (sub == null) {
+            Map<String, Object> err = new LinkedHashMap<>();
+            err.put("jsonrpc", "2.0");
+            err.put("id", id);
+            err.put("error", Map.of("code", -32001,
+                    "message", "Unauthorized: missing, invalid, expired or revoked MCP Bearer token"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .header("WWW-Authenticate", "Bearer realm=\"intellihub-mcp\", error=\"invalid_token\"")
+                    .body(err);
+        }
+        McpService m = mcpMapper.selectById(mcpCode);
+        if (m == null) {
+            return jsonRpcError(id, -32002, "MCP service not found: " + mcpCode, HttpStatus.NOT_FOUND);
+        }
+        if (sub.getRemainingQuota() != null && sub.getRemainingQuota() <= 0) {
+            return jsonRpcError(id, -32004, "Quota exhausted for this MCP subscription", HttpStatus.TOO_MANY_REQUESTS);
+        }
+
+        String method = String.valueOf(request.getOrDefault("method", "ping"));
+        switch (method) {
+            case "initialize" -> {
+                return ResponseEntity.ok(jsonRpcResult(id, Map.of(
+                        "protocolVersion", "2025-03-26",
+                        "serverInfo", Map.of("name", m.getNameEn(), "version", "2.2.0-java"),
+                        "capabilities", Map.of("tools", Map.of("listChanged", false))
+                )));
+            }
+            case "ping" -> {
+                return ResponseEntity.ok(jsonRpcResult(id, Map.of()));
+            }
+            case "tools/list" -> {
+                Set<String> allowed = new HashSet<>(engine.fromJsonList(sub.getAllowedToolsJson()));
+                List<Map<String, Object>> tools = new ArrayList<>();
+                try {
+                    List<Map<String, Object>> declared = jsonMapper.readValue(
+                            m.getToolsJson() != null ? m.getToolsJson() : "[]", new TypeReference<>() {});
+                    for (Map<String, Object> t : declared) {
+                        String name = String.valueOf(t.getOrDefault("toolName", ""));
+                        if (name.isBlank()) continue;
+                        if (!allowed.isEmpty() && !allowed.contains(name)) continue;
+                        Map<String, Object> item = new LinkedHashMap<>();
+                        item.put("name", name);
+                        item.put("description", String.valueOf(t.getOrDefault("desc",
+                                t.getOrDefault("toolCnName", name))));
+                        item.put("inputSchema", t.getOrDefault("inputSchema",
+                                Map.of("type", "object", "properties", Map.of())));
+                        tools.add(item);
+                    }
+                } catch (Exception ignored) {
+                }
+                return ResponseEntity.ok(jsonRpcResult(id, Map.of("tools", tools)));
+            }
+            case "tools/call" -> {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> params = request.get("params") instanceof Map<?, ?> pm
+                        ? (Map<String, Object>) pm : Map.of();
+                String toolName = String.valueOf(params.getOrDefault("name", ""));
+                Set<String> allowed = new HashSet<>(engine.fromJsonList(sub.getAllowedToolsJson()));
+                if (!allowed.isEmpty() && !allowed.contains(toolName)) {
+                    return jsonRpcError(id, -32003,
+                            "Tool not authorized for this subscription: " + toolName, HttpStatus.FORBIDDEN);
+                }
+                Object args = params.getOrDefault("arguments", Map.of());
+
+                McpAuditLog log = new McpAuditLog();
+                log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
+                log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                log.setTime(LocalDateTime.now().format(FMT));
+                log.setMcpCode(mcpCode);
+                log.setMcpName(m.getNameCn());
+                log.setToolName(toolName);
+                log.setCaller(sub.getAppName() != null ? sub.getAppName() : sub.getUserId());
+                log.setAgent("MCP Gateway (Bearer " + sub.getGrantType() + ")");
+                log.setLatencyMs(42);
+                log.setStatus("200 OK");
+                log.setReqSummary(engine.toJson(args));
+                log.setRespSummary("{\"status\":\"ok\"}");
+                auditMapper.insert(log);
+
+                if (sub.getRemainingQuota() != null && sub.getRemainingQuota() > 0) {
+                    sub.setRemainingQuota(sub.getRemainingQuota() - 1);
+                    subMapper.updateById(sub);
+                }
+                return ResponseEntity.ok(jsonRpcResult(id, Map.of(
+                        "content", List.of(Map.of("type", "text",
+                                "text", "Tool " + toolName + " executed via IntelliHub MCP Gateway")),
+                        "isError", false,
+                        "mcpCode", mcpCode,
+                        "toolName", toolName,
+                        "messageId", log.getMessageId(),
+                        "echoedArguments", args
+                )));
+            }
+            default -> {
+                return ResponseEntity.ok(jsonRpcResult(id, Map.of(
+                        "status", "ok", "mcpCode", mcpCode, "method", method,
+                        "gateway", "Spring Boot 3 MCP Gateway")));
+            }
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.corp.mcp.service;
 
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -33,6 +34,8 @@ public class DataSeeder implements CommandLineRunner {
     private final SkillStarMapper skillStarMapper;
     private final LlmModelConfigMapper llmModelConfigMapper;
     private final WfCcRecordMapper ccRecordMapper;
+    private final CryptoService crypto;
+    private final String seedPassword;
 
     public DataSeeder(JdbcTemplate jdbcTemplate,
                       McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
@@ -46,7 +49,8 @@ public class DataSeeder implements CommandLineRunner {
                       NetDomainMapper netDomainMapper, NetPolicyMapper netPolicyMapper,
                       SkillAssetMapper skillAssetMapper, SkillInstallMapper skillInstallMapper,
                       SkillStarMapper skillStarMapper, LlmModelConfigMapper llmModelConfigMapper,
-                      WfCcRecordMapper ccRecordMapper) {
+                      WfCcRecordMapper ccRecordMapper, CryptoService crypto,
+                      @Value("${app.seed-password:Admin@2026}") String seedPassword) {
         this.jdbcTemplate = jdbcTemplate;
         this.mcpMapper = mcpMapper;
         this.orderMapper = orderMapper;
@@ -70,6 +74,8 @@ public class DataSeeder implements CommandLineRunner {
         this.skillStarMapper = skillStarMapper;
         this.llmModelConfigMapper = llmModelConfigMapper;
         this.ccRecordMapper = ccRecordMapper;
+        this.crypto = crypto;
+        this.seedPassword = (seedPassword == null || seedPassword.isBlank()) ? "Admin@2026" : seedPassword;
     }
 
     @Override
@@ -77,6 +83,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureMcpArtifactColumn();
         ensureOrderProcessCenterColumns();
         ensureIamUserPasswordColumn();
+        ensureSeedUserPasswords();
         seedMcps();
         seedOrders();
         seedSubscriptions();
@@ -113,6 +120,26 @@ public class DataSeeder implements CommandLineRunner {
         };
         for (String sql : ddl) {
             try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+    }
+
+    /**
+     * Backfill demo/seed accounts that predate password support so strict PWD login
+     * cannot be bypassed by an empty password column. Only the five built-in demo
+     * accounts are touched here; real accounts must be reset by an administrator.
+     */
+    private void ensureSeedUserPasswords() {
+        String[] seededUserIds = {"u_zhangwei", "u_lina", "u_chengong", "u_wangqiang", "u_auditor"};
+        for (String uid : seededUserIds) {
+            try {
+                IamUser u = userMapper.selectById(uid);
+                if (u != null && (u.getPassword() == null || u.getPassword().isBlank())) {
+                    u.setPassword(crypto.hashPassword(seedPassword));
+                    u.setMustChangePassword(false);
+                    userMapper.updateById(u);
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -687,6 +714,8 @@ public class DataSeeder implements CommandLineRunner {
         u.setExpireAt(exp);
         u.setDaysLeft(days);
         u.setStatus(status);
+        u.setPassword(crypto.hashPassword(seedPassword));
+        u.setMustChangePassword(false);
         userMapper.insert(u);
     }
 

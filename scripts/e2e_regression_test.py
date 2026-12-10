@@ -12,11 +12,14 @@ Covers:
   8. P06 Delegation validation (self/cycle/date-window checks) + URGE audit logging
 """
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
 
 BASE = "http://127.0.0.1:8080"
+# Must match app.seed-password / APP_SEED_PASSWORD used by the backend seeder.
+SEED_PASSWORD = os.environ.get("APP_SEED_PASSWORD", "Admin@2026")
 
 
 def req(method, path, body=None, token=None):
@@ -42,9 +45,11 @@ def login_token(user_id=None, account=None, password=None):
         body["userId"] = user_id
     if account:
         body["account"] = account
-        body["loginType"] = "PWD"
+    if password is None and user_id:
+        password = SEED_PASSWORD
     if password:
         body["password"] = password
+    body["loginType"] = "PWD"
     st, res = req("POST", "/api/v1/auth/login", body)
     return st, res
 

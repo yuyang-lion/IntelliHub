@@ -5,8 +5,10 @@
   "description": "智枢 IntelliHub — 企业级 MCP 与技能管理平台",
   "type": "module",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "dev": "npm --prefix frontend-vue run dev",
+    "build": "npm --prefix frontend-vue run build",
+    "preview": "npm --prefix frontend-vue run preview",
+    "test:e2e": "python3 scripts/e2e_regression_test.py"
   },
   "dependencies": {
     "mysql2": "^3.11.0"

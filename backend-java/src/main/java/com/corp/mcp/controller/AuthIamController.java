@@ -169,17 +169,27 @@ public class AuthIamController {
             }
 
             IamUser entity = iam.findUserEntity(String.valueOf(matched.get("userId")));
-            boolean mustChangePwd = false;
-            if ("PWD".equals(loginType) && entity != null
-                    && entity.getPassword() != null && !entity.getPassword().isBlank()) {
-                if (pwd.isBlank() || !crypto.verifyPassword(pwd, entity.getPassword())) {
+            if (entity == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "账户不存在或已被删除"));
+            }
+            // Credential enforcement:
+            // - PWD login always requires a real password (never trust an empty stored password).
+            // - Non-demo (production) mode requires password verification for every login type,
+            //   because SSO/SMS shortcuts are demo-only helpers and must not bypass authentication.
+            boolean passwordRequired = "PWD".equals(loginType) || !demoMode;
+            if (passwordRequired) {
+                String storedHash = entity.getPassword();
+                if (storedHash == null || storedHash.isBlank()) {
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(Map.of("message", "该账户尚未设置登录密码，请联系管理员重置后再登录"));
+                }
+                if (pwd.isBlank() || !crypto.verifyPassword(pwd, storedHash)) {
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("message", "密码错误，请使用重置后的密码（默认 12345678）重新登录"));
                 }
-                mustChangePwd = Boolean.TRUE.equals(entity.getMustChangePassword());
-            } else if (entity != null && Boolean.TRUE.equals(entity.getMustChangePassword())) {
-                mustChangePwd = true;
             }
+            boolean mustChangePwd = Boolean.TRUE.equals(entity.getMustChangePassword());
 
             Map<String, Object> targetUser = buildUserView(matched);
             String token = sessionContext.issueToken(

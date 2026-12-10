@@ -39,16 +39,16 @@
           <LanguageSwitcher />
         </div>
 
-        <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin('4A_SSO')">
+        <button v-if="demoMode" class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin('4A_SSO')">
           {{ t('loginSso') }}
         </button>
 
-        <div class="tabs" style="margin-bottom:4px">
+        <div v-if="demoMode" class="tabs" style="margin-bottom:4px">
           <button class="tab-btn" :class="{ active: tab === 'SMS' }" @click="tab = 'SMS'">{{ t('loginSms') }}</button>
           <button class="tab-btn" :class="{ active: tab === 'PWD' }" @click="tab = 'PWD'">{{ t('loginPwd') }}</button>
         </div>
 
-        <template v-if="tab === 'SMS'">
+        <template v-if="demoMode && tab === 'SMS'">
           <div class="form-group" style="margin-bottom:0"><label class="form-label">企业手机号</label><input v-model="phone" class="form-input" /></div>
           <div class="form-group" style="margin-bottom:0">
             <label class="form-label">短信验证码</label>
@@ -59,12 +59,12 @@
           </div>
         </template>
         <template v-else>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">4A 主账号 / 工号</label><input v-model="account" class="form-input" /></div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">登录密码</label><input v-model="password" type="password" class="form-input" /></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">4A 主账号 / 工号</label><input v-model="account" class="form-input" autocomplete="username" /></div>
+          <div class="form-group" style="margin-bottom:0"><label class="form-label">登录密码</label><input v-model="password" type="password" class="form-input" autocomplete="current-password" /></div>
         </template>
 
-        <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin(tab)">登录进入平台</button>
-        <div style="border-top:1px solid #f3f4f6;padding-top:10px">
+        <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin(demoMode ? tab : 'PWD')">登录进入平台</button>
+        <div v-if="demoMode" style="border-top:1px solid #f3f4f6;padding-top:10px">
           <div style="font-size:11px;color:#6b7280;margin-bottom:6px;text-align:center">快捷切换演示账号（验证多角色审批与 SOD 隔离）</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_zhangwei')">张伟 (超管)</button>
@@ -100,21 +100,36 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 
 const router = useRouter();
-const tab = ref("SMS");
+const demoMode = ref(false);
+const tab = ref("PWD");
 const phone = ref("13800138001");
 const sms = ref("123456");
-const account = ref("zhangwei");
-const password = ref("Admin@2026");
+const account = ref("");
+const password = ref("");
 const showForcePwdModal = ref(false);
 const newPassword = ref("");
 const confirmPassword = ref("");
+
+onMounted(async () => {
+  try {
+    const cfg = await api("/api/v1/auth/config");
+    demoMode.value = !!cfg.demoMode;
+    if (demoMode.value) {
+      tab.value = "SMS";
+      account.value = "zhangwei";
+      password.value = "Admin@2026";
+    }
+  } catch {
+    demoMode.value = false;
+  }
+});
 
 async function doLogin(type) {
   try {

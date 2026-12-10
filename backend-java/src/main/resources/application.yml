@@ -22,5 +22,6 @@ mybatis-plus:
 
 app:
   demo-mode: ${APP_DEMO_MODE:false}
+  seed-password: ${APP_SEED_PASSWORD:Admin@2026}
   jwt-secret: ${MCP_JWT_SECRET:mcp-platform-local-dev-jwt-hs256-secret-key-v1}
   jwt-ttl-seconds: ${MCP_JWT_TTL_SECONDS:86400}

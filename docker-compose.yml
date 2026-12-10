@@ -34,6 +34,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-root}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-mcp_root_2026}
       APP_DEMO_MODE: ${APP_DEMO_MODE:-false}
+      APP_SEED_PASSWORD: ${APP_SEED_PASSWORD:-Admin@2026}
       MCP_JWT_SECRET: ${MCP_JWT_SECRET:-change-me-in-production-jwt-secret}
       MCP_CRYPTO_KEY: ${MCP_CRYPTO_KEY:-change-me-in-production-aes256-key}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
