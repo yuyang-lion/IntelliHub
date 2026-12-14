@@ -36,6 +36,7 @@
 # Docker Compose
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
+cp .env.example .env   # Задайте пароль БД и случайные ключи
 docker compose up -d --build
 # Откройте http://127.0.0.1:8080
 ```

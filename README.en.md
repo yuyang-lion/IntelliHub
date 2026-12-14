@@ -45,6 +45,7 @@
 ```bash
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
+cp .env.example .env   # Edit database password and random secrets
 docker compose up -d --build
 # Visit http://127.0.0.1:8080
 ```
