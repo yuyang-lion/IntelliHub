@@ -5,7 +5,7 @@
       <button class="btn btn-outline btn-sm" @click="router.push('/console/c07')">⚙ 自定义 BPMN 2.0 审批流程</button>
     </div>
 
-    <div style="display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start">
+    <div class="c04-split-grid">
       <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
         <strong style="font-size:14px">审批工单队列 ({{ orders.length }})</strong>
         <div v-for="o in orders" :key="o.orderNo" @click="selectOrder(o.orderNo)"

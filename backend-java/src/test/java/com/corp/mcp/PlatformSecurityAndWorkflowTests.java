@@ -5,9 +5,11 @@ import com.corp.mcp.mapper.IamSessionMapper;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.UserSessionContext;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -85,5 +87,26 @@ class PlatformSecurityAndWorkflowTests {
         assertNotNull(xml);
         assertTrue(xml.contains("ORG_ADMIN"), "Stage 1 should route to ORG_ADMIN");
         assertTrue(xml.contains("TECH_REVIEWER"), "Stage 2 should route to TECH_REVIEWER");
+    }
+
+    @Test
+    void bpmnEngineValidatesStandardXmlAndRejectsMalformedXml() {
+        BpmnWorkflowEngine engine = new BpmnWorkflowEngine(
+                null, null, null, null, null, null, new ObjectMapper());
+
+        Map<String, Object> ok = engine.validateXml(BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML, "GLOBAL");
+        assertEquals(Boolean.TRUE, ok.get("valid"), "Standard BPMN XML should pass validation");
+
+        Map<String, Object> bad = engine.validateXml("<definitions><process id=\"empty\"/></definitions>", "GLOBAL");
+        assertEquals(Boolean.FALSE, bad.get("valid"), "Empty BPMN process without Start/End/UserTask must fail");
+        assertFalse(((List<?>) bad.get("errors")).isEmpty());
+    }
+
+    @Test
+    void cryptoServiceHandlesEmptyAndPlaintextSafely() {
+        CryptoService crypto = new CryptoService();
+        assertEquals("", crypto.encryptSecret(""));
+        assertEquals("plain-unencrypted", crypto.decryptSecret("plain-unencrypted"));
+        assertFalse(crypto.isHashedPassword("12345678"));
     }
 }

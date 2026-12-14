@@ -66,7 +66,7 @@
         <button class="btn btn-primary" style="width:100%;padding:10px" @click="doLogin(tab)">登录进入平台</button>
         <div style="border-top:1px solid #f3f4f6;padding-top:10px">
           <div style="font-size:11px;color:#6b7280;margin-bottom:6px;text-align:center">快捷切换演示账号（验证多角色审批与 SOD 隔离）</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+          <div class="demo-login-grid">
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_zhangwei')">张伟 (超管)</button>
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_chengong')">陈工 (审核员)</button>
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_lina')">李娜 (提供者)</button>

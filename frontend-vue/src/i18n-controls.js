@@ -94,7 +94,51 @@ const DICT = {
   "委托设置": ["Delegation", "Делегирование", "代理承認設定", "위임 설정", "Vertretung"],
   "收起导航": ["Collapse Nav", "Свернуть меню", "ナビを閉じる", "메뉴 접기", "Menü einklappen"],
   "展开导航": ["Expand Nav", "Развернуть меню", "ナビを開く", "메뉴 펼치기", "Menü ausklappen"],
+  "+ 新建事项": ["+ New Request", "+ Новая заявка", "+ 新規申請", "+ 새 요청", "+ Neuer Antrag"],
   "+ 新建事项 +": ["+ New Request", "+ Новая заявка", "+ 新規申請", "+ 새 요청", "+ Neuer Antrag"],
+  "未读": ["Unread", "Непрочит.", "未読", "읽지 않음", "Ungelesen"],
+  "标题（已拼接单号）": ["Title (with Order No.)", "Заголовок (с № заявки)", "件名（申請番号付き）", "제목 (신청번호 포함)", "Titel (mit Antragsnr.)"],
+  "操作类型 / 当前节点": ["Type / Current Stage", "Тип / Текущий этап", "種別 / 現在ノード", "유형 / 현재 단계", "Typ / Aktuelle Stufe"],
+  "创建时间": ["Created At", "Создано", "作成日時", "생성 일시", "Erstellt am"],
+  "发起人": ["Initiator", "Инициатор", "申請者", "기안자", "Antragsteller"],
+  "审批人 / 快捷操作": ["Approver / Quick Actions", "Согласующий / Действия", "承認者 / クイック操作", "결재자 / 빠른 작업", "Prüfer / Schnellaktionen"],
+
+  // === Console C04 / C02 / Sidebar / Login / Categories ===
+  "审批与自动化连通性验证工作台": ["Approval & Connectivity Verification Workbench", "Центр согласований и проверки доступности", "承認・接続性自動検証ワークベンチ", "결재 및 자동 연결성 검증 워크벤치", "Freigabe- & Konnektivitäts-Workbench"],
+  "BPMN 2.0 实时审批进度": ["BPMN 2.0 Live Approval Progress", "Ход согласования BPMN 2.0", "BPMN 2.0 リアルタイム承認進捗", "BPMN 2.0 실시간 결재 진행", "BPMN 2.0 Live-Freigabestatus"],
+  "已通过": ["Approved", "Одобрено", "承認済", "승인됨", "Freigegeben"],
+  "当前待办": ["In Progress", "В работе", "処理中", "진행 중", "Offen"],
+  "已驳回": ["Rejected", "Отклонено", "却下済", "반려됨", "Abgelehnt"],
+  "工单号：": ["Order No.: ", "Заявка №: ", "申請番号：", "신청번호: ", "Antragsnr.: "],
+  "MCP编码：": ["MCP Code: ", "Код MCP: ", "MCPコード：", "MCP 코드: ", "MCP-Code: "],
+  "申请人：": ["Applicant: ", "Заявитель: ", "申請者：", "신청자: ", "Antragsteller: "],
+  "审批结论：": ["Decision: ", "Решение: ", "承認結果：", "결재 결론: ", "Entscheidung: "],
+  "MCP 服务生命周期管理": ["MCP Service Lifecycle Management", "Управление жизненным циклом MCP", "MCP サービスライフサイクル管理", "MCP 서비스 수명 주기 관리", "MCP-Service-Lifecycle-Verwaltung"],
+  "服务编码": ["Service Code", "Код сервиса", "サービスコード", "서비스 코드", "Service-Code"],
+  "MCP 服务名称": ["MCP Service Name", "Название MCP-сервиса", "MCP サービス名", "MCP 서비스명", "MCP-Servicename"],
+  "模式": ["Mode", "Режим", "モード", "모드", "Modus"],
+  "状态": ["Status", "Статус", "状態", "상태", "Status"],
+  "广场上架": ["Marketplace", "Публикация", "公開状態", "마켓 게시", "Marktplatz"],
+  "操作": ["Actions", "Действия", "操作", "작업", "Aktionen"],
+  "已上架": ["Listed", "Опубликован", "公開中", "게시됨", "Veröffentlicht"],
+  "未上架": ["Unlisted", "Снят", "未公開", "미게시", "Nicht gelistet"],
+  "企业手机号": ["Enterprise Mobile", "Корпоративный телефон", "企業携帯番号", "기업 휴대전화", "Diensttelefon"],
+  "短信验证码": ["SMS Code", "SMS-код", "SMS 認証コード", "SMS 인증번호", "SMS-Code"],
+  "4A 主账号 / 工号": ["4A Account / Employee ID", "Учетная запись 4A / ID", "4A アカウント / 社員番号", "4A 계정 / 사번", "4A-Konto / Personalnr."],
+  "登录密码": ["Password", "Пароль", "パスワード", "비밀번호", "Passwort"],
+  "快捷切换演示账号（验证多角色审批与 SOD 隔离）": ["Quick Demo Accounts (Test RBAC & SoD Isolation)", "Быстрые демо-аккаунты (проверка RBAC и SoD)", "デモアカウント切替（RBAC・SoD 検証用）", "데모 계정 빠른 전환 (RBAC 및 SoD 검증)", "Schnelle Demo-Konten (RBAC & SoD testen)"],
+  "已启用连续失败 5 次锁定 15 分钟与高危操作 MFA 二次核验": ["5-attempt 15m lockout & MFA for high-risk actions enabled", "Включена блокировка после 5 ошибок (15 мин) и MFA", "5回失敗で15分ロック＆高リスク操作 MFA 有効", "5회 실패 시 15분 잠금 및 고위험 MFA 적용", "15-Min.-Sperre nach 5 Fehlversuchen & MFA aktiv"],
+  "AI 智能与大模型": ["AI & LLMs", "ИИ и LLM", "AI・大規模モデル", "AI 및 LLM", "KI & LLMs"],
+  "安全与风控合规": ["Security & Compliance", "Безопасность и комплаенс", "セキュリティ・統制", "보안 및 컴플라이언스", "Sicherheit & Compliance"],
+  "智慧办公协同": ["Smart Office", "Умный офис", "スマートオフィス", "스마트 오피스", "Smart Office"],
+  "大数据与洞察": ["Big Data & BI", "Данные и BI", "ビッグデータ・BI", "빅데이터 및 BI", "Big Data & BI"],
+  "研发效能与 DevOps": ["DevOps & Engineering", "DevOps и разработка", "開発効率・DevOps", "개발 및 DevOps", "DevOps & Entwicklung"],
+  "客户服务与营销": ["Customer & Marketing", "Сервис и маркетинг", "顧客対応・マーケ", "고객 서비스·마케팅", "Kundenservice & Marketing"],
+  "财务与供应链": ["Finance & Supply Chain", "Финансы и логистика", "財務・サプライチェーン", "재무 및 공급망", "Finanzen & Lieferkette"],
+  "研发与编程辅助": ["Coding & Dev", "Разработка и код", "開発・コーディング", "개발 및 코딩 지원", "Entwicklung & Coding"],
+  "数据分析与可视化": ["Data & Visualization", "Аналитика данных", "データ分析・可視化", "데이터 분석·시각화", "Datenanalyse & BI"],
+  "安全合规与审计": ["Security & Audit", "Безопасность и аудит", "セキュリティ監査", "보안 감사", "Sicherheit & Audit"],
+  "企业办公与文档": ["Office & Docs", "Офис и документы", "オフィス・文書", "오피스 및 문서", "Büro & Dokumente"],
   "☰ 收起导航": ["☰ Collapse Nav", "☰ Свернуть меню", "☰ ナビを閉じる", "☰ 메뉴 접기", "☰ Menü einklappen"],
   "☰ 展开导航": ["☰ Expand Nav", "☰ Развернуть меню", "☰ ナビを開く", "☰ 메뉴 펼치기", "☰ Menü ausklappen"],
   // === ConsoleC09 Provider Names ===
@@ -303,6 +347,43 @@ const PATTERNS = [
     re: /^(.+) \(默认\)$/,
     fn: (m, i) => [`${m[1]} (Default)`, `${m[1]} (По умолч.)`, `${m[1]} (既定)`, `${m[1]} (기본)`, `${m[1]} (Standard)`][i],
   },
+  {
+    re: /^审批工单队列 \((\d+)\)$/,
+    fn: (m, i) => [`Approval Queue (${m[1]})`, `Очередь заявок (${m[1]})`, `承認キュー (${m[1]})`, `결재 대기열 (${m[1]})`, `Freigabe-Warteschlange (${m[1]})`][i],
+  },
+  {
+    re: /^审批流转轨迹 \((\d+)\)$/,
+    fn: (m, i) => [`Approval Timeline (${m[1]})`, `История согласования (${m[1]})`, `承認履歴 (${m[1]})`, `결재 이력 (${m[1]})`, `Freigabeverlauf (${m[1]})`][i],
+  },
+  {
+    re: /^每页 (\d+) 条，共 (\d+) 条（点击任意行打开流程表单详情）\s*·\s*第 (\d+) 页$/,
+    fn: (m, i) => [
+      `${m[1]} / page · ${m[2]} total (click any row for form details) · Page ${m[3]}`,
+      `${m[1]} на стр. · всего ${m[2]} (нажмите строку для деталей) · Стр. ${m[3]}`,
+      `${m[1]}件/頁 · 全${m[2]}件（行クリックで詳細表示） · ${m[3]}頁`,
+      `페이지당 ${m[1]}건 · 총 ${m[2]}건 (행 클릭 시 상세 보기) · ${m[3]}페이지`,
+      `${m[1]} / Seite · ${m[2]} gesamt (Zeile für Details klicken) · Seite ${m[3]}`,
+    ][i],
+  },
+  {
+    re: /^(.+)（点击切换账号）$/,
+    fn: (m, i) => [`${m[1]} (Click to switch)`, `${m[1]} (Сменить аккаунт)`, `${m[1]}（アカウント切替）`, `${m[1]} (계정 전환)`, `${m[1]} (Konto wechseln)`][i],
+  },
+  {
+    re: /^(?:(?:平台超管|机构管理员|密钥管理员|服务提供者|安全合规审核员|运维验证员|普通用户)(?:\s*·\s*)?)+$/,
+    fn: (m, i) => {
+      const roleMap = {
+        "平台超管": ["Platform Admin", "Суперадмин", "プラットフォーム管理者", "플랫폼 관리자", "Plattform-Admin"],
+        "机构管理员": ["Org Admin", "Админ орг.", "機関管理者", "기관 관리자", "Org-Admin"],
+        "密钥管理员": ["Key Admin", "Админ ключей", "鍵管理者", "키 관리자", "Schlüssel-Admin"],
+        "服务提供者": ["Provider", "Провайдер", "提供者", "제공자", "Anbieter"],
+        "安全合规审核员": ["Security Reviewer", "Аудитор ИБ", "セキュリティ審査官", "보안 검토자", "Sicherheitsprüfer"],
+        "运维验证员": ["Ops Verifier", "Инженер Ops", "運用検証者", "운영 검증자", "Ops-Prüfer"],
+        "普通用户": ["User", "Пользователь", "一般ユーザー", "일반 사용자", "Benutzer"],
+      };
+      return m[0].split(/\s*·\s*/).map((r) => (roleMap[r] ? roleMap[r][i] : r)).join(" · ");
+    },
+  },
 ];
 
 const ZH_RE = /[\u4e00-\u9fff]/;
@@ -395,11 +476,18 @@ function processControlElement(el, locale) {
     }
   }
 
-  if (tag === "BUTTON" || tag === "OPTION") {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = walker.nextNode())) {
-      processTextNode(n, locale);
+  if (tag === "BUTTON" || tag === "OPTION" || tag === "H1" || tag === "H2" || tag === "H3" || tag === "TH" || tag === "LABEL" || tag === "STRONG" || tag === "SPAN" || tag === "DIV") {
+    for (const child of el.childNodes) {
+      if (child.nodeType === 3) {
+        processTextNode(child, locale);
+      }
+    }
+    if (tag === "BUTTON" || tag === "OPTION") {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        processTextNode(n, locale);
+      }
     }
   }
 }
@@ -410,13 +498,13 @@ function sweepSubtree(root, locale) {
   try {
     if (root.nodeType === 1) {
       processControlElement(root, locale);
-      const controls = root.querySelectorAll("button, input[placeholder], textarea[placeholder], option, [data-placeholder]");
+      const controls = root.querySelectorAll("button, input[placeholder], textarea[placeholder], option, [data-placeholder], h1, h2, h3, th, label, strong, span, div");
       for (const el of controls) {
+        if (el.closest("pre, code, script, style, .ih-lang-wrap")) continue;
         processControlElement(el, locale);
       }
     } else if (root.nodeType === 3 && root.parentElement) {
-      const btnOrOpt = root.parentElement.closest("button, option");
-      if (btnOrOpt && !btnOrOpt.closest(".ih-lang-wrap")) {
+      if (!root.parentElement.closest("pre, code, script, style, .ih-lang-wrap")) {
         processTextNode(root, locale);
       }
     }

@@ -1,23 +1,31 @@
 package com.corp.mcp;
 
 import com.corp.mcp.config.I18nConfig;
+import com.corp.mcp.config.I18nResponseBodyAdvice;
 import com.corp.mcp.service.I18nService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class I18nServiceTests {
     private I18nService i18n;
+    private I18nResponseBodyAdvice advice;
 
     @BeforeEach
     void setUp() {
         I18nConfig config = new I18nConfig();
         i18n = new I18nService(config.messageSource());
+        advice = new I18nResponseBodyAdvice(i18n);
     }
 
     @Test
@@ -44,6 +52,25 @@ class I18nServiceTests {
                 i18n.localizeMessage(Locale.ENGLISH, "应用 APP-001 创建成功"));
         assertTrue(i18n.localizeMessage(Locale.ENGLISH, "RBAC 拦截：无权创建应用").contains("RBAC"));
         assertEquals("服务不存在", i18n.localizeMessage(Locale.SIMPLIFIED_CHINESE, "服务不存在"));
+    }
+
+    @Test
+    void responseBodyAdviceTranslatesImmutableControllerMapsSafely() {
+        Map<String, Object> body = Map.of("error", "NOT_FOUND", "message", "服务不存在");
+
+        MockHttpServletRequest deReq = new MockHttpServletRequest();
+        deReq.addHeader("Accept-Language", "de-DE");
+        Object deResult = advice.beforeBodyWrite(
+                body, null, MediaType.APPLICATION_JSON, null, new ServletServerHttpRequest(deReq), null);
+        Map<?, ?> deMap = assertInstanceOf(Map.class, deResult);
+        assertEquals("Dienst nicht gefunden", deMap.get("message"));
+        assertEquals("NOT_FOUND", deMap.get("error"));
+
+        MockHttpServletRequest zhReq = new MockHttpServletRequest();
+        zhReq.addHeader("Accept-Language", "zh-CN");
+        Object zhResult = advice.beforeBodyWrite(
+                body, null, MediaType.APPLICATION_JSON, null, new ServletServerHttpRequest(zhReq), null);
+        assertSame(body, zhResult, "Chinese requests should return original map without copying");
     }
 
     private void assertLocale(String acceptLang, String expectedLang) {
