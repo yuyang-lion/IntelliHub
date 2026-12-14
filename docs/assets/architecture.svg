@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="IntelliHub v4.0 Full-Stack Architecture">
+  <defs>
+    <!-- Background & Ambient Glows -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060B18" />
+      <stop offset="50%" stop-color="#0B1328" />
+      <stop offset="100%" stop-color="#070D1D" />
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="22%" cy="6%" r="52%">
+      <stop offset="0%" stop-color="#1677FF" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#1677FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="82%" cy="14%" r="48%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="50%" cy="98%" r="45%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle Dot Grid -->
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94A3B8" fill-opacity="0.12" />
+    </pattern>
+
+    <!-- Brand & Layer Gradients -->
+    <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <linearGradient id="gwBorder" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#8B5CF6" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0.85" />
+    </linearGradient>
+    <linearGradient id="cardFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#15203B" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0.96" />
+    </linearGradient>
+    <linearGradient id="gwCardFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#172A54" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#0F1D3D" stop-opacity="0.98" />
+    </linearGradient>
+
+    <!-- Arrow Markers -->
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#60A5FA" />
+    </marker>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22D3EE" />
+    </marker>
+    <marker id="arrViolet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#A78BFA" />
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34D399" />
+    </marker>
+
+    <style>
+      .f-sans { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", Roboto, sans-serif; }
+      .f-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .tier-lbl { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; fill: #94A3B8; }
+      .node-t { font-size: 13.5px; font-weight: 700; fill: #F8FAFC; }
+      .node-s { font-size: 11px; fill: #94A3B8; }
+      .flow-lbl { font-size: 10.5px; font-weight: 600; fill: #93C5FD; }
+    </style>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect x="1" y="1" width="1278" height="858" rx="20" fill="url(#bgGrad)" stroke="#1E293B" stroke-width="2" />
+  <rect x="1" y="1" width="1278" height="858" rx="20" fill="url(#dotGrid)" />
+  <rect x="1" y="1" width="1278" height="858" rx="20" fill="url(#glowBlue)" />
+  <rect x="1" y="1" width="1278" height="858" rx="20" fill="url(#glowViolet)" />
+  <rect x="1" y="1" width="1278" height="858" rx="20" fill="url(#glowGreen)" />
+
+  <!-- ==================== HEADER ==================== -->
+  <g class="f-sans">
+    <rect x="32" y="24" width="42" height="42" rx="11" fill="url(#logoGrad)" />
+    <text x="53" y="52" text-anchor="middle" font-size="21" font-weight="800" fill="#FFFFFF">枢</text>
+    <text x="88" y="42" font-size="20" font-weight="800" fill="#F8FAFC">IntelliHub · 智枢 v4.0</text>
+    <text x="88" y="61" font-size="12" fill="#94A3B8">Enterprise MCP &amp; Skill Governance Platform · Full-Stack Architecture</text>
+
+    <!-- Right Status Pills -->
+    <g transform="translate(658, 30)">
+      <rect x="0" y="0" width="138" height="28" rx="14" fill="#0F172A" stroke="#1E3A8A" stroke-width="1" />
+      <circle cx="14" cy="14" r="4" fill="#3B82F6" />
+      <text x="25" y="18" class="f-mono" font-size="11" fill="#BFDBFE">Single-Port :8080</text>
+
+      <rect x="148" y="0" width="136" height="28" rx="14" fill="#0F172A" stroke="#4C1D95" stroke-width="1" />
+      <circle cx="162" cy="14" r="4" fill="#A78BFA" />
+      <text x="173" y="18" class="f-mono" font-size="11" fill="#DDD6FE">6 Languages i18n</text>
+
+      <rect x="294" y="0" width="152" height="28" rx="14" fill="#0F172A" stroke="#155E75" stroke-width="1" />
+      <circle cx="308" cy="14" r="4" fill="#22D3EE" />
+      <text x="319" y="18" class="f-mono" font-size="11" fill="#CFFAFE">Zero-Trust JWT/OBO</text>
+
+      <rect x="456" y="0" width="134" height="28" rx="14" fill="#0F172A" stroke="#065F46" stroke-width="1" />
+      <circle cx="470" cy="14" r="4" fill="#34D399" />
+      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 26 Tables</text>
+    </g>
+  </g>
+  <line x1="32" y1="82" x2="1248" y2="82" stroke="#1E293B" stroke-width="1" />
+
+  <!-- ==================== TIER 01: CLIENTS & ECOSYSTEM ==================== -->
+  <g class="f-sans" transform="translate(32, 98)">
+    <rect x="0" y="0" width="1216" height="110" rx="14" fill="#0D162C" fill-opacity="0.72" stroke="#1E3A5F" stroke-width="1" />
+    <rect x="14" y="12" width="28" height="20" rx="5" fill="#0284C7" />
+    <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">01</text>
+    <text x="52" y="26" class="tier-lbl">接入端、外部生态与 CI/CD · CLIENTS, UPSTREAM &amp; AUTOMATION</text>
+
+    <!-- 5 Cards (width=224, gap=14) -->
+    <g transform="translate(14, 42)">
+      <rect x="0" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#233863" />
+      <text x="14" y="23" class="node-t">🌐 企业 Web 浏览器</text>
+      <text x="14" y="41" class="node-s">门户广场 · 管控台 · 6 国语言</text>
+
+      <rect x="240" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#233863" />
+      <text x="254" y="23" class="node-t">💻 AI IDE &amp; Agent</text>
+      <text x="254" y="41" class="node-s">Cursor · Claude Code · Antigravity</text>
+
+      <rect x="480" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#233863" />
+      <text x="494" y="23" class="node-t">🔐 企业 4A / SSO</text>
+      <text x="494" y="41" class="node-s">OIDC · 短信 OTP · 账密安全基线</text>
+
+      <rect x="720" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#233863" />
+      <text x="734" y="23" class="node-t">☁️ 上游 MCP / LLM / Webhook</text>
+      <text x="734" y="41" class="node-s">业务 REST · 多供应商大模型 · 通知</text>
+
+      <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4D40" />
+      <text x="974" y="23" class="node-t">🧪 GitHub Actions CI</text>
+      <text x="974" y="41" class="node-s">Vite · 12 单测 · i18n · Compose 校验</text>
+    </g>
+  </g>
+
+  <!-- Connectors 01 -> 02 & 03 -->
+  <g stroke-width="1.8" fill="none">
+    <path d="M 159 208 L 159 238" stroke="#38BDF8" marker-end="url(#arrCyan)" />
+    <rect x="170" y="213" width="88" height="18" rx="9" fill="#0B1328" stroke="#1E3A5F" />
+    <text x="214" y="226" text-anchor="middle" class="f-mono flow-lbl">HTTPS / SPA</text>
+
+    <path d="M 399 208 L 399 238" stroke="#60A5FA" marker-end="url(#arrBlue)" />
+    <rect x="410" y="213" width="124" height="18" rx="9" fill="#0B1328" stroke="#1E3A5F" />
+    <text x="472" y="226" text-anchor="middle" class="f-mono flow-lbl">JSON-RPC 2.0 / Skill</text>
+
+    <path d="M 639 208 L 639 238" stroke="#60A5FA" marker-end="url(#arrBlue)" />
+    <path d="M 879 208 L 879 238" stroke="#A78BFA" stroke-dasharray="4 4" marker-end="url(#arrViolet)" />
+    <path d="M 1119 208 L 1119 238" stroke="#34D399" stroke-dasharray="4 4" marker-end="url(#arrGreen)" />
+  </g>
+
+  <!-- ==================== TIER 02: FRONTEND SPA ==================== -->
+  <g class="f-sans" transform="translate(32, 244)">
+    <rect x="0" y="0" width="1216" height="110" rx="14" fill="#0B192E" fill-opacity="0.76" stroke="#155E75" stroke-width="1" />
+    <rect x="14" y="12" width="28" height="20" rx="5" fill="#0891B2" />
+    <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">02</text>
+    <text x="52" y="26" class="tier-lbl">前端呈现层 · VUE 3.5 + VITE 6 + BPMN-JS + 6 国语言 (EMBEDDED IN JAR)</text>
+
+    <!-- 6 Cards (width=188, gap=12) -->
+    <g transform="translate(14, 42)">
+      <rect x="0" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
+      <text x="12" y="23" class="node-t">🏪 门户广场 P01–P05</text>
+      <text x="12" y="41" class="node-s">MCP 发现 · 试用 · 凭证轮换</text>
+
+      <rect x="200" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
+      <text x="212" y="23" class="node-t">🧩 Skill 广场 S01–S02</text>
+      <text x="212" y="41" class="node-s">SKILL.md 目录树 · 一键安装</text>
+
+      <rect x="400" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
+      <text x="412" y="23" class="node-t">🤖 AI 实验场 P04</text>
+      <text x="412" y="41" class="node-s">Skill + MCP 双引擎 · HITL</text>
+
+      <rect x="600" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
+      <text x="612" y="23" class="node-t">📋 流程中心 P06</text>
+      <text x="612" y="41" class="node-s">待办 · 转办 · 抄送 · 委派</text>
+
+      <rect x="800" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
+      <text x="812" y="23" class="node-t">⚙️ 管控中心 I01–C09</text>
+      <text x="812" y="41" class="node-s">IAM · BPMN 设计器 · 模型配置</text>
+
+      <rect x="1000" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#2E4C80" />
+      <text x="1012" y="23" class="node-t">🌐 6 国语言引擎</text>
+      <text x="1012" y="41" class="node-s">方案 A 地球浮层 · rAF 批处理</text>
+    </g>
+  </g>
+
+  <!-- Connectors 02 -> 03 -->
+  <g stroke-width="1.8" fill="none">
+    <path d="M 190 354 L 190 384" stroke="#60A5FA" marker-end="url(#arrBlue)" />
+    <path d="M 490 354 L 490 384" stroke="#60A5FA" marker-end="url(#arrBlue)" />
+    <rect x="502" y="359" width="212" height="18" rx="9" fill="#0B1328" stroke="#1E3A8A" />
+    <text x="608" y="372" text-anchor="middle" class="f-mono flow-lbl">Authorization: Bearer + Accept-Language</text>
+    <path d="M 790 354 L 790 384" stroke="#60A5FA" marker-end="url(#arrBlue)" />
+    <path d="M 1090 354 L 1090 384" stroke="#22D3EE" marker-end="url(#arrCyan)" />
+  </g>
+
+  <!-- ==================== TIER 03: ZERO-TRUST GATEWAY (HIGHLIGHTED CORE) ==================== -->
+  <g class="f-sans" transform="translate(32, 390)">
+    <rect x="0" y="0" width="1216" height="114" rx="14" fill="#0D1D40" fill-opacity="0.88" stroke="url(#gwBorder)" stroke-width="1.6" />
+    <rect x="14" y="12" width="28" height="20" rx="5" fill="#1677FF" />
+    <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">03</text>
+    <text x="52" y="26" class="tier-lbl" fill="#BFDBFE">统一接入与零信任安全网关 · SPRING BOOT 3.3.5 SINGLE-PORT (:8080)</text>
+
+    <!-- 4 Wide Core Cards (width=286, gap=14) -->
+    <g transform="translate(14, 44)">
+      <rect x="0" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#2563EB" />
+      <text x="14" y="24" class="node-t">🧭 SpaForwardController</text>
+      <text x="14" y="42" class="node-s">单端口 SPA 路由转发 · no-store 禁缓存</text>
+
+      <rect x="300" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#3B82F6" />
+      <text x="314" y="24" class="node-t">🔒 AuthSessionFilter</text>
+      <text x="314" y="42" class="node-s">严格 JWT Bearer · JTI 吊销 · 冻结即时踢线</text>
+
+      <rect x="600" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#6366F1" />
+      <text x="614" y="24" class="node-t">🗣️ I18nResponseBodyAdvice</text>
+      <text x="614" y="42" class="node-s">全局切面拦截 8 控制器 · 6 语种自动本地化</text>
+
+      <rect x="900" y="0" width="288" height="56" rx="10" fill="url(#gwCardFill)" stroke="#06B6D4" />
+      <text x="914" y="24" class="node-t">⚡ MCP Streamable HTTP 网关</text>
+      <text x="914" y="42" class="node-s">/mcp/v1/{code} · OBO 隔离 · 24h 双活密钥</text>
+    </g>
+  </g>
+
+  <!-- Connectors 03 -> 04 -->
+  <g stroke-width="1.8" fill="none">
+    <path d="M 190 504 L 190 534" stroke="#A78BFA" marker-end="url(#arrViolet)" />
+    <path d="M 490 504 L 490 534" stroke="#A78BFA" marker-end="url(#arrViolet)" />
+    <rect x="515" y="509" width="186" height="18" rx="9" fill="#0B1328" stroke="#4C1D95" />
+    <text x="608" y="522" text-anchor="middle" class="f-mono" font-size="10.5" font-weight="600" fill="#DDD6FE">RBAC · SoD · BPMN · AES-256</text>
+    <path d="M 790 504 L 790 534" stroke="#A78BFA" marker-end="url(#arrViolet)" />
+    <path d="M 1090 504 L 1090 534" stroke="#A78BFA" marker-end="url(#arrViolet)" />
+  </g>
+
+  <!-- ==================== TIER 04: DOMAIN CONTROLLERS & ENGINES ==================== -->
+  <g class="f-sans" transform="translate(32, 540)">
+    <rect x="0" y="0" width="1216" height="110" rx="14" fill="#13122E" fill-opacity="0.78" stroke="#4C1D95" stroke-width="1" />
+    <rect x="14" y="12" width="28" height="20" rx="5" fill="#7C3AED" />
+    <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">04</text>
+    <text x="52" y="26" class="tier-lbl">核心业务控制器与领域引擎 · JAVA 17 SERVICES</text>
+
+    <!-- 5 Cards (width=226, gap=14) -->
+    <g transform="translate(14, 42)">
+      <rect x="0" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
+      <text x="14" y="23" class="node-t">📦 8 大 REST Controllers</text>
+      <text x="14" y="41" class="node-s">Portal · Skills · Process · IAM · Model</text>
+
+      <rect x="240" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
+      <text x="254" y="23" class="node-t">🔄 BpmnWorkflowEngine</text>
+      <text x="254" y="41" class="node-s">BPMN 2.0 XML · SoD · 终审自动上架</text>
+
+      <rect x="480" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
+      <text x="494" y="23" class="node-t">🗝 CryptoService &amp; Session</text>
+      <text x="494" y="41" class="node-s">PBKDF2-SHA256 · AES-256-GCM · JWT</text>
+
+      <rect x="720" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
+      <text x="734" y="23" class="node-t">📚 I18nService &amp; 资源包</text>
+      <text x="734" y="41" class="node-s">7 份 messages*.properties · 参数模板</text>
+
+      <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
+      <text x="974" y="23" class="node-t">🔔 NotificationService</text>
+      <text x="974" y="41" class="node-s">站内实时提醒 · 企业 Webhook 催办</text>
+    </g>
+  </g>
+
+  <!-- Connectors 04 -> 05 -->
+  <g stroke-width="1.8" fill="none">
+    <path d="M 159 650 L 159 680" stroke="#34D399" marker-end="url(#arrGreen)" />
+    <path d="M 399 650 L 399 680" stroke="#34D399" marker-end="url(#arrGreen)" />
+    <path d="M 639 650 L 639 680" stroke="#34D399" marker-end="url(#arrGreen)" />
+    <rect x="652" y="655" width="166" height="18" rx="9" fill="#0B1328" stroke="#065F46" />
+    <text x="735" y="668" text-anchor="middle" class="f-mono" font-size="10.5" font-weight="600" fill="#A7F3D0">MyBatis-Plus · JDBC</text>
+    <path d="M 879 650 L 879 680" stroke="#34D399" marker-end="url(#arrGreen)" />
+    <path d="M 1119 650 L 1119 680" stroke="#34D399" stroke-dasharray="4 4" marker-end="url(#arrGreen)" />
+  </g>
+
+  <!-- ==================== TIER 05: PERSISTENCE & DELIVERY ==================== -->
+  <g class="f-sans" transform="translate(32, 686)">
+    <rect x="0" y="0" width="1216" height="114" rx="14" fill="#091C1E" fill-opacity="0.78" stroke="#065F46" stroke-width="1" />
+    <rect x="14" y="12" width="28" height="20" rx="5" fill="#10B981" />
+    <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">05</text>
+    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 26 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
+
+    <!-- 5 Cards (width=226, gap=14) -->
+    <g transform="translate(14, 42)">
+      <rect x="0" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
+      <text x="14" y="23" class="node-t">🗄 IAM 身份域 (9 表)</text>
+      <text x="14" y="42" class="node-s">user · org · role · sod · session</text>
+
+      <rect x="240" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
+      <text x="254" y="23" class="node-t">🗄 MCP 治理域 (7 表)</text>
+      <text x="254" y="42" class="node-s">service · subscription · order · audit</text>
+
+      <rect x="480" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
+      <text x="494" y="23" class="node-t">🗄 Skill &amp; 模型域 (4 表)</text>
+      <text x="494" y="42" class="node-s">skill_asset · install · llm_config</text>
+
+      <rect x="720" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
+      <text x="734" y="23" class="node-t">🗄 流程 &amp; 通知域 (6 表)</text>
+      <text x="734" y="42" class="node-s">wf_def · instance · delegation · notif</text>
+
+      <rect x="960" y="0" width="228" height="56" rx="10" fill="url(#cardFill)" stroke="#155E75" />
+      <text x="974" y="23" class="node-t">📦 单端口 Fat JAR &amp; Docker</text>
+      <text x="974" y="42" class="node-s">intellihub-backend-4.0.0.jar · Compose</text>
+    </g>
+  </g>
+
+  <!-- Footer -->
+  <g class="f-mono" font-size="11" fill="#64748B">
+    <text x="36" y="832">github.com/yuyang-lion/IntelliHub · AGPL-3.0-only</text>
+    <text x="1244" y="832" text-anchor="end">Interactive Live Diagram → yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html</text>
+  </g>
+</svg>

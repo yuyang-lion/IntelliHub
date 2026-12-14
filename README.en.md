@@ -32,6 +32,14 @@
 - **Enterprise IAM & Full Audit Trail**: Strict JWT Bearer filter (`AuthSessionFilter`), instant session revocation on account lock/close, TraceID/MessageID lineage, and CSV audit export.
 - **6-Language Internationalization**: Built-in live switching across Chinese, English, Russian, Japanese, Korean, and German.
 
+## Full-Stack System Architecture
+
+<p align="center">
+  <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.0 Full-Stack Architecture" width="100%" />
+  </a>
+</p>
+
 ## Documentation & Interactive Assets (v4.0)
 
 | Asset | Description | Link |
