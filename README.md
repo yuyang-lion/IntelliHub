@@ -29,7 +29,7 @@
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub 智枢 v4.0 全栈系统架构图" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub 智枢 v4.0 全栈系统架构图" width="100%" />
   </a>
 </p>
 

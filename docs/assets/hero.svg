@@ -1,0 +1,304 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <!-- Deep Obsidian Space Canvas -->
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#030712" />
+      <stop offset="50%" stop-color="#071028" />
+      <stop offset="100%" stop-color="#040817" />
+    </linearGradient>
+
+    <!-- Volumetric Aurora Glows -->
+    <radialGradient id="auroraCenter" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#7C3AED" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#030712" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="auroraTopLeft" cx="18%" cy="12%" r="42%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="auroraTopRight" cx="84%" cy="16%" r="42%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Metallic Typography Gradients -->
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+    <linearGradient id="verGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#A78BFA" />
+    </linearGradient>
+
+    <!-- Glassmorphic Card Surfaces -->
+    <linearGradient id="glassCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#162344" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#0B1329" stop-opacity="0.94" />
+    </linearGradient>
+    <linearGradient id="hubCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#182C5C" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#111F44" stop-opacity="0.97" />
+      <stop offset="100%" stop-color="#0C1633" stop-opacity="0.98" />
+    </linearGradient>
+    <linearGradient id="hubStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#6366F1" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0.95" />
+    </linearGradient>
+    <linearGradient id="specularTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Fiber Optic Gradients -->
+    <linearGradient id="fiberCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.4" />
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="1" />
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0.9" />
+    </linearGradient>
+    <linearGradient id="fiberViolet" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#A78BFA" stop-opacity="1" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.85" />
+    </linearGradient>
+
+    <!-- Soft Glow Filters -->
+    <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glowLine" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="cardShadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.55" />
+    </filter>
+
+    <!-- Perspective Grid Fade Mask -->
+    <linearGradient id="gridFade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06" />
+    </linearGradient>
+    <mask id="floorMask">
+      <rect x="0" y="480" width="1600" height="420" fill="url(#gridFade)" />
+    </mask>
+
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- 1. Canvas & Volumetric Lighting -->
+  <rect width="1600" height="900" fill="url(#bg)" />
+  <rect width="1600" height="900" fill="url(#auroraTopLeft)" />
+  <rect width="1600" height="900" fill="url(#auroraTopRight)" />
+  <rect width="1600" height="900" fill="url(#auroraCenter)" />
+
+  <!-- Subtle 3D Perspective Floor Grid -->
+  <g mask="url(#floorMask)" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1">
+    <!-- Horizontal depth lines -->
+    <line x1="0" y1="540" x2="1600" y2="540" />
+    <line x1="0" y1="585" x2="1600" y2="585" />
+    <line x1="0" y1="640" x2="1600" y2="640" />
+    <line x1="0" y1="708" x2="1600" y2="708" />
+    <line x1="0" y1="790" x2="1600" y2="790" />
+    <line x1="0" y1="885" x2="1600" y2="885" />
+    <!-- Radiating perspective lines from center horizon (800, 460) -->
+    <line x1="800" y1="460" x2="-300" y2="900" />
+    <line x1="800" y1="460" x2="-60" y2="900" />
+    <line x1="800" y1="460" x2="180" y2="900" />
+    <line x1="800" y1="460" x2="400" y2="900" />
+    <line x1="800" y1="460" x2="600" y2="900" />
+    <line x1="800" y1="460" x2="800" y2="900" />
+    <line x1="800" y1="460" x2="1000" y2="900" />
+    <line x1="800" y1="460" x2="1200" y2="900" />
+    <line x1="800" y1="460" x2="1420" y2="900" />
+    <line x1="800" y1="460" x2="1660" y2="900" />
+    <line x1="800" y1="460" x2="1900" y2="900" />
+  </g>
+
+  <!-- Ambient Concentric Orbital Rings behind Center Hub -->
+  <g fill="none" transform="translate(800, 485)">
+    <circle r="290" stroke="#3B82F6" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="6 10" />
+    <circle r="235" stroke="#8B5CF6" stroke-opacity="0.16" stroke-width="1.2" />
+    <circle r="185" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 6" />
+  </g>
+
+  <!-- 2. Top Hero Header -->
+  <g class="sans" text-anchor="middle">
+    <!-- Release Pill -->
+    <rect x="652" y="54" width="296" height="32" rx="16" fill="#0F1B38" fill-opacity="0.88" stroke="#2563EB" stroke-opacity="0.55" stroke-width="1.2" />
+    <circle cx="676" cy="70" r="4.5" fill="#34D399" filter="url(#glowLine)" />
+    <text x="808" y="74.5" class="mono" font-size="12.5" font-weight="700" letter-spacing="0.09em" fill="#BFDBFE">OPEN SOURCE · V4.0 RELEASE</text>
+
+    <!-- Main Brand Title -->
+    <text x="800" y="154" font-size="66" font-weight="800" letter-spacing="-0.025em">
+      <tspan fill="url(#titleGrad)">IntelliHub </tspan>
+      <tspan fill="url(#verGrad)">v4.0</tspan>
+    </text>
+
+    <!-- Refined Subtitle -->
+    <text x="800" y="198" font-size="22" font-weight="500" fill="#94A3B8" letter-spacing="0.01em">
+      Enterprise MCP &amp; AI Skill Governance Platform
+    </text>
+  </g>
+
+  <!-- 3. Luminous Fiber-Optic Data Pathways (Left -> Center -> Right) -->
+  <g fill="none" stroke-linecap="round">
+    <!-- Left Top -> Center Hub -->
+    <path d="M 412 375 C 485 375, 495 455, 565 455" stroke="url(#fiberCyan)" stroke-width="6" stroke-opacity="0.22" filter="url(#glowLine)" />
+    <path d="M 412 375 C 485 375, 495 455, 565 455" stroke="url(#fiberCyan)" stroke-width="2.4" />
+    <!-- Left Bottom -> Center Hub -->
+    <path d="M 412 565 C 485 565, 495 505, 565 505" stroke="url(#fiberCyan)" stroke-width="6" stroke-opacity="0.22" filter="url(#glowLine)" />
+    <path d="M 412 565 C 485 565, 495 505, 565 505" stroke="url(#fiberCyan)" stroke-width="2.4" />
+
+    <!-- Center Hub -> Right Top -->
+    <path d="M 1035 455 C 1105 455, 1115 375, 1188 375" stroke="url(#fiberViolet)" stroke-width="6" stroke-opacity="0.22" filter="url(#glowLine)" />
+    <path d="M 1035 455 C 1105 455, 1115 375, 1188 375" stroke="url(#fiberViolet)" stroke-width="2.4" />
+    <!-- Center Hub -> Right Bottom -->
+    <path d="M 1035 505 C 1105 505, 1115 565, 1188 565" stroke="url(#fiberViolet)" stroke-width="6" stroke-opacity="0.22" filter="url(#glowLine)" />
+    <path d="M 1035 505 C 1105 505, 1115 565, 1188 565" stroke="url(#fiberViolet)" stroke-width="2.4" />
+
+    <!-- Glowing Energy Particles on Paths -->
+    <circle cx="488" cy="415" r="5" fill="#38BDF8" filter="url(#glowLine)" />
+    <circle cx="488" cy="535" r="5" fill="#60A5FA" filter="url(#glowLine)" />
+    <circle cx="1112" cy="415" r="5" fill="#A78BFA" filter="url(#glowLine)" />
+    <circle cx="1112" cy="535" r="5" fill="#34D399" filter="url(#glowLine)" />
+  </g>
+
+  <!-- 4. Left Column: Client Entry Cards -->
+  <g class="sans" filter="url(#cardShadow)">
+    <!-- Card L1: AI IDEs & Agents -->
+    <g transform="translate(88, 305)">
+      <rect width="324" height="140" rx="20" fill="url(#glassCard)" stroke="#233B6E" stroke-width="1.3" />
+      <line x1="28" y1="1" x2="296" y2="1" stroke="url(#specularTop)" stroke-width="1.5" />
+      <rect x="0" y="28" width="4" height="84" rx="2" fill="#22D3EE" />
+      <rect x="24" y="26" width="44" height="44" rx="12" fill="#0E2544" stroke="#22D3EE" stroke-opacity="0.45" />
+      <text x="46" y="55" text-anchor="middle" font-size="22">💻</text>
+      <text x="82" y="47" font-size="19" font-weight="700" fill="#F8FAFC">AI IDEs &amp; Agents</text>
+      <text x="82" y="70" font-size="13.5" fill="#94A3B8">Cursor · Claude Code · Antigravity</text>
+      <rect x="24" y="92" width="134" height="26" rx="13" fill="#0B1933" stroke="#1E40AF" stroke-opacity="0.6" />
+      <text x="91" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#7DD3FC">JSON-RPC 2.0</text>
+      <rect x="168" y="92" width="132" height="26" rx="13" fill="#0B1933" stroke="#155E75" stroke-opacity="0.6" />
+      <text x="234" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#67E8F9">1-Click Skills</text>
+    </g>
+
+    <!-- Card L2: Enterprise Web Portal -->
+    <g transform="translate(88, 495)">
+      <rect width="324" height="140" rx="20" fill="url(#glassCard)" stroke="#233B6E" stroke-width="1.3" />
+      <line x1="28" y1="1" x2="296" y2="1" stroke="url(#specularTop)" stroke-width="1.5" />
+      <rect x="0" y="28" width="4" height="84" rx="2" fill="#3B82F6" />
+      <rect x="24" y="26" width="44" height="44" rx="12" fill="#0E2544" stroke="#3B82F6" stroke-opacity="0.45" />
+      <text x="46" y="55" text-anchor="middle" font-size="22">🌐</text>
+      <text x="82" y="47" font-size="19" font-weight="700" fill="#F8FAFC">Enterprise Portal</text>
+      <text x="82" y="70" font-size="13.5" fill="#94A3B8">Marketplace · Console · Inbox</text>
+      <rect x="24" y="92" width="136" height="26" rx="13" fill="#0B1933" stroke="#1D4ED8" stroke-opacity="0.6" />
+      <text x="92" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#93C5FD">6 Languages UI</text>
+      <rect x="170" y="92" width="130" height="26" rx="13" fill="#0B1933" stroke="#4338CA" stroke-opacity="0.6" />
+      <text x="235" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#C4B5FD">Vue 3 + Vite 6</text>
+    </g>
+  </g>
+
+  <!-- 5. Center Hero Hub: Zero-Trust MCP Gateway -->
+  <g class="sans" filter="url(#cardShadow)">
+    <g transform="translate(565, 290)">
+      <!-- Subtle outer bloom -->
+      <rect x="-4" y="-4" width="478" height="388" rx="30" fill="none" stroke="url(#hubStroke)" stroke-width="2" stroke-opacity="0.35" filter="url(#glowSoft)" />
+      <!-- Main frosted glass hub -->
+      <rect width="470" height="380" rx="26" fill="url(#hubCard)" stroke="url(#hubStroke)" stroke-width="2" />
+      <line x1="44" y1="1.5" x2="426" y2="1.5" stroke="url(#specularTop)" stroke-width="2" />
+
+      <!-- Glowing Emblem -->
+      <rect x="197" y="28" width="76" height="76" rx="20" fill="url(#verGrad)" filter="url(#glowSoft)" />
+      <text x="235" y="78" text-anchor="middle" font-size="38" font-weight="800" fill="#FFFFFF">⚡</text>
+
+      <!-- Hub Title & Protocol Badge -->
+      <text x="235" y="142" text-anchor="middle" font-size="28" font-weight="800" fill="#FFFFFF" letter-spacing="-0.015em">Zero-Trust MCP Gateway</text>
+      <rect x="103" y="156" width="264" height="30" rx="15" fill="#091533" stroke="#3B82F6" stroke-opacity="0.65" />
+      <text x="235" y="176" text-anchor="middle" class="mono" font-size="12.5" font-weight="600" fill="#93C5FD">Single-Port :8080 · JWT + OBO</text>
+
+      <!-- 2x2 Feature Modules Inside Core Hub -->
+      <g transform="translate(24, 206)">
+        <!-- M1 -->
+        <rect x="0" y="0" width="204" height="68" rx="14" fill="#0C1938" stroke="#1E3A8A" />
+        <text x="16" y="28" font-size="14.5" font-weight="700" fill="#F8FAFC">🗝 24h Key Rotation</text>
+        <text x="16" y="49" font-size="12" fill="#94A3B8">Dual-active zero-downtime</text>
+
+        <!-- M2 -->
+        <rect x="218" y="0" width="204" height="68" rx="14" fill="#0C1938" stroke="#155E75" />
+        <text x="234" y="28" font-size="14.5" font-weight="700" fill="#F8FAFC">🧩 SKILL.md Hub</text>
+        <text x="234" y="49" font-size="12" fill="#94A3B8">Prompt &amp; AST scan guard</text>
+
+        <!-- M3 -->
+        <rect x="0" y="80" width="204" height="68" rx="14" fill="#0C1938" stroke="#4C1D95" />
+        <text x="16" y="108" font-size="14.5" font-weight="700" fill="#F8FAFC">🔄 BPMN 2.0 &amp; SoD</text>
+        <text x="16" y="129" font-size="12" fill="#94A3B8">Visual workflow &amp; auto-publish</text>
+
+        <!-- M4 -->
+        <rect x="218" y="80" width="204" height="68" rx="14" fill="#0C1938" stroke="#065F46" />
+        <text x="234" y="108" font-size="14.5" font-weight="700" fill="#F8FAFC">🤖 HITL Playground</text>
+        <text x="234" y="129" font-size="12" fill="#94A3B8">Skills + MCP human approval</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- 6. Right Column: Upstream & Storage Cards -->
+  <g class="sans" filter="url(#cardShadow)">
+    <!-- Card R1: Upstream MCP & LLMs -->
+    <g transform="translate(1188, 305)">
+      <rect width="324" height="140" rx="20" fill="url(#glassCard)" stroke="#3B2A6E" stroke-width="1.3" />
+      <line x1="28" y1="1" x2="296" y2="1" stroke="url(#specularTop)" stroke-width="1.5" />
+      <rect x="320" y="28" width="4" height="84" rx="2" fill="#A78BFA" />
+      <rect x="24" y="26" width="44" height="44" rx="12" fill="#1C1642" stroke="#A78BFA" stroke-opacity="0.45" />
+      <text x="46" y="55" text-anchor="middle" font-size="22">☁️</text>
+      <text x="82" y="47" font-size="19" font-weight="700" fill="#F8FAFC">Upstream MCP &amp; LLMs</text>
+      <text x="82" y="70" font-size="13.5" fill="#94A3B8">Multi-Model · Legacy REST APIs</text>
+      <rect x="24" y="92" width="142" height="26" rx="13" fill="#121233" stroke="#6D28D9" stroke-opacity="0.6" />
+      <text x="95" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#DDD6FE">AES-256-GCM Keys</text>
+      <rect x="176" y="92" width="124" height="26" rx="13" fill="#121233" stroke="#4338CA" stroke-opacity="0.6" />
+      <text x="238" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#C7D2FE">TraceID Audit</text>
+    </g>
+
+    <!-- Card R2: MySQL 8.0 & Docker -->
+    <g transform="translate(1188, 495)">
+      <rect width="324" height="140" rx="20" fill="url(#glassCard)" stroke="#145347" stroke-width="1.3" />
+      <line x1="28" y1="1" x2="296" y2="1" stroke="url(#specularTop)" stroke-width="1.5" />
+      <rect x="320" y="28" width="4" height="84" rx="2" fill="#34D399" />
+      <rect x="24" y="26" width="44" height="44" rx="12" fill="#0B2A26" stroke="#34D399" stroke-opacity="0.45" />
+      <text x="46" y="55" text-anchor="middle" font-size="22">📦</text>
+      <text x="82" y="47" font-size="19" font-weight="700" fill="#F8FAFC">MySQL 8.0 &amp; Docker</text>
+      <text x="82" y="70" font-size="13.5" fill="#94A3B8">26 Governance Tables · CI/CD</text>
+      <rect x="24" y="92" width="138" height="26" rx="13" fill="#0A211F" stroke="#059669" stroke-opacity="0.6" />
+      <text x="93" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#A7F3D0">Fat JAR 4.0.0</text>
+      <rect x="172" y="92" width="128" height="26" rx="13" fill="#0A211F" stroke="#0891B2" stroke-opacity="0.6" />
+      <text x="236" y="109" text-anchor="middle" class="mono" font-size="11.5" fill="#A5F3FC">Ready in 30s</text>
+    </g>
+  </g>
+
+  <!-- 7. Clean Bottom Spec Footer -->
+  <g class="mono" text-anchor="middle" font-size="13.5" fill="#94A3B8">
+    <rect x="230" y="786" width="1140" height="44" rx="22" fill="#0B1328" fill-opacity="0.82" stroke="#1E293B" stroke-width="1.2" />
+    <text x="800" y="813">
+      <tspan fill="#E2E8F0" font-weight="700">Spring Boot 3 + Vue 3</tspan>
+      <tspan fill="#475569">   ·   </tspan>
+      <tspan fill="#7DD3FC">EN / ZH / RU / JA / KO / DE</tspan>
+      <tspan fill="#475569">   ·   </tspan>
+      <tspan fill="#34D399">AGPLv3 Open Source</tspan>
+      <tspan fill="#475569">   ·   </tspan>
+      <tspan fill="#C4B5FD">github.com/yuyang-lion/IntelliHub</tspan>
+    </text>
+  </g>
+</svg>

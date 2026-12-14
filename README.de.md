@@ -32,6 +32,12 @@
 
 ## Schnellstart
 
+<p align="center">
+  <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.0 Architecture" width="100%" />
+  </a>
+</p>
+
 ```bash
 # Docker Compose
 git clone https://github.com/yuyang-lion/IntelliHub.git
