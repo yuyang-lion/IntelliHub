@@ -1,18 +1,18 @@
 <template>
   <div class="bpmn-designer-shell">
-    <div class="bpmn-topbar">
-      <div style="display:flex;align-items:center;gap:10px">
+    <div class="bpmn-topbar" style="flex-wrap:wrap;height:auto;min-height:54px;padding:8px 16px;row-gap:8px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-sm" @click="router.push('/console/c07')">← 返回列表</button>
-        <strong style="font-size:15px">{{ wf?.name || "加载中..." }}</strong>
+        <strong style="font-size:15px;white-space:nowrap">{{ wf?.name || "加载中..." }}</strong>
         <span v-if="wf" class="badge badge-violet">{{ wf.scopeLabel }}</span>
         <span v-if="wf" class="badge" :class="wf.status === 'ACTIVE' ? 'badge-green' : 'badge-amber'">v{{ wf.version }} · {{ wf.status === 'ACTIVE' ? '已发布' : '草稿' }}</span>
       </div>
-      <div style="display:flex;gap:6px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-sm" @click="undo">撤销</button>
         <button class="btn btn-secondary btn-sm" @click="redo">重做</button>
         <button class="btn btn-secondary btn-sm" @click="fitCanvas">适应画布</button>
       </div>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-sm" @click="exportBpmn">导出 .bpmn</button>
         <button class="btn btn-secondary btn-sm" @click="openXmlModal">XML 源码</button>
         <button class="btn btn-outline btn-sm" style="border-color:#10b981;color:#047857" @click="validateFlow">⚡ 校验流程</button>

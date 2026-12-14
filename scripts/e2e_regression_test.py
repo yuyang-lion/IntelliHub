@@ -19,10 +19,12 @@ import urllib.request
 BASE = "http://127.0.0.1:8080"
 
 
-def req(method, path, body=None, token=None):
+def req(method, path, body=None, token=None, accept_lang=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    if accept_lang:
+        headers["Accept-Language"] = accept_lang
     data = json.dumps(body).encode() if body is not None else None
     r = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
     try:
@@ -224,7 +226,16 @@ def main():
     assert st_nf == 200 and len(r_nf.get("items", [])) >= 1, "陈工 should receive URGE/TRANSFER notifications"
     print(f"PASS: Full RBAC enforced; transfer candidates={len(r_tc['items'])}; notifications={len(r_nf['items'])}")
 
-    print("\n=== ALL 10 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n=== 11. Health Check & 6-Language Backend Response Localization ===")
+    st_h, r_h = req("GET", "/api/v1/health")
+    assert st_h == 200 and r_h.get("service") == "intellihub", f"Unexpected health response: {st_h} {r_h}"
+    st_401_ru, r_401_ru = req("GET", "/api/v1/bootstrap", accept_lang="ru-RU")
+    assert st_401_ru == 401 and "Сессия" in r_401_ru.get("message", ""), f"Expected RU 401 message, got {r_401_ru}"
+    st_403_de, r_403_de = req("POST", "/api/v1/console/apps", {"appName": "Test"}, token=tok_wq, accept_lang="de-DE")
+    assert st_403_de == 403 and "RBAC" in r_403_de.get("message", ""), f"Expected DE 403 message, got {r_403_de}"
+    print("PASS: Health service=intellihub & backend Accept-Language i18n verified")
+
+    print("\n=== ALL 11 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

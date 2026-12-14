@@ -10,6 +10,7 @@
 
 [官方网站](https://yuyang-lion.github.io/IntelliHub/) · [动态交互架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [产品使用手册](./docs/intellihub_user_manual.md)
 
+[![CI](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)
 [![Spring Boot 3](https://img.shields.io/badge/Backend-Spring_Boot_3_+_Java_17-6db33f.svg)](./backend-java)
@@ -24,7 +25,7 @@
 
 ## 全栈系统架构图
 
-> 💡 **在线动态交互架构图**：支持点击 22 个架构节点查看源码/路由/表结构，并支持 4 条核心链路动画演示 → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
+> 💡 **在线动态交互架构图**：支持点击 25 个真实源码节点查看路由/表结构，并支持 5 条核心链路（含 6 国语言全栈 i18n 与 CI/CD 交付链路）动画演示 → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
 
 ```mermaid
 flowchart TB
@@ -46,6 +47,7 @@ flowchart TB
     subgraph Gateway["03 · 统一接入与零信任安全层 (Spring Boot 3 :8080)"]
         SPA["🧭 SpaForwardController<br/>no-store 禁缓存"]
         AUTH["🔒 AuthSessionFilter<br/>严格 JWT Bearer"]
+        I18N["🗣️ I18nResponseBodyAdvice<br/>6 国语言自动本地化"]
         MCPGW["⚡ MCP Streamable HTTP 网关<br/>/mcp/v1/{code} · OBO · 双活密钥"]
     end
 
@@ -79,7 +81,7 @@ flowchart TB
 | 文档 / 资产 | 说明 | 入口 |
 | :--- | :--- | :--- |
 | **官方网站（6 国语言）** | GitHub Pages 托管产品官网 | <https://yuyang-lion.github.io/IntelliHub/> |
-| **动态交互架构图** | 22 节点源码/表结构探查 + 4 条核心链路单步动画 | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [源文件](./docs/architecture/intellihub_architecture.html) |
+| **动态交互架构图** | 25 节点源码/表结构探查 + 5 条核心链路单步动画 | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [源文件](./docs/architecture/intellihub_architecture.html) |
 | **产品使用手册 (v4.0)** | 门户/管控全功能操作、IDE 接入与运维排障 | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## 快速启动

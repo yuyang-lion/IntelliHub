@@ -31,6 +31,11 @@ jobs:
       - name: Validate Full-Stack i18n Integrity
         run: node scripts/check-i18n.mjs
 
+      - name: Validate Docker Compose Config
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
   backend-tests:
     name: Backend Compile & Unit Tests
     runs-on: ubuntu-latest

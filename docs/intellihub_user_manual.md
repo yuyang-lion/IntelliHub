@@ -157,12 +157,18 @@ curl -fsSL http://127.0.0.1:8080/skills/install.sh | bash -s -- @corp/sql-insigh
 
 ---
 
-## 5. 部署、运维与常见故障排查
+## 5. 部署、运维与自动化验收
 
 ### 5.1 本地一键构建与重启
 ```bash
-# 重新编译前端并打包启动单端口 Spring Boot 8080 服务
+# 首次部署先复制环境变量模板并填写数据库密码与安全密钥
+cp .env.example .env
+
+# 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
+
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.0.0.jar）
+./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
 ./scripts/reset-demo-db.sh
@@ -170,14 +176,32 @@ curl -fsSL http://127.0.0.1:8080/skills/install.sh | bash -s -- @corp/sql-insigh
 
 ### 5.2 Docker Compose 生产部署
 ```bash
-# 建议先在 .env 中设置强随机 MCP_JWT_SECRET 与 MCP_CRYPTO_KEY，并保持 APP_DEMO_MODE=false
+# 1. 复制环境变量模板并替换为强随机密钥（示例生成命令: openssl rand -hex 32）
+cp .env.example .env
+
+# 2. 启动 MySQL 8.0 + 单端口应用容器（compose 已开启 MYSQL_PASSWORD / MCP_JWT_SECRET / MCP_CRYPTO_KEY 必填校验）
 docker compose up -d --build
 ```
 
-### 5.3 常见问题排查
+### 5.3 多语言切换与自动化测试验收
+- **6 国语言实时切换**：点击顶栏右侧 **地球图标切换器（方案 A）** 可在简体中文、English、Русский、日本語、한국어、Deutsch 间即时切换；前端请求自动附带 `Accept-Language`，后端 `AuthSessionFilter` 与 `I18nResponseBodyAdvice` 同步返回本地化提示语。
+- **静态校验与单元测试**：
+  ```bash
+  # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
+  node scripts/check-i18n.mjs
+
+  # 运行后端 12 项 JUnit 5 单元测试（鉴权过滤、JWT/AES、BPMN 校验、6 语言服务）
+  mvn -f backend-java/pom.xml test
+
+  # 运行 11 项全栈端到端自动化回归（需先启动本地 8080 服务）
+  python3 scripts/e2e_regression_test.py
+  ```
+
+### 5.4 常见问题排查
 | 现象 | 原因与解决方法 |
 | :--- | :--- |
 | 打开页面提示 `401 未认证` 并跳转 `/login` | JWT 已过期、服务端重启后会话变更或账户被冻结；重新登录即可。 |
+| `docker compose up` 报错缺少 `MYSQL_PASSWORD` / `MCP_JWT_SECRET` | 请先执行 `cp .env.example .env` 并填入强随机密码与密钥。 |
 | `P04 AI 实验场` 提示「尚未配置可用模型」 | 尚未在管控台 `C09` 添加并启用模型；请使用管理员账号前往 `/console/c09` 配置至少一个可用模型。 |
 | 审批时提示「触发 SoD 职责分离规则」 | 当前登录人同时是该工单的申请人；请切换至其他有审批权限的审核员账号（如陈工）处理。 |
 | 后端重新打包重启后旧浏览器标签页资源更新 | 平台已启用 `no-cache, no-store` 与分包自愈机制，旧标签页刷新（`Cmd+R` / `F5`）或触发懒加载时会自动同步最新资源。 |

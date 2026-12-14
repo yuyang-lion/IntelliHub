@@ -89,13 +89,15 @@
               <td><span v-for="r in u.roles" :key="r" class="badge badge-blue" style="margin-right:4px">{{ r }}</span></td>
               <td>{{ u.expireAt }}</td>
               <td><span class="badge" :class="u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-red' : 'badge-amber'">{{ u.status }}</span></td>
-              <td style="white-space:nowrap">
-                <button class="btn-link" @click="openRoleModal(u)">分配角色</button>
-                <button class="btn-link" @click="openResetPwdModal(u)">重置密码</button>
-                <button class="btn-link" @click="userAct(u.userId, 'renew')">续期1年</button>
-                <button class="btn-link" @click="userAct(u.userId, 'status', { status: u.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED' })">{{ u.status === 'LOCKED' ? '解锁' : '冻结' }}</button>
-                <button class="btn-link" @click="userAct(u.userId, 'kick')">踢下线</button>
-                <button class="btn-link danger" @click="openOffboardModal(u)">离职销户</button>
+              <td>
+                <div style="display:flex;flex-wrap:wrap;gap:4px 8px;min-width:160px">
+                  <button class="btn-link" @click="openRoleModal(u)">分配角色</button>
+                  <button class="btn-link" @click="openResetPwdModal(u)">重置密码</button>
+                  <button class="btn-link" @click="userAct(u.userId, 'renew')">续期1年</button>
+                  <button class="btn-link" @click="userAct(u.userId, 'status', { status: u.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED' })">{{ u.status === 'LOCKED' ? '解锁' : '冻结' }}</button>
+                  <button class="btn-link" @click="userAct(u.userId, 'kick')">踢下线</button>
+                  <button class="btn-link danger" @click="openOffboardModal(u)">离职销户</button>
+                </div>
               </td>
             </tr>
           </tbody>
