@@ -43,7 +43,8 @@ yarn-error.log*
 *.swp
 *.swo
 
-# Internal product docs & prototypes (local only, do not push to GitHub)
+# Internal product docs, handoff logs & prototypes (local only, do not push to GitHub)
+mcpskillscan.md
 docs/*prd*.md
 docs/*spec*.md
 docs/*PRD*

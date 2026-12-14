@@ -61,10 +61,58 @@
     .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--muted); }
     .nav-links a:hover { color: var(--primary); }
     .nav-actions { display: flex; align-items: center; gap: 10px; }
-    .lang-select {
-      background: var(--surface-alt); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; font-family: inherit;
+    /* Option A Language Switcher */
+    .ih-lang-wrap { position: relative; display: inline-flex; align-items: center; }
+    .ih-lang-trigger {
+      height: 32px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer; white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
     }
+    .ih-lang-trigger:hover, .ih-lang-trigger.open {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+      color: var(--primary);
+    }
+    .ih-lang-globe { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.85; }
+    .ih-lang-current { line-height: 1; }
+    .ih-lang-chev { width: 12px; height: 12px; flex-shrink: 0; color: var(--muted); transition: transform 0.16s ease; }
+    .ih-lang-chev.rotated { transform: rotate(180deg); color: var(--primary); }
+    .ih-lang-popover {
+      position: absolute; right: 0; top: 40px; width: 228px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+      padding: 6px; z-index: 260;
+      opacity: 0; transform: translateY(-4px) scale(0.97); transform-origin: top right;
+      pointer-events: none; visibility: hidden;
+      transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.14s;
+    }
+    .ih-lang-popover.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; visibility: visible; }
+    .ih-lang-header {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+      padding: 5px 9px 7px; border-bottom: 1px solid var(--border); margin-bottom: 4px;
+    }
+    .ih-lang-item {
+      width: 100%; border: none; background: transparent; border-radius: 8px; padding: 7px 9px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left; font-family: inherit; transition: background-color 0.12s ease;
+    }
+    .ih-lang-item:hover { background: var(--surface-alt); }
+    .ih-lang-item.active { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+    .ih-lang-item-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ih-lang-badge {
+      width: 28px; height: 20px; border-radius: 5px;
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .ih-lang-badge.active { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+    .ih-lang-names { display: flex; flex-direction: column; min-width: 0; }
+    .ih-lang-native { font-size: 12.5px; font-weight: 500; color: var(--fg); line-height: 1.25; }
+    .ih-lang-item.active .ih-lang-native { color: var(--primary); font-weight: 700; }
+    .ih-lang-en { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+    .ih-lang-check { width: 14px; height: 14px; color: var(--primary); flex-shrink: 0; }
     .icon-btn {
       background: var(--surface-alt); color: var(--fg); border: 1px solid var(--border);
       border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer;
@@ -193,19 +241,36 @@
       </a>
       <div class="nav-links">
         <a href="#features" data-i18n="navFeatures">核心能力</a>
-        <a href="#interactive" data-i18n="navInteractive">交互架构与原型</a>
+        <a href="#interactive" data-i18n="navInteractive">交互架构与手册</a>
         <a href="#quickstart" data-i18n="navQuickstart">快速部署</a>
         <a href="#docs" data-i18n="navDocs">文档中心</a>
       </div>
       <div class="nav-actions">
-        <select id="langSelect" class="lang-select" aria-label="Language">
-          <option value="zh">简体中文</option>
-          <option value="en">English</option>
-          <option value="ru">Русский</option>
-          <option value="ja">日本語</option>
-          <option value="ko">한국어</option>
-          <option value="de">Deutsch</option>
-        </select>
+        <div id="langWrap" class="ih-lang-wrap">
+          <button
+            id="langTrigger"
+            type="button"
+            class="ih-lang-trigger"
+            aria-expanded="false"
+            aria-haspopup="listbox"
+            aria-controls="langPopover"
+            title="选择界面语言 / Language"
+          >
+            <svg class="ih-lang-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M2.5 12h19" />
+              <path d="M12 2.5c2.6 2.6 4 6 4 9.5s-1.4 6.9-4 9.5c-2.6-2.6-4-6-4-9.5s1.4-6.9 4-9.5Z" />
+            </svg>
+            <span id="langCurrent" class="ih-lang-current">中文</span>
+            <svg id="langChev" class="ih-lang-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div id="langPopover" class="ih-lang-popover" role="listbox" aria-label="Language">
+            <div class="ih-lang-header">选择界面语言 / Language</div>
+            <div id="langList"></div>
+          </div>
+        </div>
         <button id="themeBtn" class="icon-btn" title="Theme">🌓</button>
         <a href="https://github.com/yuyang-lion/IntelliHub" target="_blank" rel="noopener" class="btn btn-primary btn-sm">GitHub</a>
       </div>
@@ -275,8 +340,8 @@
   <section id="interactive" class="sec" style="padding-top:16px">
     <div class="wrap">
       <div class="sec-head">
-        <h2 data-i18n="interHeading">在线动态架构图与高保真原型</h2>
-        <p data-i18n="interSub">无需本地部署，直接在浏览器体验智枢的 5 层系统架构、4 条动画业务链路与全站 18 个页面原型。</p>
+        <h2 data-i18n="interHeading">在线动态架构图与产品手册</h2>
+        <p data-i18n="interSub">无需本地部署，直接在浏览器体验智枢的 5 层系统架构与 4 条动画业务链路，或查阅完整 v4.0 产品使用手册。</p>
       </div>
       <div class="grid-2">
         <div class="showcase-card">
@@ -290,7 +355,7 @@
           <div class="showcase-body">
             <p style="font-size:13.5px;color:var(--muted)" data-i18n="archCardDesc">可视化呈现接入层、Vue 3 门户与管控台、Spring Boot 3 零信任安全网关、BPMN 2.0 引擎与 MySQL 8.0 四大数据域之间的真实调用链路。</p>
             <div class="tag-row">
-              <span class="tag">MCP 网关鉴权</span><span class="tag">Skill 渐进分发</span><span class="tag">BPMN 2.0 审批</span><span class="tag">AI 实验场 HITL</span>
+              <span class="tag" data-i18n="tag1">MCP 网关鉴权</span><span class="tag" data-i18n="tag2">Skill 渐进分发</span><span class="tag" data-i18n="tag3">BPMN 2.0 审批</span><span class="tag" data-i18n="tag4">AI 实验场 HITL</span>
             </div>
           </div>
         </div>
@@ -299,14 +364,14 @@
           <div class="showcase-top">
             <div>
               <strong style="font-size:16px" data-i18n="d3Title">📘 产品使用手册（v4.0）</strong>
-              <div style="font-size:12.5px;color:var(--muted)" data-i18n="d3Desc">门户/管控全功能操作、IDE 接入指南与部署运维排障</div>
+              <div style="font-size:12.5px;color:var(--muted)" data-i18n="manualCardSub">门户操作 · 管控配置 · IDE 接入 · 运维排障</div>
             </div>
             <a href="https://github.com/yuyang-lion/IntelliHub/blob/main/docs/intellihub_user_manual.md" target="_blank" rel="noopener" class="btn btn-outline btn-sm" data-i18n="openNow">立即体验 →</a>
           </div>
           <div class="showcase-body">
-            <p style="font-size:13.5px;color:var(--muted)" data-i18n="d3Desc">门户/管控全功能操作、IDE 接入指南与部署运维排障</p>
+            <p style="font-size:13.5px;color:var(--muted)" data-i18n="d3Desc">涵盖 MCP 广场、Skill 一键安装、AI 双引擎实验场、BPMN 流程中心、企业 IAM 与单端口/Docker 部署排障全流程指南。</p>
             <div class="tag-row">
-              <span class="tag">MCP 广场</span><span class="tag">Skill 一键安装</span><span class="tag">流程中心 P06</span><span class="tag">模型配置 C09</span>
+              <span class="tag" data-i18n="tag5">MCP 广场</span><span class="tag" data-i18n="tag6">Skill 一键安装</span><span class="tag" data-i18n="tag7">流程中心 P06</span><span class="tag" data-i18n="tag8">模型配置 C09</span>
             </div>
           </div>
         </div>
@@ -337,12 +402,12 @@
   <section id="docs" class="sec" style="padding-top:16px">
     <div class="wrap">
       <div class="sec-head">
-        <h2 data-i18n="docsHeading">完整文档体系（v4.0）</h2>
-        <p data-i18n="docsSub">PRD、技术规格说明书、产品使用手册与源码全量开源同步维护。</p>
+        <h2 data-i18n="docsHeading">文档与开源仓库（v4.0）</h2>
+        <p data-i18n="docsSub">产品使用手册、在线交互架构图与全量源码持续同步维护。</p>
       </div>
       <div class="grid-2">
         <a class="doc-link" href="https://github.com/yuyang-lion/IntelliHub/blob/main/docs/intellihub_user_manual.md" target="_blank" rel="noopener">
-          <div><strong data-i18n="d3Title">📘 产品使用手册（v4.0）</strong><div style="font-size:12.5px;color:var(--muted)" data-i18n="d3Desc">门户/管控全功能操作、IDE 接入指南与部署运维排障</div></div>
+          <div><strong data-i18n="d3Title">📘 产品使用手册（v4.0）</strong><div style="font-size:12.5px;color:var(--muted)" data-i18n="manualCardSub">门户操作 · 管控配置 · IDE 接入 · 运维排障</div></div>
           <span>→</span>
         </a>
         <a class="doc-link" href="https://github.com/yuyang-lion/IntelliHub" target="_blank" rel="noopener">
@@ -364,14 +429,23 @@
   </footer>
 
   <script>
+    const SUPPORTED_LOCALES = [
+      { code: "zh", bcp47: "zh-CN", label: "简体中文", enName: "Chinese", short: "ZH", navShort: "中文" },
+      { code: "en", bcp47: "en-US", label: "English", enName: "English", short: "EN", navShort: "EN" },
+      { code: "ru", bcp47: "ru-RU", label: "Русский", enName: "Russian", short: "RU", navShort: "RU" },
+      { code: "ja", bcp47: "ja-JP", label: "日本語", enName: "Japanese", short: "JA", navShort: "JA" },
+      { code: "ko", bcp47: "ko-KR", label: "한국어", enName: "Korean", short: "KO", navShort: "KO" },
+      { code: "de", bcp47: "de-DE", label: "Deutsch", enName: "German", short: "DE", navShort: "DE" }
+    ];
+
     const I18N = {
       zh: {
         brandSub: "智枢",
-        navFeatures: "核心能力", navInteractive: "交互架构与原型", navQuickstart: "快速部署", navDocs: "文档中心",
+        navFeatures: "核心能力", navInteractive: "交互架构与手册", navQuickstart: "快速部署", navDocs: "文档中心",
         heroBadge: "v4.0 · 单端口生产架构 · 支持 6 国语言",
         heroTitle: "企业级 MCP 与技能管理平台",
         heroDesc: "统一发现、零信任网关鉴权、SKILL.md 渐进式分发、BPMN 2.0 审批编排与 AI 双引擎实验场——为企业级 AI Agent 打造安全可控的能力中枢。",
-        ctaArch: "⚡ 打开动态交互架构图", ctaProto: "🎨 浏览高保真原型", ctaGithub: "★ 查看 GitHub 仓库",
+        ctaArch: "⚡ 打开动态交互架构图", ctaGithub: "★ 查看 GitHub 仓库",
         statViews: "门户与管控视图", statTables: "MySQL 治理表", statPort: "单端口极简交付", statLangs: "多语言国际化",
         featHeading: "为企业 AI 规模化落地而构建",
         featSub: "从能力注册、安全审批、零信任调用到全链路审计，打通 MCP 与 Skill 双引擎治理闭环。",
@@ -381,29 +455,28 @@
         f4Title: "AI 双引擎实验场 + HITL", f4Desc: "同步挂载 Skill SOP 与 Remote MCP 工具，联动多供应商大模型（AES-256 加密密钥），高危写操作强制人工二次确认。",
         f5Title: "企业级 IAM 与全链路审计", f5Desc: "严格 JWT Bearer 鉴权与冻结销户实时踢下线，按 TraceID / MessageID 精确溯源每一次工具调用并支持 CSV 导出。",
         f6Title: "单端口 Fat JAR & Docker", f6Desc: "Vue 3 静态产物内嵌 Spring Boot 3，单端口 8080 开箱即用；提供多阶段 Dockerfile 与 Docker Compose 一键编排。",
-        interHeading: "在线动态架构图与高保真原型",
-        interSub: "无需本地部署，直接在浏览器体验智枢的 5 层系统架构、4 条动画业务链路与全站 18 个页面原型。",
+        interHeading: "在线动态架构图与产品手册",
+        interSub: "无需本地部署，直接在浏览器体验智枢的 5 层系统架构与 4 条动画业务链路，或查阅完整 v4.0 产品使用手册。",
         archCardTitle: "⚡ 全栈动态交互架构图", archCardSub: "22 个可点击节点 · 4 条动态数据流 · 单步高亮演示",
         archCardDesc: "可视化呈现接入层、Vue 3 门户与管控台、Spring Boot 3 零信任安全网关、BPMN 2.0 引擎与 MySQL 8.0 四大数据域之间的真实调用链路。",
-        protoCardTitle: "🎨 v4.0 高保真交互原型", protoCardSub: "覆盖 A01 · P01–P06 · S01–S02 · I01–I04 · C01–C09",
-        protoCardDesc: "按门户侧与管控侧组织全站 18 个核心画面，每页均标注真实 Vue 组件、REST API 路由与关联 MySQL 数据表。",
+        manualCardSub: "门户操作 · 管控配置 · IDE 接入 · 运维排障",
+        tag1: "MCP 网关鉴权", tag2: "Skill 渐进分发", tag3: "BPMN 2.0 审批", tag4: "AI 实验场 HITL",
+        tag5: "MCP 广场", tag6: "Skill 一键安装", tag7: "流程中心 P06", tag8: "模型配置 C09",
         openNow: "立即体验 →",
         qsHeading: "30 秒快速启动", qsSub: "支持本地单端口一键脚本与 Docker Compose 生产编排。",
         tabLocal: "本地一键启动", copyCode: "复制命令", copied: "✓ 已复制",
-        docsHeading: "完整文档体系（v4.0）", docsSub: "PRD、技术规格说明书、产品使用手册与源码全量开源同步维护。",
-        d1Title: "📄 产品需求文档（PRD v4.0）", d1Desc: "角色矩阵、18 页面交互规范与非功能验收标准",
-        d2Title: "📐 技术规格说明书（Spec v4.0）", d2Desc: "JWT 零信任安全、8 控制器 API 契约与 26 张 MySQL 表设计",
-        d3Title: "📘 产品使用手册（v4.0）", d3Desc: "门户/管控全功能操作、IDE 接入指南与部署运维排障",
+        docsHeading: "文档与开源仓库（v4.0）", docsSub: "产品使用手册、在线交互架构图与全量源码持续同步维护。",
+        d3Title: "📘 产品使用手册（v4.0）", d3Desc: "涵盖 MCP 广场、Skill 一键安装、AI 双引擎实验场、BPMN 流程中心、企业 IAM 与单端口/Docker 部署排障全流程指南。",
         d4Title: "💻 GitHub 源码仓库",
         footerCopy: "企业级 MCP 与技能管理平台 · 开源托管于 GitHub (yuyang-lion/IntelliHub)"
       },
       en: {
         brandSub: "智枢",
-        navFeatures: "Features", navInteractive: "Architecture & Prototype", navQuickstart: "Quick Start", navDocs: "Docs",
+        navFeatures: "Features", navInteractive: "Architecture & Manual", navQuickstart: "Quick Start", navDocs: "Docs",
         heroBadge: "v4.0 · Single-Port Architecture · 6 Languages",
         heroTitle: "Enterprise MCP & Skill Management Platform",
         heroDesc: "Unified discovery, zero-trust gateway auth, progressive SKILL.md distribution, BPMN 2.0 approval workflows, and dual-engine AI Playground with HITL protection.",
-        ctaArch: "⚡ Interactive Architecture", ctaProto: "🎨 Live Prototype", ctaGithub: "★ View on GitHub",
+        ctaArch: "⚡ Interactive Architecture", ctaGithub: "★ View on GitHub",
         statViews: "Portal & Console Views", statTables: "MySQL Governance Tables", statPort: "Single-Port Delivery", statLangs: "Languages Supported",
         featHeading: "Built for Enterprise AI Scale",
         featSub: "End-to-end governance across MCP tools and AI Skills—from registration and approval to zero-trust execution and auditing.",
@@ -413,29 +486,28 @@
         f4Title: "Dual-Engine Playground + HITL", f4Desc: "Mount Skills and Remote MCPs together across AES-256 encrypted LLM providers, with mandatory Human-in-the-Loop confirmation for high-risk actions.",
         f5Title: "Enterprise IAM & Audit Trail", f5Desc: "Strict JWT Bearer filtering with instant session revocation on lock/close, full TraceID/MessageID lineage, and one-click CSV audit export.",
         f6Title: "Single-Port Fat JAR & Docker", f6Desc: "Vue 3 SPA embedded inside Spring Boot 3 on port 8080, ready to run via one-line shell script or multi-stage Docker Compose.",
-        interHeading: "Interactive Architecture & High-Fidelity Prototype",
-        interSub: "Explore all 5 architecture tiers, 4 animated business flows, and 18 full screens directly in your browser.",
+        interHeading: "Interactive Architecture & User Manual",
+        interSub: "Explore all 5 architecture tiers and 4 animated business flows in your browser, or read the complete v4.0 User Manual.",
         archCardTitle: "⚡ Interactive Full-Stack Architecture", archCardSub: "22 clickable nodes · 4 animated flows · step-by-step playback",
         archCardDesc: "Inspect real source files, API routes, security layers, and MySQL tables across Portal, Console, Zero-Trust Gateway, and BPMN Engine.",
-        protoCardTitle: "🎨 v4.0 Interactive Prototype", protoCardSub: "A01 · P01–P06 · S01–S02 · I01–I04 · C01–C09",
-        protoCardDesc: "Browse all 18 Portal & Console screens with mapped Vue views, REST endpoints, and database tables.",
+        manualCardSub: "Portal & Console · IDE Setup · Deployment & Ops",
+        tag1: "MCP Gateway Auth", tag2: "Skill Distribution", tag3: "BPMN 2.0 Approval", tag4: "AI Playground HITL",
+        tag5: "MCP Plaza", tag6: "1-Click Skill Install", tag7: "Process Center P06", tag8: "LLM Config C09",
         openNow: "Explore →",
         qsHeading: "Quick Start in 30 Seconds", qsSub: "Run locally via single-port build script or deploy with Docker Compose.",
         tabLocal: "Local One-Click", copyCode: "Copy", copied: "✓ Copied",
-        docsHeading: "Documentation Suite (v4.0)", docsSub: "Always-up-to-date PRD, Technical Spec, and User Manual on GitHub.",
-        d1Title: "📄 Product Requirements (PRD v4.0)", d1Desc: "RBAC role matrix, 18-screen UX specs, and acceptance criteria",
-        d2Title: "📐 Technical Specification (Spec v4.0)", d2Desc: "Zero-trust JWT security, 8 controllers, and 26 MySQL tables",
-        d3Title: "📘 Product User Manual (v4.0)", d3Desc: "Portal & Console guides, IDE integration, and troubleshooting",
+        docsHeading: "Docs & Source Repository (v4.0)", docsSub: "Product User Manual, interactive architecture diagram, and full source code maintained on GitHub.",
+        d3Title: "📘 Product User Manual (v4.0)", d3Desc: "Complete guide covering MCP Plaza, 1-click Skill installation, Dual-Engine Playground, BPMN Process Center, IAM, and Docker/local deployment.",
         d4Title: "💻 GitHub Repository",
         footerCopy: "Enterprise MCP & Skill Management Platform · Open Source on GitHub (yuyang-lion/IntelliHub)"
       },
       ru: {
         brandSub: "智枢",
-        navFeatures: "Возможности", navInteractive: "Архитектура и прототип", navQuickstart: "Быстрый старт", navDocs: "Документация",
+        navFeatures: "Возможности", navInteractive: "Архитектура и руководство", navQuickstart: "Быстрый старт", navDocs: "Документация",
         heroBadge: "v4.0 · Единый порт 8080 · 6 языков",
         heroTitle: "Корпоративная платформа управления MCP и навыками",
         heroDesc: "Единый каталог, Zero-Trust шлюз, дистрибуция SKILL.md, оркестрация согласований BPMN 2.0 и AI-полигон с защитой HITL.",
-        ctaArch: "⚡ Интерактивная архитектура", ctaProto: "🎨 Прототип интерфейса", ctaGithub: "★ Репозиторий GitHub",
+        ctaArch: "⚡ Интерактивная архитектура", ctaGithub: "★ Репозиторий GitHub",
         statViews: "Экранов портала и консоли", statTables: "Таблиц MySQL", statPort: "Единый порт", statLangs: "Языков интерфейса",
         featHeading: "Создано для корпоративного ИИ",
         featSub: "Полный цикл управления MCP-инструментами и AI-навыками: от регистрации и согласования до аудита.",
@@ -445,29 +517,28 @@
         f4Title: "AI Полигон + HITL", f4Desc: "Совместный запуск Skills и Remote MCP с моделями (ключи AES-256) и обязательным ручным подтверждением опасных операций.",
         f5Title: "Корпоративный IAM и аудит", f5Desc: "Строгая JWT-авторизация, мгновенный отзыв сессий, трассировка по TraceID / MessageID и экспорт отчетов в CSV.",
         f6Title: "Единый JAR и Docker Compose", f6Desc: "Vue 3 встроен в Spring Boot 3 на порту 8080 — запуск одной командой или через многоступенчатый Docker Compose.",
-        interHeading: "Интерактивная архитектура и прототип",
-        interSub: "Изучите 5 уровней архитектуры, 4 анимированных потока данных и 18 экранов прямо в браузере.",
+        interHeading: "Интерактивная архитектура и руководство",
+        interSub: "Изучите 5 уровней архитектуры и 4 анимированных потока данных прямо в браузере или откройте руководство v4.0.",
         archCardTitle: "⚡ Интерактивная архитектура", archCardSub: "22 узла · 4 потока данных · пошаговая анимация",
         archCardDesc: "Просмотр реальных файлов исходного кода, API-маршрутов, механизмов безопасности и таблиц MySQL.",
-        protoCardTitle: "🎨 Интерактивный прототип v4.0", protoCardSub: "A01 · P01–P06 · S01–S02 · I01–I04 · C01–C09",
-        protoCardDesc: "Все 18 экранов портала и консоли с привязкой к компонентам Vue, REST API и таблицам БД.",
+        manualCardSub: "Портал и консоль · Подключение IDE · Эксплуатация",
+        tag1: "Аутентификация MCP", tag2: "Дистрибуция Skill", tag3: "Согласование BPMN", tag4: "AI Полигон HITL",
+        tag5: "Каталог MCP", tag6: "Установка Skill в 1 клик", tag7: "Центр процессов P06", tag8: "Модели LLM C09",
         openNow: "Открыть →",
         qsHeading: "Быстрый старт за 30 секунд", qsSub: "Локальный запуск скриптом или развертывание в Docker Compose.",
         tabLocal: "Локальный запуск", copyCode: "Копировать", copied: "✓ Скопировано",
-        docsHeading: "Документация (v4.0)", docsSub: "Актуальные PRD, техническая спецификация и руководство пользователя.",
-        d1Title: "📄 Требования к продукту (PRD v4.0)", d1Desc: "Матрица ролей RBAC, 18 экранов и критерии приемки",
-        d2Title: "📐 Техническая спецификация (Spec v4.0)", d2Desc: "Zero-Trust JWT, 8 контроллеров и 26 таблиц MySQL",
-        d3Title: "📘 Руководство пользователя (v4.0)", d3Desc: "Работа в портале и консоли, подключение IDE и диагностика",
+        docsHeading: "Документация и репозиторий (v4.0)", docsSub: "Руководство пользователя, интерактивная архитектура и открытый исходный код на GitHub.",
+        d3Title: "📘 Руководство пользователя (v4.0)", d3Desc: "Полное руководство по каталогу MCP, установке Skill, AI-полигону, центру процессов BPMN, IAM и развертыванию.",
         d4Title: "💻 Исходный код на GitHub",
         footerCopy: "Корпоративная платформа управления MCP и навыками · GitHub (yuyang-lion/IntelliHub)"
       },
       ja: {
         brandSub: "智枢",
-        navFeatures: "主な機能", navInteractive: "アーキテクチャ・プロトタイプ", navQuickstart: "クイックスタート", navDocs: "ドキュメント",
+        navFeatures: "主な機能", navInteractive: "アーキテクチャ・マニュアル", navQuickstart: "クイックスタート", navDocs: "ドキュメント",
         heroBadge: "v4.0 · 単一ポート 8080 · 6言語対応",
         heroTitle: "エンタープライズ MCP & スキル管理プラットフォーム",
         heroDesc: "統一ディスカバリー、ゼロトラスト認証ゲートウェイ、SKILL.md 段階的配布、BPMN 2.0 承認ワークフロー、HITL 保護付き AI プレイグラウンドを一元提供。",
-        ctaArch: "⚡ 動的アーキテクチャ図", ctaProto: "🎨 高忠実度プロトタイプ", ctaGithub: "★ GitHub リポジトリ",
+        ctaArch: "⚡ 動的アーキテクチャ図", ctaGithub: "★ GitHub リポジトリ",
         statViews: "ポータル・管理画面", statTables: "MySQL ガバナンス表", statPort: "単一ポート配信", statLangs: "対応言語数",
         featHeading: "エンタープライズ AI の本格運用を支える設計",
         featSub: "MCP ツールと AI スキルの登録・承認・安全な実行・監査までを一貫ガバナンス。",
@@ -477,29 +548,28 @@
         f4Title: "AI プレイグラウンド + HITL", f4Desc: "Skill SOP と Remote MCP を同時マウントし、AES-256 暗号化 LLM と連携。高リスク操作は人的確認（HITL）を強制。",
         f5Title: "企業 IAM と全経路監査", f5Desc: "厳格な JWT 認証、アカウント凍結時の即時失効、TraceID / MessageID による完全追跡と CSV エクスポート。",
         f6Title: "単一ポート JAR & Docker", f6Desc: "Vue 3 を Spring Boot 3 に同梱しポート 8080 で即起動。マルチステージ Docker Compose にも対応。",
-        interHeading: "インタラクティブ構成図 & プロトタイプ",
-        interSub: "5層アーキテクチャ、4つのアニメーション業務フロー、全18画面をブラウザ上で直接体験できます。",
+        interHeading: "インタラクティブ構成図 & 利用マニュアル",
+        interSub: "5層アーキテクチャと4つのアニメーション業務フローをブラウザで体験し、v4.0 利用マニュアルを確認できます。",
         archCardTitle: "⚡ フルスタック動的アーキテクチャ図", archCardSub: "22 ノード · 4 業務フロー · ステップ再生",
         archCardDesc: "各ノードをクリックしてソースコード、API ルート、セキュリティ機構、関連 MySQL テーブルを確認可能。",
-        protoCardTitle: "🎨 v4.0 インタラクティブプロトタイプ", protoCardSub: "A01 · P01–P06 · S01–S02 · I01–I04 · C01–C09",
-        protoCardDesc: "ポータル・管理コンソール全18画面の構成とフロント/バックエンド対応表を収録。",
+        manualCardSub: "ポータル操作 · 管理設定 · IDE 連携 · 運用保守",
+        tag1: "MCP ゲートウェイ認証", tag2: "Skill 段階的配布", tag3: "BPMN 2.0 承認", tag4: "AI 実験場 HITL",
+        tag5: "MCP マーケット", tag6: "Skill ワンクリック導入", tag7: "承認センター P06", tag8: "モデル設定 C09",
         openNow: "今すぐ体験 →",
         qsHeading: "30秒クイックスタート", qsSub: "ローカル一括スクリプトまたは Docker Compose で即座に起動。",
         tabLocal: "ローカル一括起動", copyCode: "コピー", copied: "✓ コピー済",
-        docsHeading: "ドキュメント一覧（v4.0）", docsSub: "PRD・技術仕様書・操作マニュアルを GitHub で継続更新。",
-        d1Title: "📄 製品要件定義書（PRD v4.0）", d1Desc: "RBAC 権限表、18画面の UX 仕様および受入基準",
-        d2Title: "📐 技術仕様書（Spec v4.0）", d2Desc: "JWT ゼロトラスト設計、8 コントローラ API、26 MySQL テーブル",
-        d3Title: "📘 製品利用マニュアル（v4.0）", d3Desc: "ポータル・管理操作、IDE 連携手順およびトラブルシューティング",
+        docsHeading: "ドキュメント & リポジトリ（v4.0）", docsSub: "利用マニュアル、動的アーキテクチャ図、ソースコードを GitHub で継続更新。",
+        d3Title: "📘 製品利用マニュアル（v4.0）", d3Desc: "MCP マーケット、Skill ワンクリック導入、AI 実験場、BPMN 承認センター、IAM、Docker/ローカル運用の完全ガイド。",
         d4Title: "💻 GitHub ソースコード",
         footerCopy: "エンタープライズ MCP & スキル管理プラットフォーム · GitHub (yuyang-lion/IntelliHub)"
       },
       ko: {
         brandSub: "智枢",
-        navFeatures: "핵심 기능", navInteractive: "아키텍처 & 프로토타입", navQuickstart: "빠른 시작", navDocs: "문서 센터",
+        navFeatures: "핵심 기능", navInteractive: "아키텍처 & 매뉴얼", navQuickstart: "빠른 시작", navDocs: "문서 센터",
         heroBadge: "v4.0 · 단일 포트 8080 · 6개 언어 지원",
         heroTitle: "엔터프라이즈 MCP 및 스킬 관리 플랫폼",
         heroDesc: "통합 탐색, 제로 트러스트 게이트웨이 인증, SKILL.md 점진적 배포, BPMN 2.0 결재 오케스트레이션 및 HITL 보호 AI 플레이그라운드를 제공합니다.",
-        ctaArch: "⚡ 인터랙티브 아키텍처", ctaProto: "🎨 하이파이 프로토타입", ctaGithub: "★ GitHub 저장소",
+        ctaArch: "⚡ 인터랙티브 아키텍처", ctaGithub: "★ GitHub 저장소",
         statViews: "포털 및 콘솔 화면", statTables: "MySQL 거버넌스 테이블", statPort: "단일 포트 배포", statLangs: "지원 언어",
         featHeading: "엔터프라이즈 AI 확장을 위한 설계",
         featSub: "MCP 도구와 AI 스킬의 등록, 승인, 보안 실행부터 전체 감사까지 단일 플랫폼으로 통합합니다.",
@@ -509,29 +579,28 @@
         f4Title: "AI 듀얼 엔진 플레이그라운드 + HITL", f4Desc: "Skill SOP와 Remote MCP를 동시 마운트하고 AES-256 암호화 LLM과 연동하며, 고위험 작업은 수동 승인(HITL)을 강제합니다.",
         f5Title: "엔터프라이즈 IAM 및 전체 감사", f5Desc: "엄격한 JWT Bearer 인증, 계정 잠금 시 즉시 세션 만료, TraceID / MessageID 추적 및 CSV 내보내기.",
         f6Title: "단일 포트 Fat JAR & Docker", f6Desc: "Vue 3 정적 번들을 Spring Boot 3에 내장하여 8080 포트로 즉시 실행하며 Docker Compose 원클릭 배포를 지원합니다.",
-        interHeading: "인터랙티브 아키텍처 & 프로토타입",
-        interSub: "5계층 아키텍처, 4개 애니메이션 비즈니스 흐름, 18개 전체 화면을 브라우저에서 바로 확인하세요.",
+        interHeading: "인터랙티브 아키텍처 & 사용 설명서",
+        interSub: "5계층 아키텍처와 4개 애니메이션 비즈니스 흐름을 브라우저에서 확인하고 v4.0 사용 설명서를 살펴보세요.",
         archCardTitle: "⚡ 풀스택 인터랙티브 아키텍처", archCardSub: "22개 노드 · 4개 동적 흐름 · 단계별 재생",
         archCardDesc: "각 노드를 클릭하여 실제 소스 파일, API 라우트, 보안 메커니즘 및 MySQL 테이블을 탐색할 수 있습니다.",
-        protoCardTitle: "🎨 v4.0 인터랙티브 프로토타입", protoCardSub: "A01 · P01–P06 · S01–S02 · I01–I04 · C01–C09",
-        protoCardDesc: "포털 및 콘솔 18개 화면과 대응되는 Vue 컴포넌트, REST API, DB 테이블 매핑을 제공합니다.",
+        manualCardSub: "포털/콘솔 · IDE 연동 · 배포 및 운영 가이드",
+        tag1: "MCP 게이트웨이 인증", tag2: "Skill 점진적 배포", tag3: "BPMN 2.0 결재", tag4: "AI 플레이그라운드 HITL",
+        tag5: "MCP 광장", tag6: "Skill 원클릭 설치", tag7: "프로세스 센터 P06", tag8: "모델 설정 C09",
         openNow: "체험하기 →",
         qsHeading: "30초 빠른 시작", qsSub: "로컬 원클릭 스크립트 또는 Docker Compose로 즉시 실행하세요.",
         tabLocal: "로컬 원클릭 실행", copyCode: "복사", copied: "✓ 복사됨",
-        docsHeading: "문서 센터 (v4.0)", docsSub: "PRD, 기술 명세서, 사용자 매뉴얼이 GitHub에서 최신 상태로 유지됩니다.",
-        d1Title: "📄 제품 요구사항 문서 (PRD v4.0)", d1Desc: "RBAC 역할 매트릭스, 18개 화면 UX 명세 및 인수 기준",
-        d2Title: "📐 기술 명세서 (Spec v4.0)", d2Desc: "제로 트러스트 JWT 보안, 8개 컨트롤러 API, 26개 MySQL 테이블",
-        d3Title: "📘 제품 사용 설명서 (v4.0)", d3Desc: "포털/콘솔 기능 안내, IDE 연동 및 장애 조치 가이드",
+        docsHeading: "문서 및 소스 저장소 (v4.0)", docsSub: "제품 사용 설명서, 인터랙티브 아키텍처 및 전체 소스 코드가 GitHub에서 최신 상태로 유지됩니다.",
+        d3Title: "📘 제품 사용 설명서 (v4.0)", d3Desc: "MCP 광장, Skill 원클릭 설치, AI 플레이그라운드, BPMN 프로세스 센터, IAM 및 배포/장애 조치 전체 가이드.",
         d4Title: "💻 GitHub 소스 저장소",
         footerCopy: "엔터프라이즈 MCP 및 스킬 관리 플랫폼 · GitHub (yuyang-lion/IntelliHub)"
       },
       de: {
         brandSub: "智枢",
-        navFeatures: "Funktionen", navInteractive: "Architektur & Prototyp", navQuickstart: "Schnellstart", navDocs: "Dokumentation",
+        navFeatures: "Funktionen", navInteractive: "Architektur & Handbuch", navQuickstart: "Schnellstart", navDocs: "Dokumentation",
         heroBadge: "v4.0 · Single-Port 8080 · 6 Sprachen",
         heroTitle: "Enterprise MCP- & Skill-Management-Plattform",
         heroDesc: "Zentrale Erkennung, Zero-Trust-Gateway, progressive SKILL.md-Verteilung, BPMN-2.0-Freigaben und Dual-Engine-AI-Playground mit HITL-Schutz.",
-        ctaArch: "⚡ Interaktive Architektur", ctaProto: "🎨 Live-Prototyp", ctaGithub: "★ GitHub-Repository",
+        ctaArch: "⚡ Interaktive Architektur", ctaGithub: "★ GitHub-Repository",
         statViews: "Portal- & Konsolen-Views", statTables: "MySQL-Tabellen", statPort: "Single-Port-Betrieb", statLangs: "Sprachen",
         featHeading: "Entwickelt für Enterprise-KI im Maßstab",
         featSub: "Durchgängige Governance für MCP-Tools und AI-Skills – von der Registrierung bis zum lückenlosen Audit.",
@@ -541,19 +610,18 @@
         f4Title: "AI-Playground + HITL", f4Desc: "Skills und Remote-MCPs gemeinsam mit AES-256-verschlüsselten LLM-Anbietern testen – mit manueller HITL-Freigabe bei Hochrisiko-Aktionen.",
         f5Title: "Enterprise-IAM & Audit-Trail", f5Desc: "Strikte JWT-Bearer-Prüfung, sofortiger Sitzungswiderruf bei Sperrung, TraceID-/MessageID-Verfolgung und CSV-Export.",
         f6Title: "Single-Port Fat JAR & Docker", f6Desc: "Vue-3-Frontend eingebettet in Spring Boot 3 auf Port 8080 – startklar per Einzeiler oder Multi-Stage Docker Compose.",
-        interHeading: "Interaktive Architektur & High-Fidelity-Prototyp",
-        interSub: "Erkunden Sie alle 5 Architekturebenen, 4 animierte Datenflüsse und 18 Bildschirme direkt im Browser.",
+        interHeading: "Interaktive Architektur & Benutzerhandbuch",
+        interSub: "Erkunden Sie alle 5 Architekturebenen und 4 animierte Datenflüsse direkt im Browser oder lesen Sie das v4.0-Handbuch.",
         archCardTitle: "⚡ Interaktive Full-Stack-Architektur", archCardSub: "22 klickbare Knoten · 4 Datenflüsse · Schritt-für-Schritt",
         archCardDesc: "Prüfen Sie echte Quelldateien, API-Routen, Sicherheitsfilter und MySQL-Tabellen über alle Schichten hinweg.",
-        protoCardTitle: "🎨 v4.0 Interaktiver Prototyp", protoCardSub: "A01 · P01–P06 · S01–S02 · I01–I04 · C01–C09",
-        protoCardDesc: "Alle 18 Portal- und Konsolen-Ansichten mit zugeordneten Vue-Komponenten, REST-APIs und Datenbanktabellen.",
+        manualCardSub: "Portal & Konsole · IDE-Anbindung · Betrieb & Ops",
+        tag1: "MCP-Gateway-Auth", tag2: "Skill-Verteilung", tag3: "BPMN-2.0-Freigabe", tag4: "AI-Playground HITL",
+        tag5: "MCP-Marktplatz", tag6: "1-Klick-Skill-Setup", tag7: "Prozesszentrum P06", tag8: "LLM-Konfig C09",
         openNow: "Entdecken →",
         qsHeading: "Schnellstart in 30 Sekunden", qsSub: "Lokal per Build-Skript oder produktiv via Docker Compose starten.",
         tabLocal: "Lokal starten", copyCode: "Kopieren", copied: "✓ Kopiert",
-        docsHeading: "Dokumentation (v4.0)", docsSub: "Aktuelle PRD, technische Spezifikation und Benutzerhandbuch auf GitHub.",
-        d1Title: "📄 Produktanforderungen (PRD v4.0)", d1Desc: "RBAC-Rollenmatrix, 18-Screen-UX-Spezifikation & Abnahmekriterien",
-        d2Title: "📐 Technische Spezifikation (Spec v4.0)", d2Desc: "Zero-Trust-JWT, 8 Controller-APIs & 26 MySQL-Tabellen",
-        d3Title: "📘 Benutzerhandbuch (v4.0)", d3Desc: "Portal-/Konsolen-Anleitung, IDE-Anbindung & Fehlerbehebung",
+        docsHeading: "Dokumentation & Repository (v4.0)", docsSub: "Benutzerhandbuch, interaktive Architektur und vollständiger Quellcode auf GitHub.",
+        d3Title: "📘 Benutzerhandbuch (v4.0)", d3Desc: "Vollständige Anleitung zu MCP-Marktplatz, Skill-Installation, AI-Playground, BPMN-Prozesszentrum, IAM und Deployment.",
         d4Title: "💻 GitHub-Quellcode",
         footerCopy: "Enterprise MCP- & Skill-Management-Plattform · Open Source auf GitHub (yuyang-lion/IntelliHub)"
       }
@@ -566,7 +634,8 @@
     };
 
     let currentTab = "docker";
-    let currentLang = localStorage.getItem("intellihub_site_lang") || (() => {
+    let langOpen = false;
+    let currentLang = localStorage.getItem("intellihub_site_lang") || localStorage.getItem("intellihub_locale") || (() => {
       const n = (navigator.language || "zh").toLowerCase();
       if (n.startsWith("en")) return "en";
       if (n.startsWith("ru")) return "ru";
@@ -576,15 +645,57 @@
       return "zh";
     })();
 
-    const langSelect = document.getElementById("langSelect");
+    const langWrap = document.getElementById("langWrap");
+    const langTrigger = document.getElementById("langTrigger");
+    const langCurrent = document.getElementById("langCurrent");
+    const langChev = document.getElementById("langChev");
+    const langPopover = document.getElementById("langPopover");
+    const langList = document.getElementById("langList");
     const codeEl = document.getElementById("codeContent");
     const copyBtn = document.getElementById("copyBtn");
+
+    function setLangOpen(next) {
+      langOpen = next;
+      langTrigger.classList.toggle("open", langOpen);
+      langTrigger.setAttribute("aria-expanded", String(langOpen));
+      langChev.classList.toggle("rotated", langOpen);
+      langPopover.classList.toggle("open", langOpen);
+    }
+
+    function renderLangOptions() {
+      langList.innerHTML = "";
+      SUPPORTED_LOCALES.forEach((loc) => {
+        const active = loc.code === currentLang;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ih-lang-item" + (active ? " active" : "");
+        btn.setAttribute("role", "option");
+        btn.setAttribute("aria-selected", String(active));
+        btn.innerHTML = `
+          <div class="ih-lang-item-left">
+            <span class="ih-lang-badge${active ? " active" : ""}">${loc.short}</span>
+            <div class="ih-lang-names">
+              <span class="ih-lang-native">${loc.label}</span>
+              <span class="ih-lang-en">${loc.enName}</span>
+            </div>
+          </div>
+          ${active ? '<svg class="ih-lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>' : ""}
+        `;
+        btn.addEventListener("click", () => {
+          applyLang(loc.code);
+          setLangOpen(false);
+        });
+        langList.appendChild(btn);
+      });
+    }
 
     function applyLang(lang) {
       currentLang = I18N[lang] ? lang : "zh";
       localStorage.setItem("intellihub_site_lang", currentLang);
-      langSelect.value = currentLang;
-      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : currentLang;
+      const loc = SUPPORTED_LOCALES.find((l) => l.code === currentLang) || SUPPORTED_LOCALES[0];
+      langCurrent.textContent = loc.navShort;
+      document.documentElement.lang = loc.bcp47;
+      renderLangOptions();
       const dict = I18N[currentLang];
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         const k = el.getAttribute("data-i18n");
@@ -598,7 +709,16 @@
       codeEl.textContent = CODE_SNIPPETS[tab];
     }
 
-    langSelect.addEventListener("change", (e) => applyLang(e.target.value));
+    langTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setLangOpen(!langOpen);
+    });
+    document.addEventListener("click", (e) => {
+      if (langOpen && !langWrap.contains(e.target)) setLangOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && langOpen) setLangOpen(false);
+    });
     document.querySelectorAll(".code-tab").forEach((b) => b.addEventListener("click", () => applyTab(b.dataset.tab)));
     copyBtn.addEventListener("click", () => {
       navigator.clipboard?.writeText(CODE_SNIPPETS[currentTab]);

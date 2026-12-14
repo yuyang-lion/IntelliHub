@@ -3,13 +3,12 @@
   "version": "4.0.0",
   "license": "AGPL-3.0-only",
   "description": "智枢 IntelliHub — 企业级 MCP 与技能管理平台",
-  "type": "module",
+  "private": true,
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
-  },
-  "dependencies": {
-    "mysql2": "^3.11.0"
+    "start": "./scripts/build-and-start.sh",
+    "build": "./scripts/build-and-start.sh --build-only",
+    "dev:frontend": "npm --prefix frontend-vue run dev",
+    "build:frontend": "npm --prefix frontend-vue run build"
   },
   "engines": {
     "node": ">=20.0.0"
