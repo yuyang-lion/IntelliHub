@@ -88,6 +88,7 @@ flowchart TB
 ```bash
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
+cp .env.example .env   # 请修改其中的数据库密码与安全密钥
 docker compose up -d --build
 # 访问 http://127.0.0.1:8080
 ```

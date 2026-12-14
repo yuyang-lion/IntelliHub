@@ -1,18 +1,18 @@
 services:
   mysql:
     image: mysql:8.0
-    container_name: mcpcenter-mysql
+    container_name: intellihub-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-mcp_root_2026}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?Please set MYSQL_PASSWORD in .env (copy from .env.example)}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-mcp_platform}
       TZ: Asia/Shanghai
     ports:
       - "${MYSQL_PORT:-3306}:3306"
     volumes:
-      - mcpcenter_mysql_data:/var/lib/mysql
+      - intellihub_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_PASSWORD:-mcp_root_2026}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 5s
       retries: 15
@@ -21,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: mcpcenter-app
+    container_name: intellihub-app
     restart: unless-stopped
     depends_on:
       mysql:
@@ -32,13 +32,13 @@ services:
       MYSQL_PORT: 3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:-mcp_platform}
       MYSQL_USER: ${MYSQL_USER:-root}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-mcp_root_2026}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Please set MYSQL_PASSWORD in .env}
       APP_DEMO_MODE: ${APP_DEMO_MODE:-false}
-      MCP_JWT_SECRET: ${MCP_JWT_SECRET:-change-me-in-production-jwt-secret}
-      MCP_CRYPTO_KEY: ${MCP_CRYPTO_KEY:-change-me-in-production-aes256-key}
+      MCP_JWT_SECRET: ${MCP_JWT_SECRET:?Please set a strong random MCP_JWT_SECRET in .env}
+      MCP_CRYPTO_KEY: ${MCP_CRYPTO_KEY:?Please set a 32-char random MCP_CRYPTO_KEY in .env}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
     ports:
       - "${SERVER_PORT:-8080}:8080"
 
 volumes:
-  mcpcenter_mysql_data:
+  intellihub_mysql_data:

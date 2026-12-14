@@ -12,8 +12,8 @@
     </parent>
 
     <groupId>com.corp.mcp</groupId>
-    <artifactId>mcp-platform-backend</artifactId>
-    <version>2.2.0</version>
+    <artifactId>intellihub-backend</artifactId>
+    <version>4.0.0</version>
     <name>IntelliHub (智枢) Backend - Enterprise MCP &amp; Skill Platform</name>
 
     <licenses>

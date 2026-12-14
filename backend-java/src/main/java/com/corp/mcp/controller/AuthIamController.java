@@ -44,7 +44,7 @@ public class AuthIamController {
 
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of("status", "UP", "service", "enterprise-mcp-platform");
+        return Map.of("status", "UP", "service", "intellihub");
     }
 
     @GetMapping("/auth/config")

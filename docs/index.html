@@ -628,7 +628,7 @@
     };
 
     const CODE_SNIPPETS = {
-      docker: `git clone https://github.com/yuyang-lion/IntelliHub.git\ncd IntelliHub\ndocker compose up -d --build\n# Open http://127.0.0.1:8080`,
+      docker: `git clone https://github.com/yuyang-lion/IntelliHub.git\ncd IntelliHub\ncp .env.example .env\ndocker compose up -d --build\n# Open http://127.0.0.1:8080`,
       local: `git clone https://github.com/yuyang-lion/IntelliHub.git\ncd IntelliHub\ncp .env.example .env\n./scripts/build-and-start.sh\n# Open http://127.0.0.1:8080`,
       mcp: `curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \\\n  -H "Authorization: Bearer mcp_live_7e3a91c4b2f08d61a9e2c118" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
     };

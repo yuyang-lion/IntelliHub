@@ -58,7 +58,7 @@ if [ "${MVN_OFFLINE:-0}" = "1" ]; then
 fi
 "$MVN_BIN" "${MVN_ARGS[@]}"
 
-JAR_FILE="$(find backend-java/target -maxdepth 1 -type f -name '*.jar' ! -name '*.original' | head -n 1)"
+JAR_FILE="$(ls -t backend-java/target/*.jar 2>/dev/null | grep -v '\.original$' | head -n 1 || true)"
 if [ -z "$JAR_FILE" ]; then
   echo "Error: Packaged Spring Boot JAR not found in backend-java/target/." >&2
   exit 1
