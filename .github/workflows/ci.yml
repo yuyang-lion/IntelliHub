@@ -28,22 +28,8 @@ jobs:
       - name: Validate Build Script Syntax
         run: bash -n scripts/build-and-start.sh
 
-      - name: Validate Website i18n Integrity
-        run: |
-          node -e '
-            const fs = require("fs");
-            const html = fs.readFileSync("docs/index.html", "utf8");
-            const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-            new Function(script);
-            const i18n = new Function("return " + script.match(/const I18N = (\{[\s\S]*?\n    \});/)[1])();
-            const keys = [...new Set([...html.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]))];
-            for (const lang of ["zh", "en", "ru", "ja", "ko", "de"]) {
-              for (const k of keys) {
-                if (!i18n[lang] || !i18n[lang][k]) throw new Error(`Missing ${k} in ${lang}`);
-              }
-            }
-            console.log(`Website i18n OK (${keys.length} keys x 6 locales)`);
-          '
+      - name: Validate Full-Stack i18n Integrity
+        run: node scripts/check-i18n.mjs
 
   backend-tests:
     name: Backend Compile & Unit Tests

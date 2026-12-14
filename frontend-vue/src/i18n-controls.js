@@ -102,6 +102,13 @@ const DICT = {
   "创建时间": ["Created At", "Создано", "作成日時", "생성 일시", "Erstellt am"],
   "发起人": ["Initiator", "Инициатор", "申請者", "기안자", "Antragsteller"],
   "审批人 / 快捷操作": ["Approver / Quick Actions", "Согласующий / Действия", "承認者 / クイック操作", "결재자 / 빠른 작업", "Prüfer / Schnellaktionen"],
+  "抄送人 / 抄送时间": ["CC From / Time", "Копия от / Время", "CC 送信者 / 日時", "참조자 / 참조 일시", "CC von / Zeitpunkt"],
+  "审批节点 / 状态": ["Stage / Status", "Этап / Статус", "承認ノード / 状態", "결재 단계 / 상태", "Stufe / Status"],
+  "当前节点 / 流程状态": ["Current Stage / Status", "Текущий этап / Статус", "現在ノード / 状態", "현재 단계 / 상태", "Aktuelle Stufe / Status"],
+  "处理时间": ["Processed At", "Обработано", "処理日時", "처리 일시", "Bearbeitet am"],
+  "结束时间": ["Completed At", "Завершено", "終了日時", "종료 일시", "Abgeschlossen am"],
+  "业务与营销支撑": ["Business & Marketing", "Бизнес и маркетинг", "業務・マーケティング", "비즈니스 및 마케팅", "Vertrieb & Marketing"],
+  "运维与可观测": ["Ops & Observability", "Эксплуатация и мониторинг", "運用・オブザーバビリティ", "운영 및 관측성", "Ops & Observability"],
 
   // === Console C04 / C02 / Sidebar / Login / Categories ===
   "审批与自动化连通性验证工作台": ["Approval & Connectivity Verification Workbench", "Центр согласований и проверки доступности", "承認・接続性自動検証ワークベンチ", "결재 및 자동 연결성 검증 워크벤치", "Freigabe- & Konnektivitäts-Workbench"],
@@ -492,19 +499,23 @@ function processControlElement(el, locale) {
   }
 }
 
+const CONTROL_SELECTOR = "button, input[placeholder], textarea[placeholder], option, [data-placeholder], h1, h2, h3, th, label, strong, span, div";
+const SKIP_ANCESTOR_SELECTOR = "pre, code, script, style, .ih-lang-wrap";
+
 function sweepSubtree(root, locale) {
   if (!root || isApplying) return;
   isApplying = true;
   try {
     if (root.nodeType === 1) {
+      if (root.closest && root.closest(SKIP_ANCESTOR_SELECTOR)) return;
       processControlElement(root, locale);
-      const controls = root.querySelectorAll("button, input[placeholder], textarea[placeholder], option, [data-placeholder], h1, h2, h3, th, label, strong, span, div");
+      const controls = root.querySelectorAll(CONTROL_SELECTOR);
       for (const el of controls) {
-        if (el.closest("pre, code, script, style, .ih-lang-wrap")) continue;
+        if (el.closest(SKIP_ANCESTOR_SELECTOR)) continue;
         processControlElement(el, locale);
       }
     } else if (root.nodeType === 3 && root.parentElement) {
-      if (!root.parentElement.closest("pre, code, script, style, .ih-lang-wrap")) {
+      if (!root.parentElement.closest(SKIP_ANCESTOR_SELECTOR)) {
         processTextNode(root, locale);
       }
     }
@@ -523,17 +534,41 @@ export function installControlI18n() {
     const appRoot = document.getElementById("app") || document.body;
     sweepSubtree(appRoot, currentLocale.value);
 
+    const pendingNodes = new Set();
+    let flushScheduled = false;
+
+    const flushPending = () => {
+      flushScheduled = false;
+      const loc = currentLocale.value;
+      const batch = Array.from(pendingNodes);
+      pendingNodes.clear();
+      if (batch.includes(appRoot)) {
+        sweepSubtree(appRoot, loc);
+        return;
+      }
+      for (const node of batch) {
+        if (!node.isConnected) continue;
+        sweepSubtree(node, loc);
+      }
+    };
+
+    const enqueue = (node) => {
+      if (!node || !node.isConnected) return;
+      pendingNodes.add(node);
+      if (!flushScheduled) {
+        flushScheduled = true;
+        requestAnimationFrame(flushPending);
+      }
+    };
+
     const observer = new MutationObserver((mutations) => {
       if (isApplying) return;
-      const loc = currentLocale.value;
       for (const m of mutations) {
-        if (m.type === "characterData") {
-          sweepSubtree(m.target, loc);
-        } else if (m.type === "attributes") {
-          sweepSubtree(m.target, loc);
+        if (m.type === "characterData" || m.type === "attributes") {
+          enqueue(m.target);
         } else if (m.type === "childList") {
           for (const added of m.addedNodes) {
-            sweepSubtree(added, loc);
+            enqueue(added);
           }
         }
       }
@@ -548,6 +583,7 @@ export function installControlI18n() {
     });
 
     watch(currentLocale, (newLoc) => {
+      pendingNodes.clear();
       requestAnimationFrame(() => sweepSubtree(appRoot, newLoc));
     });
   };

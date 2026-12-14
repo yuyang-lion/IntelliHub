@@ -1,7 +1,7 @@
 <template>
   <ConsoleShell>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-      <h2 style="font-size:20px">审批与自动化连通性验证工作台</h2>
+      <h2 style="font-size:20px">{{ $t('c04Title') }}</h2>
       <button class="btn btn-outline btn-sm" @click="router.push('/console/c07')">⚙ 自定义 BPMN 2.0 审批流程</button>
     </div>
 

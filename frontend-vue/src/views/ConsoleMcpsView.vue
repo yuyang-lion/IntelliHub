@@ -1,7 +1,7 @@
 <template>
   <ConsoleShell>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-      <h2 style="font-size:20px">MCP 服务生命周期管理</h2>
+      <h2 style="font-size:20px">{{ $t('c02Title') }}</h2>
       <div style="display:flex;gap:10px">
         <button class="btn btn-outline" @click="router.push('/console/c03')">⚡ 存量 API 零代码封装</button>
         <button class="btn btn-outline" @click="router.push('/console/c07')">⚙ 调整 BPMN 审批流</button>
