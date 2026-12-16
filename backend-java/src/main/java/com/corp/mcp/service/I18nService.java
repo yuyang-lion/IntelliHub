@@ -1,6 +1,8 @@
 package com.corp.mcp.service;
 
+import com.corp.mcp.config.I18nConfig;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
@@ -62,9 +64,28 @@ public class I18nService {
     );
 
     private final MessageSource messageSource;
+    private final Locale serverDefaultLocale;
 
     public I18nService(MessageSource messageSource) {
+        this(messageSource, Locale.SIMPLIFIED_CHINESE);
+    }
+
+    @Autowired
+    public I18nService(MessageSource messageSource, I18nConfig i18nConfig) {
+        this(messageSource, i18nConfig != null ? i18nConfig.getServerDefaultLocale() : Locale.SIMPLIFIED_CHINESE);
+    }
+
+    public I18nService(MessageSource messageSource, Locale serverDefaultLocale) {
         this.messageSource = messageSource;
+        this.serverDefaultLocale = serverDefaultLocale != null ? serverDefaultLocale : Locale.SIMPLIFIED_CHINESE;
+    }
+
+    public String getServerDefaultLocaleCode() {
+        String lang = serverDefaultLocale.getLanguage();
+        return switch (lang) {
+            case "en", "ru", "ja", "ko", "de", "zh" -> lang;
+            default -> "en";
+        };
     }
 
     public String get(String code, Object... args) {
@@ -106,15 +127,19 @@ public class I18nService {
     }
 
     public Locale resolveLocale(HttpServletRequest request) {
-        if (request == null) return Locale.SIMPLIFIED_CHINESE;
+        if (request == null) return serverDefaultLocale;
         String header = request.getHeader("Accept-Language");
-        if (header == null || header.isBlank()) return Locale.SIMPLIFIED_CHINESE;
-        String lower = header.toLowerCase();
-        if (lower.startsWith("en")) return Locale.ENGLISH;
-        if (lower.startsWith("ru")) return new Locale("ru");
-        if (lower.startsWith("ja")) return Locale.JAPANESE;
-        if (lower.startsWith("ko")) return Locale.KOREAN;
-        if (lower.startsWith("de")) return Locale.GERMAN;
-        return Locale.SIMPLIFIED_CHINESE;
+        if (header == null || header.isBlank()) return serverDefaultLocale;
+        try {
+            List<Locale.LanguageRange> ranges = Locale.LanguageRange.parse(header);
+            for (Locale.LanguageRange range : ranges) {
+                Locale matched = I18nConfig.matchSupportedTag(range.getRange());
+                if (matched != null) return matched;
+            }
+        } catch (IllegalArgumentException ignored) {
+            Locale fallback = I18nConfig.matchSupportedTag(header);
+            if (fallback != null) return fallback;
+        }
+        return serverDefaultLocale;
     }
 }

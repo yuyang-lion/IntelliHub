@@ -24,24 +24,53 @@
       <div v-if="open" class="ih-lang-popover" role="listbox">
         <div class="ih-lang-header">选择界面语言 / Language</div>
         <button
+          type="button"
+          class="ih-lang-item"
+          :class="{ active: localeMode === 'auto' }"
+          role="option"
+          :aria-selected="localeMode === 'auto'"
+          @click="pick('auto')"
+        >
+          <div class="ih-lang-item-left">
+            <span class="ih-lang-badge" :class="{ active: localeMode === 'auto' }">AUTO</span>
+            <div class="ih-lang-names">
+              <span class="ih-lang-native">自动跟随系统 / Auto</span>
+              <span class="ih-lang-en">OS · Browser · Server</span>
+            </div>
+          </div>
+          <svg
+            v-if="localeMode === 'auto'"
+            class="ih-lang-check"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </button>
+        <div class="ih-lang-divider"></div>
+        <button
           v-for="loc in SUPPORTED_LOCALES"
           :key="loc.code"
           type="button"
           class="ih-lang-item"
-          :class="{ active: loc.code === currentLocale }"
+          :class="{ active: localeMode === 'manual' && loc.code === currentLocale }"
           role="option"
-          :aria-selected="loc.code === currentLocale"
+          :aria-selected="localeMode === 'manual' && loc.code === currentLocale"
           @click="pick(loc.code)"
         >
           <div class="ih-lang-item-left">
-            <span class="ih-lang-badge" :class="{ active: loc.code === currentLocale }">{{ loc.short }}</span>
+            <span class="ih-lang-badge" :class="{ active: localeMode === 'manual' && loc.code === currentLocale }">{{ loc.short }}</span>
             <div class="ih-lang-names">
               <span class="ih-lang-native">{{ loc.label }}</span>
               <span class="ih-lang-en">{{ loc.enName }}</span>
             </div>
           </div>
           <svg
-            v-if="loc.code === currentLocale"
+            v-if="localeMode === 'manual' && loc.code === currentLocale"
             class="ih-lang-check"
             viewBox="0 0 24 24"
             fill="none"
@@ -60,7 +89,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
-import { currentLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.js";
+import { currentLocale, localeMode, setLocale, SUPPORTED_LOCALES } from "../i18n.js";
 
 const open = ref(false);
 const rootRef = ref(null);
@@ -174,6 +203,12 @@ onBeforeUnmount(() => {
   margin-bottom: 4px;
 }
 
+.ih-lang-divider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 4px 6px;
+}
+
 .ih-lang-item {
   width: 100%;
   border: none;
@@ -205,7 +240,8 @@ onBeforeUnmount(() => {
 }
 
 .ih-lang-badge {
-  width: 28px;
+  min-width: 34px;
+  padding: 0 5px;
   height: 20px;
   border-radius: 5px;
   background: #f1f5f9;

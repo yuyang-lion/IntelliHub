@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.CryptoService;
+import com.corp.mcp.service.I18nService;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.UserSessionContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,11 +28,13 @@ public class AuthIamController {
     private final McpSubscriptionMapper subMapper;
     private final UserSessionContext sessionContext;
     private final CryptoService crypto;
+    private final I18nService i18n;
     private final boolean demoMode;
 
     public AuthIamController(IamMemoryStore iam, McpServiceMapper mcpMapper,
                              McpOrderMapper orderMapper, McpSubscriptionMapper subMapper,
                              UserSessionContext sessionContext, CryptoService crypto,
+                             I18nService i18n,
                              @Value("${app.demo-mode:false}") boolean demoMode) {
         this.iam = iam;
         this.mcpMapper = mcpMapper;
@@ -39,6 +42,7 @@ public class AuthIamController {
         this.subMapper = subMapper;
         this.sessionContext = sessionContext;
         this.crypto = crypto;
+        this.i18n = i18n;
         this.demoMode = demoMode;
     }
 
@@ -49,7 +53,11 @@ public class AuthIamController {
 
     @GetMapping("/auth/config")
     public Map<String, Object> authPublicConfig() {
-        return Map.of("demoMode", demoMode);
+        return Map.of(
+                "demoMode", demoMode,
+                "defaultLocale", i18n.getServerDefaultLocaleCode(),
+                "supportedLocales", List.of("zh", "en", "ru", "ja", "ko", "de")
+        );
     }
 
     private boolean isIamAdmin() {

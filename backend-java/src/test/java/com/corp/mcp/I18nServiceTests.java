@@ -73,6 +73,31 @@ class I18nServiceTests {
         assertSame(body, zhResult, "Chinese requests should return original map without copying");
     }
 
+    @Test
+    void detectsServerLocaleAndMultiRangeAcceptLanguageHeader() {
+        assertEquals("ja", I18nConfig.resolveServerDefaultLocale("auto", Locale.JAPAN, null, null).getLanguage());
+        assertEquals("ru", I18nConfig.resolveServerDefaultLocale("auto", Locale.FRANCE, "ru_RU.UTF-8", null).getLanguage());
+        assertEquals("ko", I18nConfig.resolveServerDefaultLocale("auto", Locale.FRANCE, null, "ko_KR.UTF-8").getLanguage());
+        assertEquals("de", I18nConfig.resolveServerDefaultLocale("de", Locale.SIMPLIFIED_CHINESE, null, null).getLanguage());
+        assertEquals("en", I18nConfig.resolveServerDefaultLocale("auto", Locale.FRANCE, "C.UTF-8", null).getLanguage());
+
+        I18nService germanServerI18n = new I18nService(new I18nConfig("de").messageSource(), Locale.GERMAN);
+        assertEquals("de", germanServerI18n.getServerDefaultLocaleCode());
+
+        // Missing or unsupported Accept-Language falls back to server's configured/OS locale
+        MockHttpServletRequest noHeader = new MockHttpServletRequest();
+        assertEquals("de", germanServerI18n.resolveLocale(noHeader).getLanguage());
+
+        MockHttpServletRequest unsupportedHeader = new MockHttpServletRequest();
+        unsupportedHeader.addHeader("Accept-Language", "fr-FR, es-ES;q=0.9");
+        assertEquals("de", germanServerI18n.resolveLocale(unsupportedHeader).getLanguage());
+
+        // Priority-ordered multi-range Accept-Language picks first supported locale
+        MockHttpServletRequest multiRange = new MockHttpServletRequest();
+        multiRange.addHeader("Accept-Language", "fr-FR, ja-JP;q=0.9, en-US;q=0.8");
+        assertEquals("ja", germanServerI18n.resolveLocale(multiRange).getLanguage());
+    }
+
     private void assertLocale(String acceptLang, String expectedLang) {
         MockHttpServletRequest req = new MockHttpServletRequest();
         req.addHeader("Accept-Language", acceptLang);

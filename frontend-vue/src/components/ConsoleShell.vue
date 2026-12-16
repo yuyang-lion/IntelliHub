@@ -14,23 +14,39 @@
           {{ roleLabels.join(' · ') }}
         </div>
         <div v-if="!isFullAdmin" style="font-size:10.5px;color:#fbbf24;margin-top:5px;line-height:1.4">
-          已按角色隐藏管理员菜单（共 {{ visibleIamMenus.length + visibleGovMenus.length }}/{{ iamMenus.length + govMenus.length }} 项），切换超管「张伟」可查看全部
+          已按角色隐藏管理员菜单（共 {{ visibleMenuCount }}/{{ totalMenuCount }} 项），切换超管「张伟」可查看全部
         </div>
       </div>
 
-      <template v-if="visibleIamMenus.length">
-        <div class="side-group-label">{{ t('consoleGroupIam') }}</div>
-        <button v-for="m in visibleIamMenus" :key="m.path" class="side-btn" :class="{ active: route.path === m.path }" @click="router.push(m.path)">
-          {{ t(m.labelKey) }}
+      <div
+        v-for="(grp, gIdx) in visibleMenuGroups"
+        :key="grp.id"
+        class="side-group-block"
+        :class="{ 'side-group-sep': gIdx > 0 }"
+      >
+        <div class="side-group-label">
+          <span class="side-group-dot" :style="{ background: grp.dotColor }"></span>
+          <span>{{ t(grp.labelKey) }}</span>
+        </div>
+        <button
+          v-for="m in grp.items"
+          :key="m.path"
+          class="side-btn"
+          :class="{ active: isMenuActive(m) }"
+          @click="router.push(m.path)"
+          style="display:flex;justify-content:space-between;align-items:center"
+        >
+          <span style="display:inline-flex;align-items:center;gap:8px;min-width:0">
+            <span class="side-menu-icon">{{ m.icon }}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t(m.labelKey) }}</span>
+          </span>
+          <span
+            v-if="m.path === '/console/c04' && pendingOrders > 0"
+            class="badge badge-amber"
+            style="font-size:11px;padding:1px 6px;flex-shrink:0"
+          >{{ pendingOrders }}</span>
         </button>
-      </template>
-
-      <div class="side-group-label" style="margin-top:8px">{{ t('consoleGroupGov') }}</div>
-      <button v-for="m in visibleGovMenus" :key="m.path" class="side-btn" :class="{ active: route.path.startsWith(m.path) }" @click="router.push(m.path)"
-              style="display:flex;justify-content:space-between;align-items:center">
-        <span>{{ t(m.labelKey) }}</span>
-        <span v-if="m.path === '/console/c04' && pendingOrders > 0" class="badge badge-amber" style="font-size:11px;padding:1px 6px">{{ pendingOrders }}</span>
-      </button>
+      </div>
     </aside>
     <main class="console-main">
       <slot />
@@ -80,27 +96,64 @@ function hasRole(allowed) {
   return userRoles.value.some((r) => allowed.includes(r));
 }
 
-const iamMenus = [
-  { path: "/console/i01", labelKey: "menuI01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
-  { path: "/console/i02", labelKey: "menuI02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
-  { path: "/console/i03", labelKey: "menuI03", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
-  { path: "/console/i04", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+const menuGroups = [
+  {
+    id: "iam",
+    labelKey: "consoleGroupIam",
+    dotColor: "#38bdf8",
+    items: [
+      { path: "/console/i01", exact: true, icon: "🏢", labelKey: "menuI01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
+      { path: "/console/i02", exact: true, icon: "👤", labelKey: "menuI02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+      { path: "/console/i03", exact: true, icon: "🛡", labelKey: "menuI03", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+      { path: "/console/i04", exact: true, icon: "🔐", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+      { path: "/console/c01", exact: false, icon: "🧩", labelKey: "menuC01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
+    ],
+  },
+  {
+    id: "assets",
+    labelKey: "consoleGroupAssets",
+    dotColor: "#a78bfa",
+    items: [
+      { path: "/console/c02", exact: false, icon: "⚡", labelKey: "menuC02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER"] },
+      { path: "/console/c03", exact: false, icon: "🔌", labelKey: "menuC03", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
+      { path: "/console/c08", exact: false, icon: "📦", labelKey: "menuC08", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
+      { path: "/console/c09", exact: false, icon: "🤖", labelKey: "menuC09", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+    ],
+  },
+  {
+    id: "workflow",
+    labelKey: "consoleGroupWorkflow",
+    dotColor: "#fbbf24",
+    items: [
+      { path: "/console/c04", exact: false, icon: "✅", labelKey: "menuC04", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
+      { path: "/console/c07", exact: false, icon: "🔄", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
+    ],
+  },
+  {
+    id: "secops",
+    labelKey: "consoleGroupSecOps",
+    dotColor: "#34d399",
+    items: [
+      { path: "/console/c05", exact: false, icon: "🌐", labelKey: "menuC05", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
+      { path: "/console/c06", exact: false, icon: "📊", labelKey: "menuC06", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
+    ],
+  },
 ];
 
-const govMenus = [
-  { path: "/console/c01", labelKey: "menuC01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
-  { path: "/console/c02", labelKey: "menuC02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER"] },
-  { path: "/console/c03", labelKey: "menuC03", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
-  { path: "/console/c04", labelKey: "menuC04", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
-  { path: "/console/c05", labelKey: "menuC05", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
-  { path: "/console/c06", labelKey: "menuC06", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
-  { path: "/console/c07", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
-  { path: "/console/c08", labelKey: "menuC08", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
-  { path: "/console/c09", labelKey: "menuC09", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
-];
+const visibleMenuGroups = computed(() =>
+  menuGroups
+    .map((g) => ({ ...g, items: g.items.filter((m) => hasRole(m.roles)) }))
+    .filter((g) => g.items.length > 0)
+);
 
-const visibleIamMenus = computed(() => iamMenus.filter((m) => hasRole(m.roles)));
-const visibleGovMenus = computed(() => govMenus.filter((m) => hasRole(m.roles)));
+const totalMenuCount = menuGroups.reduce((sum, g) => sum + g.items.length, 0);
+const visibleMenuCount = computed(() =>
+  visibleMenuGroups.value.reduce((sum, g) => sum + g.items.length, 0)
+);
+
+function isMenuActive(m) {
+  return m.exact ? route.path === m.path : route.path.startsWith(m.path);
+}
 </script>
 
 <style scoped>
@@ -110,5 +163,39 @@ const visibleGovMenus = computed(() => govMenus.filter((m) => hasRole(m.roles)))
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.side-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.side-group-sep {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.side-group-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #93c5fd;
+  padding: 2px 10px 4px;
+}
+.side-group-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.side-menu-icon {
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+  opacity: 0.9;
 }
 </style>

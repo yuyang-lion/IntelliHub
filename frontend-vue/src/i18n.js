@@ -12,31 +12,101 @@ export const SUPPORTED_LOCALES = [
 
 const STORAGE_KEY = "intellihub_locale";
 
-function detectLocale() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved && SUPPORTED_LOCALES.some((l) => l.code === saved)) return saved;
-  const nav = (navigator.language || "zh").toLowerCase();
-  if (nav.startsWith("en")) return "en";
-  if (nav.startsWith("ru")) return "ru";
-  if (nav.startsWith("ja")) return "ja";
-  if (nav.startsWith("ko")) return "ko";
-  if (nav.startsWith("de")) return "de";
-  return "zh";
+export function matchSupportedLocale(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const norm = raw.trim().toLowerCase().replace("_", "-");
+  if (!norm) return null;
+  if (norm.startsWith("zh")) return "zh";
+  if (norm.startsWith("en")) return "en";
+  if (norm.startsWith("ru")) return "ru";
+  if (norm.startsWith("ja")) return "ja";
+  if (norm.startsWith("ko")) return "ko";
+  if (norm.startsWith("de")) return "de";
+  return null;
 }
 
-export const currentLocale = ref(detectLocale());
+export function detectBrowserLocale() {
+  if (typeof navigator === "undefined") return null;
+  const candidates = [];
+  if (Array.isArray(navigator.languages)) {
+    candidates.push(...navigator.languages);
+  }
+  if (navigator.language) candidates.push(navigator.language);
+  if (navigator.userLanguage) candidates.push(navigator.userLanguage);
+  for (const tag of candidates) {
+    const matched = matchSupportedLocale(tag);
+    if (matched) return matched;
+  }
+  return null;
+}
+
+function getInitialLocaleState() {
+  if (typeof window !== "undefined") {
+    const q = new URLSearchParams(window.location.search).get("lang");
+    if (q === "auto") {
+      localStorage.removeItem(STORAGE_KEY);
+    } else {
+      const fromQuery = matchSupportedLocale(q);
+      if (fromQuery) {
+        localStorage.setItem(STORAGE_KEY, fromQuery);
+        return { code: fromQuery, mode: "manual" };
+      }
+    }
+  }
+  const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+  if (saved && saved !== "auto" && SUPPORTED_LOCALES.some((l) => l.code === saved)) {
+    return { code: saved, mode: "manual" };
+  }
+  return { code: detectBrowserLocale() || "zh", mode: "auto" };
+}
+
+const initial = getInitialLocaleState();
+export const currentLocale = ref(initial.code);
+export const localeMode = ref(initial.mode);
+export const serverDefaultLocale = ref(null);
+
+function applyLocaleDom(code) {
+  currentLocale.value = code;
+  const found = SUPPORTED_LOCALES.find((l) => l.code === code);
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = found?.bcp47 || code;
+    document.title = t("pageTitle");
+  }
+}
 
 export function getAcceptLanguage() {
   return SUPPORTED_LOCALES.find((l) => l.code === currentLocale.value)?.bcp47 || "zh-CN";
 }
 
 export function setLocale(code) {
+  if (code === "auto") {
+    localeMode.value = "auto";
+    if (typeof localStorage !== "undefined") localStorage.removeItem(STORAGE_KEY);
+    const resolved = detectBrowserLocale() || serverDefaultLocale.value || "zh";
+    applyLocaleDom(resolved);
+    return;
+  }
   if (!SUPPORTED_LOCALES.some((l) => l.code === code)) return;
-  currentLocale.value = code;
-  localStorage.setItem(STORAGE_KEY, code);
-  const found = SUPPORTED_LOCALES.find((l) => l.code === code);
-  document.documentElement.lang = found?.bcp47 || code;
-  document.title = t("pageTitle");
+  localeMode.value = "manual";
+  if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, code);
+  applyLocaleDom(code);
+}
+
+export async function syncServerDefaultLocale() {
+  if (typeof fetch !== "function") return;
+  try {
+    const res = await fetch("/api/v1/auth/config", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const srv = matchSupportedLocale(data?.defaultLocale);
+    if (!srv) return;
+    serverDefaultLocale.value = srv;
+    if (localeMode.value === "auto" && !detectBrowserLocale()) {
+      applyLocaleDom(srv);
+    }
+  } catch {
+    // Ignore transient network errors during bootstrap
+  }
 }
 
 const MESSAGES = {
@@ -130,21 +200,24 @@ const MESSAGES = {
     consoleSub: "IntelliHub Control Plane · v4.0",
     consoleFullAdmin: "全量管理权限",
     consoleRbacView: "RBAC 受限视图",
-    consoleGroupIam: "组织与身份认证 (IAM)",
+    consoleGroupIam: "组织与身份治理 (IAM)",
     consoleGroupGov: "MCP & Skill 能力治理",
-    menuI01: "I01 企业级组织架构",
-    menuI02: "I02 账户与4A从账号",
-    menuI03: "I03 角色权限与SoD",
-    menuI04: "I04 认证体系与IdP",
-    menuC01: "C01 机构与应用管理",
-    menuC02: "C02 MCP 服务管理",
-    menuC03: "C03 存量 API 零代码封装",
-    menuC04: "C04 审批与验证工作台",
-    menuC05: "C05 域名证书与网络策略",
-    menuC06: "C06 监控与全链路审计",
-    menuC07: "C07 审批流程设计器",
-    menuC08: "C08 Skill 连接器管理",
-    menuC09: "C09 模型管理",
+    consoleGroupAssets: "AI 能力与资产中心",
+    consoleGroupWorkflow: "审批与流程编排",
+    consoleGroupSecOps: "安全、网络与可观测",
+    menuI01: "企业级组织架构",
+    menuI02: "账户与4A从账号",
+    menuI03: "角色权限与SoD",
+    menuI04: "认证体系与IdP",
+    menuC01: "机构与应用管理",
+    menuC02: "MCP 服务管理",
+    menuC03: "存量 API 零代码封装",
+    menuC04: "审批与验证工作台",
+    menuC05: "域名证书与网络策略",
+    menuC06: "监控与全链路审计",
+    menuC07: "审批流程设计器",
+    menuC08: "Skill 连接器管理",
+    menuC09: "模型管理",
     c02Title: "MCP 服务生命周期管理",
     c04Title: "审批与自动化连通性验证工作台",
   },
@@ -232,21 +305,24 @@ const MESSAGES = {
     consoleSub: "Control Plane · v4.0",
     consoleFullAdmin: "Full Admin",
     consoleRbacView: "RBAC Scoped",
-    consoleGroupIam: "Identity & Access (IAM)",
+    consoleGroupIam: "Identity & Org Governance (IAM)",
     consoleGroupGov: "MCP & Skill Governance",
-    menuI01: "I01 Org Structure",
-    menuI02: "I02 Users & 4A Accounts",
-    menuI03: "I03 Roles & SoD Rules",
-    menuI04: "I04 Auth & IdP Config",
-    menuC01: "C01 Orgs & Applications",
-    menuC02: "C02 MCP Services",
-    menuC03: "C03 Legacy API Wrapper",
-    menuC04: "C04 Approvals & Probe",
-    menuC05: "C05 TLS & Net Policies",
-    menuC06: "C06 Observability & Audit",
-    menuC07: "C07 BPMN Designer",
-    menuC08: "C08 Skill Governance",
-    menuC09: "C09 LLM Models",
+    consoleGroupAssets: "AI Capability & Asset Hub",
+    consoleGroupWorkflow: "Approval & Workflow",
+    consoleGroupSecOps: "Security, Network & Observability",
+    menuI01: "Org Structure",
+    menuI02: "Users & 4A Accounts",
+    menuI03: "Roles & SoD Rules",
+    menuI04: "Auth & IdP Config",
+    menuC01: "Orgs & Applications",
+    menuC02: "MCP Services",
+    menuC03: "Legacy API Wrapper",
+    menuC04: "Approvals & Probe",
+    menuC05: "TLS & Net Policies",
+    menuC06: "Observability & Audit",
+    menuC07: "BPMN Designer",
+    menuC08: "Skill Governance",
+    menuC09: "LLM Models",
     c02Title: "MCP Service Lifecycle Management",
     c04Title: "Approval & Connectivity Verification Workbench",
   },
@@ -334,21 +410,24 @@ const MESSAGES = {
     consoleSub: "Control Plane · v4.0",
     consoleFullAdmin: "Полный доступ",
     consoleRbacView: "RBAC-профиль",
-    consoleGroupIam: "Идентификация и доступ (IAM)",
+    consoleGroupIam: "Организация и IAM",
     consoleGroupGov: "Управление MCP и Skill",
-    menuI01: "I01 Оргструктура",
-    menuI02: "I02 Пользователи и 4A",
-    menuI03: "I03 Роли и SoD",
-    menuI04: "I04 Источники IdP",
-    menuC01: "C01 Приложения",
-    menuC02: "C02 Сервисы MCP",
-    menuC03: "C03 Обертка REST API",
-    menuC04: "C04 Заявки и проверки",
-    menuC05: "C05 TLS и сеть",
-    menuC06: "C06 Мониторинг и аудит",
-    menuC07: "C07 Дизайнер BPMN",
-    menuC08: "C08 Управление Skill",
-    menuC09: "C09 Модели LLM",
+    consoleGroupAssets: "Центр AI-активов и MCP",
+    consoleGroupWorkflow: "Согласования и BPMN",
+    consoleGroupSecOps: "Сеть, безопасность и аудит",
+    menuI01: "Оргструктура",
+    menuI02: "Пользователи и 4A",
+    menuI03: "Роли и SoD",
+    menuI04: "Источники IdP",
+    menuC01: "Приложения",
+    menuC02: "Сервисы MCP",
+    menuC03: "Обертка REST API",
+    menuC04: "Заявки и проверки",
+    menuC05: "TLS и сеть",
+    menuC06: "Мониторинг и аудит",
+    menuC07: "Дизайнер BPMN",
+    menuC08: "Управление Skill",
+    menuC09: "Модели LLM",
     c02Title: "Управление жизненным циклом MCP",
     c04Title: "Центр согласований и проверки доступности",
   },
@@ -436,21 +515,24 @@ const MESSAGES = {
     consoleSub: "Control Plane · v4.0",
     consoleFullAdmin: "全管理権限",
     consoleRbacView: "RBAC 制限ビュー",
-    consoleGroupIam: "組織・ID認証 (IAM)",
+    consoleGroupIam: "組織・ID ガバナンス (IAM)",
     consoleGroupGov: "MCP & Skill ガバナンス",
-    menuI01: "I01 組織階層管理",
-    menuI02: "I02 ユーザー・4A",
-    menuI03: "I03 ロール・SoD",
-    menuI04: "I04 認証基盤・IdP",
-    menuC01: "C01 組織・アプリ管理",
-    menuC02: "C02 MCP サービス管理",
-    menuC03: "C03 既存 API ラッパー",
-    menuC04: "C04 承認・疎通検証",
-    menuC05: "C05 証明書・ネットワーク",
-    menuC06: "C06 監視・全経路監査",
-    menuC07: "C07 BPMN デザイナー",
-    menuC08: "C08 Skill 管理",
-    menuC09: "C09 LLM モデル管理",
+    consoleGroupAssets: "AI 能力・アセット管理",
+    consoleGroupWorkflow: "承認・ワークフロー設計",
+    consoleGroupSecOps: "セキュリティ・ネットワーク・監査",
+    menuI01: "組織階層管理",
+    menuI02: "ユーザー・4A",
+    menuI03: "ロール・SoD",
+    menuI04: "認証基盤・IdP",
+    menuC01: "組織・アプリ管理",
+    menuC02: "MCP サービス管理",
+    menuC03: "既存 API ラッパー",
+    menuC04: "承認・疎通検証",
+    menuC05: "証明書・ネットワーク",
+    menuC06: "監視・全経路監査",
+    menuC07: "BPMN デザイナー",
+    menuC08: "Skill 管理",
+    menuC09: "LLM モデル管理",
     c02Title: "MCP サービスライフサイクル管理",
     c04Title: "承認・接続性自動検証ワークベンチ",
   },
@@ -538,21 +620,24 @@ const MESSAGES = {
     consoleSub: "Control Plane · v4.0",
     consoleFullAdmin: "전체 관리자",
     consoleRbacView: "RBAC 제한 뷰",
-    consoleGroupIam: "조직 및 인증 (IAM)",
+    consoleGroupIam: "조직 및 ID 거버넌스 (IAM)",
     consoleGroupGov: "MCP & Skill 거버넌스",
-    menuI01: "I01 조직 구조",
-    menuI02: "I02 사용자 및 4A",
-    menuI03: "I03 역할 및 SoD",
-    menuI04: "I04 인증 및 IdP",
-    menuC01: "C01 기관 및 앱",
-    menuC02: "C02 MCP 서비스",
-    menuC03: "C03 기존 API 래핑",
-    menuC04: "C04 승인 및 연결 검증",
-    menuC05: "C05 TLS 및 네트워크",
-    menuC06: "C06 모니터링 및 감사",
-    menuC07: "C07 BPMN 디자이너",
-    menuC08: "C08 Skill 거버넌스",
-    menuC09: "C09 LLM 모델 관리",
+    consoleGroupAssets: "AI 역량 및 자산 센터",
+    consoleGroupWorkflow: "결재 및 워크플로 오케스트레이션",
+    consoleGroupSecOps: "보안, 네트워크 및 관측성",
+    menuI01: "조직 구조",
+    menuI02: "사용자 및 4A",
+    menuI03: "역할 및 SoD",
+    menuI04: "인증 및 IdP",
+    menuC01: "기관 및 앱",
+    menuC02: "MCP 서비스",
+    menuC03: "기존 API 래핑",
+    menuC04: "승인 및 연결 검증",
+    menuC05: "TLS 및 네트워크",
+    menuC06: "모니터링 및 감사",
+    menuC07: "BPMN 디자이너",
+    menuC08: "Skill 거버넌스",
+    menuC09: "LLM 모델 관리",
     c02Title: "MCP 서비스 수명 주기 관리",
     c04Title: "결재 및 자동 연결성 검증 워크벤치",
   },
@@ -640,21 +725,24 @@ const MESSAGES = {
     consoleSub: "Control Plane · v4.0",
     consoleFullAdmin: "Vollzugriff",
     consoleRbacView: "RBAC-Ansicht",
-    consoleGroupIam: "Identität & Zugriff (IAM)",
+    consoleGroupIam: "Organisation & IAM",
     consoleGroupGov: "MCP & Skill Governance",
-    menuI01: "I01 Organisationsstruktur",
-    menuI02: "I02 Benutzer & 4A",
-    menuI03: "I03 Rollen & SoD",
-    menuI04: "I04 Auth & IdP",
-    menuC01: "C01 Organisation & Apps",
-    menuC02: "C02 MCP-Dienste",
-    menuC03: "C03 Legacy-API-Wrapper",
-    menuC04: "C04 Freigaben & Prüfung",
-    menuC05: "C05 TLS & Netzwerk",
-    menuC06: "C06 Monitoring & Audit",
-    menuC07: "C07 BPMN-Designer",
-    menuC08: "C08 Skill-Governance",
-    menuC09: "C09 LLM-Modelle",
+    consoleGroupAssets: "KI-Fähigkeiten & Assets",
+    consoleGroupWorkflow: "Freigaben & BPMN-Workflows",
+    consoleGroupSecOps: "Sicherheit, Netzwerk & Audit",
+    menuI01: "Organisationsstruktur",
+    menuI02: "Benutzer & 4A",
+    menuI03: "Rollen & SoD",
+    menuI04: "Auth & IdP",
+    menuC01: "Organisation & Apps",
+    menuC02: "MCP-Dienste",
+    menuC03: "Legacy-API-Wrapper",
+    menuC04: "Freigaben & Prüfung",
+    menuC05: "TLS & Netzwerk",
+    menuC06: "Monitoring & Audit",
+    menuC07: "BPMN-Designer",
+    menuC08: "Skill-Governance",
+    menuC09: "LLM-Modelle",
     c02Title: "MCP-Service-Lifecycle-Verwaltung",
     c04Title: "Freigabe- & Konnektivitäts-Workbench",
   },
@@ -681,6 +769,15 @@ export function i18nPlugin(app) {
   if (typeof document !== "undefined") {
     document.documentElement.lang = found?.bcp47 || "zh-CN";
     document.title = t("pageTitle");
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("languagechange", () => {
+      if (localeMode.value === "auto") {
+        const resolved = detectBrowserLocale() || serverDefaultLocale.value || "zh";
+        applyLocaleDom(resolved);
+      }
+    });
+    syncServerDefaultLocale();
   }
   installControlI18n();
 }

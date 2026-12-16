@@ -22,5 +22,6 @@ mybatis-plus:
 
 app:
   demo-mode: ${APP_DEMO_MODE:false}
+  default-locale: ${APP_DEFAULT_LOCALE:auto}
   jwt-secret: ${MCP_JWT_SECRET:mcp-platform-local-dev-jwt-hs256-secret-key-v1}
   jwt-ttl-seconds: ${MCP_JWT_TTL_SECONDS:86400}

@@ -657,13 +657,19 @@
     let currentTab = "docker";
     let langOpen = false;
     let currentLang = localStorage.getItem("intellihub_site_lang") || localStorage.getItem("intellihub_locale") || (() => {
-      const n = (navigator.language || "zh").toLowerCase();
-      if (n.startsWith("en")) return "en";
-      if (n.startsWith("ru")) return "ru";
-      if (n.startsWith("ja")) return "ja";
-      if (n.startsWith("ko")) return "ko";
-      if (n.startsWith("de")) return "de";
-      return "zh";
+      const langs = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language || "zh"];
+      for (const raw of langs) {
+        const n = String(raw || "").toLowerCase();
+        if (n.startsWith("en")) return "en";
+        if (n.startsWith("ru")) return "ru";
+        if (n.startsWith("ja")) return "ja";
+        if (n.startsWith("ko")) return "ko";
+        if (n.startsWith("de")) return "de";
+        if (n.startsWith("zh")) return "zh";
+      }
+      return "en";
     })();
 
     const langWrap = document.getElementById("langWrap");
