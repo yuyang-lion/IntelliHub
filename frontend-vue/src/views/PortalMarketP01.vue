@@ -37,7 +37,11 @@
               <button class="pill" :class="{ active: mode === 'REMOTE' }" @click="mode = 'REMOTE'; load()">Remote</button>
               <button class="pill" :class="{ active: mode === 'LOCAL' }" @click="mode = 'LOCAL'; load()">Local</button>
             </div>
-            <div class="pill-group">
+            <div class="pill-group" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <select v-model="appCode" class="form-select" style="width:auto;min-width:160px;padding:4px 10px;font-size:12px;height:30px" @change="load()">
+                <option value="">全部应用</option>
+                <option v-for="a in apps" :key="a.appCode" :value="a.appCode">{{ a.appName }} ({{ a.appCode }})</option>
+              </select>
               <button class="pill" :class="{ active: !proto }" @click="proto = ''; load()">{{ t('allProtos') }}</button>
               <button class="pill" :class="{ active: proto === 'STREAMABLE_HTTP' }" @click="proto = 'STREAMABLE_HTTP'; load()">Streamable HTTP</button>
               <button class="pill" :class="{ active: proto === 'SSE' }" @click="proto = 'SSE'; load()">SSE</button>
@@ -55,6 +59,7 @@
                 <div style="min-width:0">
                   <div style="font-weight:700;font-size:15px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.nameCn }}</div>
                   <div style="font-size:12px;color:#6b7280">{{ m.orgName }}</div>
+                  <div v-if="m.appCode" style="font-size:11px;color:#2563eb;margin-top:2px">🧩 归属应用：{{ m.appName || m.appCode }} ({{ m.appCode }})</div>
                 </div>
               </div>
               <div class="pill-group">
@@ -83,12 +88,14 @@ import { t } from "../i18n.js";
 
 const router = useRouter();
 const categories = ref([]);
+const apps = ref([]);
 const counts = ref({});
 const items = ref([]);
 const q = ref("");
 const mine = ref(false);
 const featured = ref(false);
 const categoryId = ref("");
+const appCode = ref("");
 const mode = ref("");
 const proto = ref("");
 
@@ -98,10 +105,12 @@ async function load() {
   if (mine.value) params.set("mine", "true");
   if (featured.value) params.set("featured", "true");
   if (categoryId.value) params.set("categoryId", categoryId.value);
+  if (appCode.value) params.set("appCode", appCode.value);
   if (mode.value) params.set("invokeMode", mode.value);
   if (proto.value) params.set("transport", proto.value);
   const [b, r] = await Promise.all([api("/api/v1/bootstrap"), api(`/api/v1/market/mcps?${params}`)]);
   categories.value = b.categories || [];
+  apps.value = b.apps || [];
   counts.value = b.counts || {};
   items.value = r.items || [];
 }
@@ -114,7 +123,7 @@ function setCat(v) {
 }
 
 function reset() {
-  q.value = ""; mine.value = false; featured.value = false; categoryId.value = ""; mode.value = ""; proto.value = "";
+  q.value = ""; mine.value = false; featured.value = false; categoryId.value = ""; appCode.value = ""; mode.value = ""; proto.value = "";
   load();
 }
 

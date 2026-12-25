@@ -2,7 +2,8 @@
   <ConsoleShell>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <h2 style="font-size:20px">{{ $t('c02Title') }}</h2>
-      <div style="display:flex;gap:10px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-outline" @click="showCatModal = true">⚙ 分类管理</button>
         <button class="btn btn-outline" @click="router.push('/console/c03')">⚡ 存量 API 零代码封装</button>
         <button class="btn btn-outline" @click="router.push('/console/c07')">⚙ 调整 BPMN 审批流</button>
         <button class="btn btn-primary" @click="openCreate">+ 新增 MCP 服务</button>
@@ -52,12 +53,7 @@
           <div class="form-group">
             <label class="form-label">* 能力分类</label>
             <select v-model="form.categoryId" class="form-select" @change="refreshPreview">
-              <option value="ai">AI 智能与大模型</option>
-              <option value="security">安全与风控合规</option>
-              <option value="office">智慧办公协同</option>
-              <option value="bigdata">大数据与洞察</option>
-              <option value="marketing">业务与营销支撑</option>
-              <option value="ops">运维与可观测</option>
+              <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
           </div>
           <div class="form-group"><label class="form-label">* MCP 英文名</label><input v-model="form.nameEn" class="form-input" placeholder="如：crm-insight-mcp" /></div>
@@ -143,23 +139,84 @@
 
     <div class="card" style="padding:0;overflow:hidden">
       <table class="data-table">
-        <thead><tr><th>服务编码</th><th>MCP 服务名称</th><th>模式</th><th>状态</th><th>广场上架</th><th>操作</th></tr></thead>
+        <thead><tr><th>服务编码</th><th>MCP 服务名称</th><th>归属应用 / 分类</th><th>模式</th><th>状态</th><th>广场上架</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="m in mcps" :key="m.mcpCode">
             <td><code>{{ m.mcpCode }}</code></td>
             <td><strong>{{ m.nameCn }}</strong><div style="font-size:11px;color:#9ca3af">{{ m.nameEn }}</div></td>
+            <td>
+              <div style="font-size:12px">{{ findAppLabel(m.appCode) }}</div>
+              <span class="badge badge-gray" style="margin-top:2px">{{ m.categoryName || m.categoryId }}</span>
+            </td>
             <td><span class="badge" :class="m.invokeMode === 'LOCAL' ? 'badge-violet' : 'badge-blue'">{{ m.invokeMode }}</span></td>
             <td><span class="badge" :class="m.status === 'PUBLISHED' ? 'badge-green' : m.status === 'PUBLISHING' ? 'badge-amber' : 'badge-blue'">{{ m.status }}</span></td>
             <td><span class="badge" :class="m.marketStatus === 'LISTED' ? 'badge-green' : 'badge-gray'">{{ m.marketStatus === 'LISTED' ? '已上架' : '未上架' }}</span></td>
             <td>
-              <button class="btn-link" @click="router.push(`/portal/mcp/${m.mcpCode}`)">详情</button>
-              <button v-if="m.status === 'DRAFT' || m.status === 'CREATED'" class="btn-link" @click="act(m.mcpCode, 'publish')">提交审批</button>
-              <button v-if="m.status === 'PUBLISHED' && m.marketStatus !== 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'list')">上架</button>
-              <button v-if="m.marketStatus === 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'unlist')">下架</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-link" @click="router.push(`/portal/mcp/${m.mcpCode}`)">详情</button>
+                <button class="btn-link" @click="openMetaModal(m)">调整分类/应用</button>
+                <button v-if="m.status === 'DRAFT' || m.status === 'CREATED'" class="btn-link" @click="act(m.mcpCode, 'publish')">提交审批</button>
+                <button v-if="m.status === 'PUBLISHED' && m.marketStatus !== 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'list')">上架</button>
+                <button v-if="m.marketStatus === 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'unlist')">下架</button>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- 能力分类字典维护弹窗 -->
+    <div v-if="showCatModal" class="backdrop" @click.self="showCatModal = false">
+      <div class="modal" style="max-width:640px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="margin:0">能力分类管理（实时同步 MCP 广场）</h3>
+          <button class="btn-link" @click="showCatModal = false">✕ 关闭</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <input v-model="newCat.name" class="form-input" placeholder="输入新分类名称（如：财务与税务协同）" style="flex:1" />
+          <input v-model="newCat.code" class="form-input" placeholder="编码(可选)" style="width:100px" />
+          <button class="btn btn-primary btn-sm" @click="addCategory">+ 新增分类</button>
+        </div>
+        <div style="max-height:320px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px">
+          <table class="data-table">
+            <thead><tr><th>编码</th><th>分类名称</th><th>排序</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="c in categories" :key="c.id">
+                <td><code>{{ c.code || c.id }}</code></td>
+                <td><input v-model="c.name" class="form-input" style="padding:4px 8px;font-size:12.5px" /></td>
+                <td><input v-model.number="c.sortOrder" type="number" class="form-input" style="width:70px;padding:4px 8px;font-size:12.5px" /></td>
+                <td style="white-space:nowrap">
+                  <button class="btn-link" @click="saveCategory(c)">保存</button>
+                  <button class="btn-link danger" style="margin-left:8px" @click="removeCategory(c)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 调整已有 MCP 的分类与归属应用弹窗 -->
+    <div v-if="metaModalMcp" class="backdrop" @click.self="metaModalMcp = null">
+      <div class="modal" style="max-width:480px">
+        <h3 style="margin-bottom:12px">调整分类与归属应用 · {{ metaModalMcp.nameCn }}</h3>
+        <div class="form-group">
+          <label class="form-label">* 归属应用</label>
+          <select v-model="metaDraft.appCode" class="form-select">
+            <option v-for="a in apps" :key="a.appCode" :value="a.appCode">{{ a.appCode }} · {{ a.appName }}</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">* 能力分类</label>
+          <select v-model="metaDraft.categoryId" class="form-select">
+            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button class="btn btn-secondary" @click="metaModalMcp = null">取消</button>
+          <button class="btn btn-primary" @click="saveMcpMeta">保存修改</button>
+        </div>
+      </div>
     </div>
   </ConsoleShell>
 </template>
@@ -173,7 +230,12 @@ import { api, toast } from "../api.js";
 const router = useRouter();
 const mcps = ref([]);
 const apps = ref([]);
+const categories = ref([]);
 const showCreate = ref(false);
+const showCatModal = ref(false);
+const newCat = reactive({ name: "", code: "" });
+const metaModalMcp = ref(null);
+const metaDraft = reactive({ appCode: "", categoryId: "" });
 const step = ref(1);
 const stepLabels = ["基本信息与能力分类", "接入模式与 Remote/Local 配置", "工具探测与提交审批"];
 const previewWf = ref(null);
@@ -197,9 +259,63 @@ const form = reactive({
 });
 
 async function load() {
-  const [mRes, aRes] = await Promise.all([api("/api/v1/console/mcps"), api("/api/v1/console/orgs-apps")]);
+  const [mRes, aRes, cRes] = await Promise.all([
+    api("/api/v1/console/mcps"),
+    api("/api/v1/console/orgs-apps"),
+    api("/api/v1/console/categories?scope=MCP"),
+  ]);
   mcps.value = mRes.items || [];
   apps.value = aRes.apps || [];
+  categories.value = cRes.items || [];
+  if (categories.value.length && !categories.value.some((c) => c.id === form.categoryId)) {
+    form.categoryId = categories.value[0].id;
+  }
+}
+
+function findAppLabel(code) {
+  const found = apps.value.find((a) => a.appCode === code);
+  return found ? `${found.appName} (${code})` : (code || "-");
+}
+
+async function addCategory() {
+  if (!newCat.name.trim()) { toast("请输入分类名称"); return; }
+  try {
+    const r = await api("/api/v1/console/categories", { method: "POST", body: { scope: "MCP", name: newCat.name.trim(), code: newCat.code.trim() } });
+    newCat.name = ""; newCat.code = "";
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
+async function saveCategory(c) {
+  try {
+    const r = await api(`/api/v1/console/categories/${c.id}`, { method: "PUT", body: { name: c.name, sortOrder: c.sortOrder } });
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
+async function removeCategory(c) {
+  try {
+    const r = await api(`/api/v1/console/categories/${c.id}`, { method: "DELETE" });
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
+function openMetaModal(m) {
+  metaModalMcp.value = m;
+  metaDraft.appCode = m.appCode || apps.value[0]?.appCode || "";
+  metaDraft.categoryId = m.categoryId || categories.value[0]?.id || "";
+}
+
+async function saveMcpMeta() {
+  try {
+    const r = await api(`/api/v1/console/mcps/${metaModalMcp.value.mcpCode}/meta`, { method: "PUT", body: { ...metaDraft } });
+    metaModalMcp.value = null;
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
 }
 
 async function openCreate() {
@@ -238,7 +354,7 @@ async function submitMcp(action) {
   showCreate.value = false;
   form.tools = [];
   await load();
-  if (action === "SUBMIT") router.push("/console/c04");
+  if (action === "SUBMIT") router.push("/portal/process-center");
 }
 
 async function act(code, a) {

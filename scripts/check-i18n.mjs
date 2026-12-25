@@ -50,3 +50,27 @@ for (const lang of LOCALES) {
 console.log(
   `i18n check PASSED: i18n.js (${baseKeys.length} keys x 6), i18n-controls.js (${dictEntries.length} entries x 5), docs/index.html (${siteKeys.length} keys x 6)`
 );
+
+// 4. Validate backend-java/src/main/resources/i18n/messages*.properties across 6 locales
+function parseProps(filePath) {
+  const map = {};
+  for (const line of fs.readFileSync(filePath, "utf8").split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith("#") || t.startsWith("!")) continue;
+    const idx = t.indexOf("=");
+    if (idx > 0) map[t.slice(0, idx).trim()] = t.slice(idx + 1).trim();
+  }
+  return map;
+}
+const backendBase = parseProps("backend-java/src/main/resources/i18n/messages.properties");
+const backendKeys = Object.keys(backendBase);
+if (!backendKeys.length) throw new Error("Empty backend messages.properties");
+for (const lang of LOCALES) {
+  const f = `backend-java/src/main/resources/i18n/messages_${lang}.properties`;
+  if (!fs.existsSync(f)) throw new Error(`Missing backend i18n file: ${f}`);
+  const props = parseProps(f);
+  for (const k of backendKeys) {
+    if (!props[k]) throw new Error(`Missing backend i18n key '${k}' in ${f}`);
+  }
+}
+console.log(`backend i18n check PASSED: messages*.properties (${backendKeys.length} keys x 6)`);

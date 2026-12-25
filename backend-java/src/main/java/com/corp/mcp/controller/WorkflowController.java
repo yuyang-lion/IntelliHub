@@ -110,9 +110,11 @@ public class WorkflowController {
                 sessionContext.getCurrentUserId(iam),
                 (String) body.get("triggerEvent")
         );
+        boolean hasHighRisk = Boolean.TRUE.equals(body.get("hasHighRiskTool"));
         WfProcessDef wf = (WfProcessDef) match.get("workflow");
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("matchedBy", match.get("matchedBy"));
+        res.put("branchHint", hasHighRisk ? "检测到高危 Tool：将命中【高危双人会签 / 安全复核】分支" : "常规能力：将按标准审批分支流转");
         res.put("workflow", wf == null ? null : Map.of(
                 "id", wf.getId(),
                 "name", wf.getName(),
@@ -125,7 +127,10 @@ public class WorkflowController {
 
     @PostMapping("/api/v1/workflows")
     public ResponseEntity<?> create(@RequestBody Map<String, Object> body) {
-        String scopeType = body.get("scopeType") != null ? String.valueOf(body.get("scopeType")) : "USER";
+        String scopeType = body.get("scopeType") != null ? String.valueOf(body.get("scopeType")).toUpperCase() : "CATEGORY";
+        if ("USER".equals(scopeType)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "为保障审批合规防绕审，已停用个人级自定义流，请选择「分类红线」「机构特例」或「平台全局默认」"));
+        }
         if (!canManageWorkflow(scopeType)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权创建该作用域的审批流程"));
         }
@@ -141,10 +146,19 @@ public class WorkflowController {
 
         String userId = sessionContext.getCurrentUserId(iam);
         String userName = sessionContext.getCurrentUserName(iam);
-        String scopeId = body.get("scopeId") != null ? String.valueOf(body.get("scopeId"))
-                : ("GLOBAL".equals(scopeType) ? "ALL" : "ORG".equals(scopeType) ? "00601" : userId);
-        String scopeLabel = "GLOBAL".equals(scopeType) ? "平台全局"
-                : "ORG".equals(scopeType) ? ("机构 " + scopeId) : ("个人自定义 (" + userName + ")");
+        String scopeId = body.get("scopeId") != null && !String.valueOf(body.get("scopeId")).isBlank()
+                ? String.valueOf(body.get("scopeId"))
+                : ("GLOBAL".equals(scopeType) ? "ALL" : "ORG".equals(scopeType) ? "00601" : "security");
+        String scopeLabel;
+        if (body.get("scopeLabel") != null && !String.valueOf(body.get("scopeLabel")).isBlank()) {
+            scopeLabel = String.valueOf(body.get("scopeLabel"));
+        } else if ("GLOBAL".equals(scopeType)) {
+            scopeLabel = "平台全局 · 默认";
+        } else if ("ORG".equals(scopeType)) {
+            scopeLabel = "机构特例 · " + scopeId;
+        } else {
+            scopeLabel = "分类红线 · " + iam.findCategoryName("MCP", scopeId);
+        }
 
         WfProcessDef wf = new WfProcessDef();
         wf.setId("WF_" + (System.currentTimeMillis() % 100000000));
@@ -193,6 +207,50 @@ public class WorkflowController {
         wf.setUpdatedAt(LocalDateTime.now());
         defMapper.updateById(wf);
         return ResponseEntity.ok(Map.of("workflow", toDto(wf, List.of()), "message", "BPMN 2.0 流程草稿已保存至 MySQL"));
+    }
+
+    @DeleteMapping("/api/v1/workflows/{id}")
+    public ResponseEntity<?> deleteWorkflow(@PathVariable String id) {
+        WfProcessDef wf = defMapper.selectById(id);
+        if (wf == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "流程不存在"));
+        if (!canManageWorkflow(wf.getScopeType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权删除该审批流程"));
+        }
+        if ("GLOBAL".equals(wf.getScopeType()) && "ACTIVE".equals(wf.getStatus())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "生效中的平台全局默认流不可删除"));
+        }
+        if ("ACTIVE".equals(wf.getStatus()) && !"USER".equals(wf.getScopeType())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "请先停用该流程后再删除"));
+        }
+        defMapper.deleteById(id);
+        return ResponseEntity.ok(Map.of("message", "已删除流程「" + wf.getName() + "」"));
+    }
+
+    @PostMapping("/api/v1/workflows/{id}/toggle")
+    public ResponseEntity<?> toggleStatus(@PathVariable String id) {
+        WfProcessDef wf = defMapper.selectById(id);
+        if (wf == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "流程不存在"));
+        if (!canManageWorkflow(wf.getScopeType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权启停该审批流程"));
+        }
+        boolean currentlyActive = "ACTIVE".equals(wf.getStatus());
+        if (currentlyActive && "GLOBAL".equals(wf.getScopeType())) {
+            long activeGlobal = defMapper.selectCount(new LambdaQueryWrapper<WfProcessDef>()
+                    .eq(WfProcessDef::getScopeType, "GLOBAL")
+                    .eq(WfProcessDef::getTriggerEvent, wf.getTriggerEvent())
+                    .eq(WfProcessDef::getStatus, "ACTIVE"));
+            if (activeGlobal <= 1) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of("message", "该业务动作至少需保留 1 条生效中的平台全局默认流，不可停用"));
+            }
+        }
+        wf.setStatus(currentlyActive ? "DRAFT" : "ACTIVE");
+        wf.setUpdatedAt(LocalDateTime.now());
+        defMapper.updateById(wf);
+        return ResponseEntity.ok(Map.of(
+                "workflow", toDto(wf, List.of()),
+                "message", currentlyActive ? ("已停用流程「" + wf.getName() + "」，将自动回退至下级/全局默认流") : ("已启用流程「" + wf.getName() + "」")
+        ));
     }
 
     @PostMapping("/api/v1/workflows/{id}/set-default")

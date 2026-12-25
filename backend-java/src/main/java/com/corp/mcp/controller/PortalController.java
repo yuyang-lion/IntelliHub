@@ -63,6 +63,7 @@ public class PortalController {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("mcpCode", m.getMcpCode());
         map.put("appCode", m.getAppCode());
+        map.put("appName", m.getAppCode() != null && !m.getAppCode().isBlank() ? iam.findAppName(m.getAppCode()) : "");
         map.put("orgName", m.getOrgName());
         map.put("nameEn", m.getNameEn());
         map.put("nameCn", m.getNameCn());
@@ -103,6 +104,7 @@ public class PortalController {
     @GetMapping("/api/v1/market/mcps")
     public Map<String, Object> marketList(@RequestParam(required = false) String q,
                                           @RequestParam(required = false) String categoryId,
+                                          @RequestParam(required = false) String appCode,
                                           @RequestParam(required = false) Boolean mine,
                                           @RequestParam(required = false) Boolean featured,
                                           @RequestParam(required = false) String invokeMode,
@@ -113,17 +115,21 @@ public class PortalController {
                     .forEach(s -> mineCodes.add(s.getMcpCode()));
         }
         List<McpService> list = mcpMapper.selectList(new LambdaQueryWrapper<McpService>()
+                .eq(McpService::getStatus, "PUBLISHED")
                 .eq(McpService::getMarketStatus, "LISTED"));
         List<Map<String, Object>> items = list.stream()
                 .filter(m -> !Boolean.TRUE.equals(mine) || mineCodes.contains(m.getMcpCode()))
                 .filter(m -> categoryId == null || categoryId.isBlank() || categoryId.equals(m.getCategoryId()))
+                .filter(m -> appCode == null || appCode.isBlank() || appCode.equals(m.getAppCode()))
                 .filter(m -> !Boolean.TRUE.equals(featured) || Boolean.TRUE.equals(m.getFeatured()))
                 .filter(m -> invokeMode == null || invokeMode.isBlank() || invokeMode.equals(m.getInvokeMode()))
                 .filter(m -> transport == null || transport.isBlank() || (m.getTransportJson() != null && m.getTransportJson().contains(transport)))
                 .filter(m -> q == null || q.isBlank() ||
                         m.getNameCn().toLowerCase().contains(q.toLowerCase()) ||
                         m.getNameEn().toLowerCase().contains(q.toLowerCase()) ||
-                        m.getMcpCode().toLowerCase().contains(q.toLowerCase()))
+                        m.getMcpCode().toLowerCase().contains(q.toLowerCase()) ||
+                        (m.getAppCode() != null && m.getAppCode().toLowerCase().contains(q.toLowerCase())) ||
+                        (m.getAppCode() != null && iam.findAppName(m.getAppCode()).toLowerCase().contains(q.toLowerCase())))
                 .map(this::toView)
                 .toList();
         return Map.of("items", items);
@@ -154,6 +160,7 @@ public class PortalController {
             return sm;
         }).toList();
         v.put("mySubscriptions", subs);
+        v.put("availableApps", iam.listApps());
         return ResponseEntity.ok(v);
     }
 

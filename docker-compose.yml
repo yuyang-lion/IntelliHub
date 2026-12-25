@@ -34,6 +34,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-root}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Please set MYSQL_PASSWORD in .env}
       APP_DEMO_MODE: ${APP_DEMO_MODE:-false}
+      APP_DEFAULT_LOCALE: ${APP_DEFAULT_LOCALE:-auto}
       MCP_JWT_SECRET: ${MCP_JWT_SECRET:?Please set a strong random MCP_JWT_SECRET in .env}
       MCP_CRYPTO_KEY: ${MCP_CRYPTO_KEY:?Please set a 32-char random MCP_CRYPTO_KEY in .env}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}

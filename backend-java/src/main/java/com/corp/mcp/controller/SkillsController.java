@@ -29,7 +29,7 @@ public class SkillsController {
                                             @RequestParam(required = false) Boolean withMcp,
                                             @RequestParam(required = false) String sort) {
         List<Map<String, Object>> list = iam.listSkills().stream()
-                .filter(s -> "LISTED".equals(s.get("marketStatus")))
+                .filter(s -> "PUBLISHED".equals(s.get("status")) && "LISTED".equals(s.get("marketStatus")))
                 .filter(s -> !Boolean.TRUE.equals(mine) || Boolean.TRUE.equals(s.get("installed")))
                 .filter(s -> !Boolean.TRUE.equals(featured) || Boolean.TRUE.equals(s.get("featured")))
                 .filter(s -> categoryId == null || categoryId.isBlank() || categoryId.equals(s.get("categoryId")))
@@ -116,7 +116,13 @@ public class SkillsController {
         }
         SkillAsset s = iam.findSkillEntity(code);
         if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
-        if ("list".equals(action)) s.setMarketStatus("LISTED");
+        if ("list".equals(action)) {
+            if (!"PUBLISHED".equals(s.getStatus())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of("message", "审批拦截：仅审批通过（PUBLISHED）的 Skill 允许上架至广场"));
+            }
+            s.setMarketStatus("LISTED");
+        }
         else if ("unlist".equals(action)) s.setMarketStatus("UNLISTED");
         else if ("toggle-featured".equals(action)) s.setFeatured(!Boolean.TRUE.equals(s.getFeatured()));
         iam.updateSkill(s);

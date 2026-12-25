@@ -221,23 +221,25 @@ public class BpmnWorkflowEngine {
                 .eq(WfProcessDef::getTriggerEvent, trig)
                 .eq(WfProcessDef::getStatus, "ACTIVE"));
         String orgCode = (appCode != null && appCode.length() >= 5) ? appCode.substring(0, 5) : "00601";
-        String uid = (userId != null && !userId.isBlank()) ? userId : "u_zhangwei";
 
-        WfProcessDef picked = pickBest(active, "USER", uid);
-        if (picked != null) return Map.of("workflow", picked, "matchedBy", "用户/应用自定义流程 (优先级 1)");
-
-        picked = pickBest(active, "ORG", orgCode);
-        if (picked != null) return Map.of("workflow", picked, "matchedBy", "服务机构 " + orgCode + " 默认流程 (优先级 2)");
-
+        // Simplified 2-layer enterprise governance priority:
+        // Layer 1 (Exceptions): Category Redline (P1) > Service Org Override (P2)
+        // Layer 2 (Fallback):   Platform Global Default (P3)
+        WfProcessDef picked = null;
         if (categoryId != null && !categoryId.isBlank()) {
             picked = pickBest(active, "CATEGORY", categoryId);
-            if (picked != null) return Map.of("workflow", picked, "matchedBy", "业务分类 " + categoryId + " 流程 (优先级 3)");
+            if (picked != null) return Map.of("workflow", picked, "matchedBy", "例外规则 · 分类红线 " + categoryId + " (优先级 1)");
         }
 
-        picked = pickBest(active, "GLOBAL", "ALL");
-        if (picked != null) return Map.of("workflow", picked, "matchedBy", "平台全局默认流程 (优先级 4)");
+        picked = pickBest(active, "ORG", orgCode);
+        if (picked != null) return Map.of("workflow", picked, "matchedBy", "例外规则 · 服务机构 " + orgCode + " 特例 (优先级 2)");
 
-        List<WfProcessDef> any = defMapper.selectList(null);
+        picked = pickBest(active, "GLOBAL", "ALL");
+        if (picked != null) return Map.of("workflow", picked, "matchedBy", "平台全局默认流 (兜底)");
+
+        List<WfProcessDef> any = defMapper.selectList(new LambdaQueryWrapper<WfProcessDef>()
+                .eq(WfProcessDef::getStatus, "ACTIVE"));
+        if (any.isEmpty()) any = defMapper.selectList(null);
         return any.isEmpty() ? Map.of("matchedBy", "无可用流程") : Map.of("workflow", any.get(0), "matchedBy", "兜底流程");
     }
 

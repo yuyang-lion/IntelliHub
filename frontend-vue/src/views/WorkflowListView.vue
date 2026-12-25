@@ -1,106 +1,158 @@
 <template>
   <ConsoleShell>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <div>
-        <div style="display:flex;align-items:center;gap:10px">
-          <h2 style="font-size:20px">审批流程设计器 (BPMN 2.0)</h2>
-          <span class="badge badge-green">● {{ dbStatus?.engine || "MySQL (Spring Boot + MyBatis-Plus)" }}</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="font-size:20px;margin:0">C07 审批流程治理与 BPMN 2.0 设计器</h2>
+          <span class="badge badge-blue">两层极简路由 · 分类红线 &gt; 机构特例 &gt; 全局默认</span>
         </div>
         <div style="font-size:12px;color:#6b7280;margin-top:4px">
-          Vue 3 + 开源 <code>bpmn-io/bpmn-js</code>，支持不同用户、服务机构按需定制 MCP 插件创建与发布审批流
+          内置动态角色路由（1 张图通吃全公司）；仅需维护全局默认主图与少数例外覆盖规则，支持一键启停与当场模拟验证。
         </div>
       </div>
-      <div style="display:flex;gap:10px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
         <input ref="fileInput" type="file" accept=".bpmn,.xml" style="display:none" @change="onImportFile" />
-        <button class="btn btn-outline" @click="fileInput?.click()">↑ 导入 .bpmn 文件</button>
-        <button class="btn btn-primary" @click="showNew = true">+ 新建审批流程</button>
+        <button class="btn btn-outline btn-sm" @click="fileInput?.click()">↑ 导入 .bpmn</button>
+        <button class="btn btn-primary btn-sm" @click="openNewModal">+ 新建例外 / 审批流程</button>
       </div>
     </div>
 
-    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;font-size:12px;color:#0f3d8a">
-      <span class="badge badge-blue">路由匹配优先级</span>
-      <span><strong>1. 用户/应用自定义流</strong> &gt; <strong>2. 所属服务机构默认流</strong> &gt; <strong>3. 业务分类流</strong> &gt; <strong>4. 平台全局默认流</strong></span>
-    </div>
-
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap">
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="pill" :class="{ active: scopeTab === 'ALL' }" @click="scopeTab = 'ALL'">全部流程 ({{ items.length }})</button>
-        <button class="pill" :class="{ active: scopeTab === 'USER' }" @click="scopeTab = 'USER'">我的自定义 ({{ items.filter(x => x.scopeType === 'USER').length }})</button>
-        <button class="pill" :class="{ active: scopeTab === 'ORG_00601' }" @click="scopeTab = 'ORG_00601'">机构 00601 ({{ items.filter(x => x.scopeType === 'ORG' && x.scopeId === '00601').length }})</button>
-        <button class="pill" :class="{ active: scopeTab === 'ORG_57101' }" @click="scopeTab = 'ORG_57101'">机构 57101 ({{ items.filter(x => x.scopeType === 'ORG' && x.scopeId === '57101').length }})</button>
-        <button class="pill" :class="{ active: scopeTab === 'GLOBAL' }" @click="scopeTab = 'GLOBAL'">平台全局 ({{ items.filter(x => x.scopeType === 'GLOBAL').length }})</button>
+    <!-- 内置路由命中测试器 -->
+    <div class="card" style="border:1px solid #93c5fd;margin-bottom:16px;padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong style="font-size:13.5px;color:#1e40af">⚡ 路由命中测试器</strong>
+          <select v-model="sim.triggerEvent" class="form-select" style="width:auto;padding:5px 10px;font-size:12px" @change="runSimulate">
+            <option value="MCP_CREATE_PUBLISH">业务：MCP 发布审批</option>
+            <option value="MCP_FORMAL_GRANT">业务：MCP 正式授权</option>
+            <option value="SKILL_PUBLISH">业务：Skill 上架审批</option>
+          </select>
+          <select v-model="sim.appCode" class="form-select" style="width:auto;min-width:190px;padding:5px 10px;font-size:12px" @change="runSimulate">
+            <option v-for="a in apps" :key="a.appCode" :value="a.appCode">应用：{{ a.appCode }} · {{ a.appName }}</option>
+          </select>
+          <select v-model="sim.categoryId" class="form-select" style="width:auto;min-width:160px;padding:5px 10px;font-size:12px" @change="runSimulate">
+            <option v-for="c in categories" :key="c.id" :value="c.id">分类：{{ c.name }}</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:4px 8px;border-radius:6px;cursor:pointer">
+            <input type="checkbox" v-model="sim.hasHighRiskTool" @change="runSimulate" />
+            <span>含高危 Tool</span>
+          </label>
+        </div>
+        <button class="btn btn-primary btn-sm" @click="runSimulate">测试命中</button>
       </div>
-      <input v-model="query" class="form-input" style="width:240px;padding:6px 10px" placeholder="搜索流程名称 / Key..." />
+
+      <div v-if="simResult?.workflow" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="font-size:12px;color:#065f46">
+          <div>
+            <strong>✓ 命中流程：{{ simResult.workflow.name }} (v{{ simResult.workflow.version }})</strong>
+            <span style="margin-left:10px">链路：{{ simResult.workflow.chainPreview }}</span>
+          </div>
+          <div v-if="simResult.branchHint" style="font-size:11.5px;color:#047857;margin-top:3px">{{ simResult.branchHint }}</div>
+        </div>
+        <span class="badge badge-green">{{ simResult.matchedBy }}</span>
+      </div>
     </div>
 
-    <div class="card" style="padding:0;overflow:hidden;margin-bottom:18px">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>流程名称与标识</th>
-            <th>适用范围</th>
-            <th>版本与状态</th>
-            <th>BPMN 2.0 审批链路预览</th>
-            <th>在途工单</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="w in filtered" :key="w.id">
-            <td>
+    <!-- 分组 1：平台全局默认流 -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <strong style="font-size:14.5px">1. 平台全局默认流（兜底主图 · 覆盖 90% 常规场景，动态按角色找审批人）</strong>
+        <span class="badge badge-blue">共 {{ globalFlows.length }} 条</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div v-for="w in globalFlows" :key="w.id"
+             style="padding:11px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
               <strong>{{ w.name }}</strong>
-              <span v-if="w.isDefault" class="badge badge-blue" style="margin-left:6px">默认</span>
-              <div style="font-size:11px;color:#9ca3af"><code>{{ w.processKey }}</code> · {{ w.createdByName }}</div>
-            </td>
-            <td>
-              <span class="badge" :class="w.scopeType === 'GLOBAL' ? 'badge-blue' : w.scopeType === 'ORG' ? 'badge-purple' : 'badge-amber'">{{ w.scopeLabel }}</span>
-            </td>
-            <td>
-              <span class="badge" :class="w.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'">v{{ w.version }} · {{ w.status === 'ACTIVE' ? '生效中' : '草稿' }}</span>
-            </td>
-            <td style="max-width:300px;font-size:12px;color:#374151">{{ w.chainPreview }}</td>
-            <td><strong :style="{ color: w.inFlightCount ? '#1677ff' : '#6b7280' }">{{ w.inFlightCount || 0 }} 单</strong></td>
-            <td style="white-space:nowrap">
-              <button class="btn-link" style="font-weight:600" @click="router.push(`/console/c07/${w.id}`)">设计流程</button>
-              <button class="btn-link" @click="cloneWf(w)">复制模板</button>
-              <button v-if="w.status === 'ACTIVE' && !w.isDefault" class="btn-link" @click="setDef(w.id)">设为默认</button>
-              <button v-if="w.status === 'DRAFT'" class="btn-link" @click="quickPub(w.id)">发布启用</button>
-              <button class="btn-link" @click="exportWf(w.id)">导出 .bpmn</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
-      <div class="card" style="padding:14px 16px">
-        <strong>模板 1 · 标准多级审批流</strong>
-        <p style="font-size:12px;color:#6b7280;margin:6px 0 10px">机构初审 → Remote/Local 分流 → 自动探测/安全扫描 → 技术复核 → 自动上架</p>
-        <button class="btn-link" @click="createFromTpl('STANDARD', '标准多级审批流 (自定义)')">基于此模板创建 →</button>
-      </div>
-      <div class="card" style="padding:14px 16px">
-        <strong>模板 2 · 高危 HITL 双人会签流</strong>
-        <p style="font-size:12px;color:#6b7280;margin:6px 0 10px">检测含高危工具时触发并行网关：技术审核员 + 4步网关连通探测会签放行</p>
-        <button class="btn-link" @click="createFromTpl('HIGHRISK', '高危 HITL 双人会签流 (自定义)')">基于此模板创建 →</button>
-      </div>
-      <div class="card" style="padding:14px 16px">
-        <strong>模板 3 · 轻量快速单签流</strong>
-        <p style="font-size:12px;color:#6b7280;margin:6px 0 10px">适用于非高危内部效率工具：指定审批人单签 + 4步网关连通探测自动发布</p>
-        <button class="btn-link" @click="createFromTpl('LITE', '轻量快速单签流 (自定义)')">基于此模板创建 →</button>
+              <span class="badge badge-blue">{{ triggerLabel(w.triggerEvent) }}</span>
+              <span class="badge" :class="w.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'">v{{ w.version }} · {{ w.status === 'ACTIVE' ? '生效中' : '已停用' }}</span>
+              <span v-if="w.isDefault" class="badge badge-green">全局默认</span>
+            </div>
+            <div style="font-size:12px;color:#64748b">{{ w.chainPreview }}</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;white-space:nowrap">
+            <button class="btn-link" style="font-weight:600" @click="router.push(`/console/c07/${w.id}`)">设计画布</button>
+            <button v-if="w.status === 'ACTIVE' && !w.isDefault" class="btn-link" @click="setDef(w.id)">设为默认</button>
+            <button class="btn-link" @click="exportWf(w.id)">导出 .bpmn</button>
+          </div>
+        </div>
       </div>
     </div>
 
+    <!-- 分组 2：例外覆盖规则 -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <strong style="font-size:14.5px">2. 例外覆盖规则（按需配置 · 优先级：分类红线 &gt; 服务机构特例 · 一键启停）</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input v-model="query" class="form-input" style="width:210px;padding:5px 10px;font-size:12px" placeholder="搜索例外流程名称..." />
+          <span class="badge badge-amber">{{ exceptionFlows.filter(x => x.status === 'ACTIVE').length }} 条生效中</span>
+        </div>
+      </div>
+      <div v-if="exceptionFlows.length" style="display:flex;flex-direction:column;gap:8px">
+        <div v-for="w in exceptionFlows" :key="w.id"
+             style="padding:11px 14px;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"
+             :style="{ background: w.status === 'ACTIVE' ? '#ffffff' : '#f8fafc' }">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+              <strong :style="{ color: w.status === 'ACTIVE' ? '#0f172a' : '#64748b' }">{{ w.name }}</strong>
+              <span class="badge" :class="w.scopeType === 'CATEGORY' ? 'badge-red' : w.scopeType === 'ORG' ? 'badge-purple' : 'badge-gray'">
+                {{ w.scopeType === 'CATEGORY' ? '分类红线' : w.scopeType === 'ORG' ? '机构特例' : '历史规则' }} · {{ w.scopeLabel }}
+              </span>
+              <span class="badge" :class="w.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'">v{{ w.version }} · {{ w.status === 'ACTIVE' ? '生效中' : '已停用' }}</span>
+            </div>
+            <div style="font-size:12px;color:#64748b">{{ w.chainPreview }}</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;white-space:nowrap">
+            <button class="btn-link" style="font-weight:600" @click="router.push(`/console/c07/${w.id}`)">设计画布</button>
+            <button class="btn btn-sm" :class="w.status === 'ACTIVE' ? 'btn-secondary' : 'btn-outline'" @click="toggleWf(w)">
+              {{ w.status === 'ACTIVE' ? '停用' : '启用' }}
+            </button>
+            <button class="btn-link" @click="cloneWf(w)">复制</button>
+            <button v-if="w.status !== 'ACTIVE' || w.scopeType === 'USER'" class="btn-link danger" @click="deleteWf(w)">删除</button>
+            <button class="btn-link" @click="exportWf(w.id)">导出 .bpmn</button>
+          </div>
+        </div>
+      </div>
+      <div v-else style="text-align:center;color:#9ca3af;padding:20px;font-size:12.5px">
+        暂无例外覆盖规则，所有业务将统一走上方平台全局默认流
+      </div>
+    </div>
+
+    <!-- 新建例外 / 审批流程弹窗 (C07-M1) -->
     <div v-if="showNew" class="backdrop" @click.self="showNew = false">
-      <div class="modal">
-        <h3 style="margin-bottom:14px">新建 BPMN 2.0 审批流程</h3>
-        <div class="form-group"><label class="form-label">* 流程名称</label><input v-model="newForm.name" class="form-input" placeholder="如：营销插件快速审批流" /></div>
+      <div class="modal" style="max-width:560px">
+        <h3 style="margin-bottom:14px">新建例外 / BPMN 2.0 审批流程</h3>
         <div class="form-group">
-          <label class="form-label">* 适用作用域</label>
-          <select v-model="newForm.scope" class="form-select">
-            <option value="USER:u_zhangwei">个人自定义 (张伟)</option>
-            <option value="ORG:00601">服务机构 · 00601 信息技术中心</option>
-            <option value="ORG:57101">服务机构 · 57101 浙江中台</option>
-            <option value="GLOBAL:ALL">平台全局默认流</option>
+          <label class="form-label">* 流程名称</label>
+          <input v-model="newForm.name" class="form-input" placeholder="如：财务合规类 MCP 双签严审流" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">* 适用业务动作</label>
+          <select v-model="newForm.triggerEvent" class="form-select">
+            <option value="MCP_CREATE_PUBLISH">MCP 发布上架审批 (MCP_CREATE_PUBLISH)</option>
+            <option value="MCP_FORMAL_GRANT">MCP 正式授权审批 (MCP_FORMAL_GRANT)</option>
+            <option value="SKILL_PUBLISH">Skill 上架审批 (SKILL_PUBLISH)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">* 规则层级（已移除个人流防绕审）</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="pill" :class="{ active: newForm.scopeType === 'CATEGORY' }" @click="setNewScopeType('CATEGORY')">分类红线 (优先级 1)</button>
+            <button type="button" class="pill" :class="{ active: newForm.scopeType === 'ORG' }" @click="setNewScopeType('ORG')">机构特例 (优先级 2)</button>
+            <button type="button" class="pill" :class="{ active: newForm.scopeType === 'GLOBAL' }" @click="setNewScopeType('GLOBAL')">平台全局默认 (兜底)</button>
+          </div>
+        </div>
+        <div v-if="newForm.scopeType === 'CATEGORY'" class="form-group">
+          <label class="form-label">* 选择业务分类（实时读取分类字典）</label>
+          <select v-model="newForm.scopeId" class="form-select">
+            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.code || c.id }} · {{ c.name }}</option>
+          </select>
+        </div>
+        <div v-else-if="newForm.scopeType === 'ORG'" class="form-group">
+          <label class="form-label">* 选择服务机构（实时读取服务机构表）</label>
+          <select v-model="newForm.scopeId" class="form-select">
+            <option v-for="o in serviceOrgs" :key="o.orgCode" :value="o.orgCode">{{ o.orgCode }} · {{ o.orgName }}</option>
           </select>
         </div>
         <div class="form-group">
@@ -111,9 +163,12 @@
             <option value="LITE">模板 3 · 轻量快速单签流</option>
           </select>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:9px 12px;font-size:11.5px;margin-bottom:14px">
+          新流程默认保存为「草稿」，在 BPMN 画布微调审批角色后一键「启用」即生效；可直接使用顶部「路由命中测试器」验证。
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
           <button class="btn btn-secondary" @click="showNew = false">取消</button>
-          <button class="btn btn-primary" @click="submitNew">创建并进入画布</button>
+          <button class="btn btn-primary" @click="submitNew">创建并进入 BPMN 画布</button>
         </div>
       </div>
     </div>
@@ -121,95 +176,169 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
 const items = ref([]);
-const dbStatus = ref(null);
-const scopeTab = ref("ALL");
+const apps = ref([]);
+const serviceOrgs = ref([]);
+const categories = ref([]);
 const query = ref("");
 const showNew = ref(false);
 const fileInput = ref(null);
-const newForm = ref({ name: "", scope: "USER:u_zhangwei", template: "STANDARD" });
 
-const filtered = computed(() => items.value.filter((w) => {
-  if (scopeTab.value === "USER" && w.scopeType !== "USER") return false;
-  if (scopeTab.value === "ORG_00601" && !(w.scopeType === "ORG" && w.scopeId === "00601")) return false;
-  if (scopeTab.value === "ORG_57101" && !(w.scopeType === "ORG" && w.scopeId === "57101")) return false;
-  if (scopeTab.value === "GLOBAL" && w.scopeType !== "GLOBAL") return false;
-  if (query.value && !w.name.toLowerCase().includes(query.value.toLowerCase()) && !w.processKey.toLowerCase().includes(query.value.toLowerCase())) return false;
-  return true;
-}));
+const sim = reactive({
+  triggerEvent: "MCP_CREATE_PUBLISH",
+  appCode: "00601001",
+  categoryId: "security",
+  hasHighRiskTool: true,
+});
+const simResult = ref(null);
+
+const newForm = reactive({
+  name: "",
+  triggerEvent: "MCP_CREATE_PUBLISH",
+  scopeType: "CATEGORY",
+  scopeId: "security",
+  template: "HIGHRISK",
+});
+
+const globalFlows = computed(() => items.value.filter((w) => w.scopeType === "GLOBAL"));
+const exceptionFlows = computed(() => {
+  const kw = query.value.trim().toLowerCase();
+  return items.value
+    .filter((w) => w.scopeType !== "GLOBAL")
+    .filter((w) => !kw || w.name.toLowerCase().includes(kw) || String(w.scopeLabel || "").toLowerCase().includes(kw))
+    .sort((a, b) => {
+      const rank = (x) => (x.scopeType === "CATEGORY" ? 1 : x.scopeType === "ORG" ? 2 : 3);
+      return rank(a) - rank(b);
+    });
+});
+
+function triggerLabel(ev) {
+  if (ev === "MCP_FORMAL_GRANT") return "MCP 正式授权";
+  if (ev === "SKILL_PUBLISH") return "Skill 技能发布";
+  if (ev === "MCP_UPDATE") return "MCP 变更审批";
+  return "MCP 发布上架";
+}
+
+function setNewScopeType(st) {
+  newForm.scopeType = st;
+  if (st === "CATEGORY") newForm.scopeId = categories.value[0]?.id || "security";
+  else if (st === "ORG") newForm.scopeId = serviceOrgs.value[0]?.orgCode || "00601";
+  else newForm.scopeId = "ALL";
+}
+
+function openNewModal() {
+  newForm.name = "";
+  newForm.triggerEvent = "MCP_CREATE_PUBLISH";
+  setNewScopeType("CATEGORY");
+  newForm.template = "HIGHRISK";
+  showNew.value = true;
+}
 
 async function load() {
-  const res = await api("/api/v1/workflows");
-  items.value = res.items || [];
-  dbStatus.value = res.dbStatus;
+  const [wfRes, oaRes, catRes] = await Promise.all([
+    api("/api/v1/workflows"),
+    api("/api/v1/console/orgs-apps"),
+    api("/api/v1/console/categories?scope=MCP"),
+  ]);
+  items.value = wfRes.items || [];
+  apps.value = oaRes.apps || [];
+  serviceOrgs.value = oaRes.orgs || [];
+  categories.value = catRes.items || [];
+  if (apps.value.length && !apps.value.some((a) => a.appCode === sim.appCode)) sim.appCode = apps.value[0].appCode;
+  if (categories.value.length && !categories.value.some((c) => c.id === sim.categoryId)) sim.categoryId = categories.value[0].id;
+  await runSimulate();
+}
+
+async function runSimulate() {
+  try {
+    simResult.value = await api("/api/v1/workflows/preview-match", { method: "POST", body: { ...sim } });
+  } catch {
+    simResult.value = null;
+  }
 }
 
 async function submitNew() {
   try {
-    const [scopeType, scopeId] = newForm.value.scope.split(":");
     const r = await api("/api/v1/workflows", {
       method: "POST",
-      body: { name: newForm.value.name || "新建审批流程", scopeType, scopeId, template: newForm.value.template },
+      body: {
+        name: newForm.name || "新建例外审批流程",
+        triggerEvent: newForm.triggerEvent,
+        scopeType: newForm.scopeType,
+        scopeId: newForm.scopeId,
+        template: newForm.template,
+      },
     });
     showNew.value = false;
-    toast(r.message);
+    toast("✓ " + r.message);
     router.push(`/console/c07/${r.workflow.id}`);
+  } catch (e) { toast(e.message); }
+}
+
+async function toggleWf(w) {
+  try {
+    const r = await api(`/api/v1/workflows/${w.id}/toggle`, { method: "POST" });
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
+async function deleteWf(w) {
+  try {
+    const r = await api(`/api/v1/workflows/${w.id}`, { method: "DELETE" });
+    toast("✓ " + r.message);
+    await load();
   } catch (e) { toast(e.message); }
 }
 
 async function cloneWf(w) {
   try {
-    const r = await api("/api/v1/workflows", { method: "POST", body: { name: `${w.name} (副本)`, scopeType: "USER", cloneFromId: w.id } });
-    toast(r.message);
-    router.push(`/console/c07/${r.workflow.id}`);
-  } catch (e) { toast(e.message); }
-}
-
-async function createFromTpl(template, name) {
-  try {
-    const r = await api("/api/v1/workflows", { method: "POST", body: { name, scopeType: "USER", template } });
-    toast(r.message);
+    const st = w.scopeType === "USER" ? "ORG" : w.scopeType;
+    const sid = w.scopeType === "USER" ? (serviceOrgs.value[0]?.orgCode || "00601") : w.scopeId;
+    const r = await api("/api/v1/workflows", {
+      method: "POST",
+      body: { name: `${w.name} (副本)`, scopeType: st, scopeId: sid, triggerEvent: w.triggerEvent, cloneFromId: w.id },
+    });
+    toast("✓ " + r.message);
     router.push(`/console/c07/${r.workflow.id}`);
   } catch (e) { toast(e.message); }
 }
 
 async function setDef(id) {
-  const r = await api(`/api/v1/workflows/${id}/set-default`, { method: "POST" });
-  toast(r.message);
-  await load();
-}
-
-async function quickPub(id) {
   try {
-    const r = await api(`/api/v1/workflows/${id}/publish`, { method: "POST", body: { setDefault: false } });
-    toast(r.message);
+    const r = await api(`/api/v1/workflows/${id}/set-default`, { method: "POST" });
+    toast("✓ " + r.message);
     await load();
   } catch (e) { toast(e.message); }
 }
 
 async function exportWf(id) {
-  const { workflow } = await api(`/api/v1/workflows/${id}`);
-  const blob = new Blob([workflow.bpmnXml], { type: "application/xml" });
+  const r = await api(`/api/v1/workflows/${id}/export`);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${workflow.processKey}_v${workflow.version}.bpmn`;
+  a.href = URL.createObjectURL(new Blob([r.bpmnXml], { type: "application/xml" }));
+  a.download = r.fileName || "workflow.bpmn";
   a.click();
-  toast(`已导出 ${workflow.processKey}_v${workflow.version}.bpmn`);
+  toast("✓ 已导出标准 BPMN 2.0 XML 文件");
 }
 
 async function onImportFile(e) {
   const f = e.target.files?.[0];
   if (!f) return;
-  const bpmnXml = await f.text();
-  const r = await api("/api/v1/workflows", { method: "POST", body: { name: f.name.replace(/\.(bpmn|xml)$/i, ""), scopeType: "USER", bpmnXml } });
-  toast(r.message);
-  router.push(`/console/workflows/${r.workflow.id}`);
+  const xml = await f.text();
+  try {
+    const r = await api("/api/v1/workflows", {
+      method: "POST",
+      body: { name: f.name.replace(/\.(bpmn|xml)$/i, ""), scopeType: "CATEGORY", scopeId: categories.value[0]?.id || "security", bpmnXml: xml },
+    });
+    toast("✓ 已导入 BPMN 文件：" + f.name);
+    router.push(`/console/c07/${r.workflow.id}`);
+  } catch (err) { toast(err.message); }
 }
 
 onMounted(load);

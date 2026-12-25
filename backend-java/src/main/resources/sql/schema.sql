@@ -411,3 +411,47 @@ CREATE TABLE IF NOT EXISTS `sys_notification` (
   PRIMARY KEY (`id`),
   INDEX `idx_notify_user` (`user_id`, `is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 系统操作与安全审计日志表（只读防篡改） =====================
+
+CREATE TABLE IF NOT EXISTS `sys_audit_log` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `trace_id` VARCHAR(64) NOT NULL,
+  `category` VARCHAR(24) NOT NULL DEFAULT 'OPERATION',
+  `module` VARCHAR(32) NOT NULL DEFAULT 'SYSTEM',
+  `action` VARCHAR(64) NOT NULL,
+  `operator_id` VARCHAR(64) DEFAULT '',
+  `operator_name` VARCHAR(100) DEFAULT '',
+  `operator_4a` VARCHAR(100) DEFAULT '',
+  `target_type` VARCHAR(48) DEFAULT '',
+  `target_id` VARCHAR(128) DEFAULT '',
+  `target_name` VARCHAR(200) DEFAULT '',
+  `summary` VARCHAR(500) DEFAULT '',
+  `before_snapshot` TEXT,
+  `after_snapshot` TEXT,
+  `client_ip` VARCHAR(64) DEFAULT '',
+  `user_agent` VARCHAR(200) DEFAULT '',
+  `http_method` VARCHAR(12) DEFAULT '',
+  `request_path` VARCHAR(255) DEFAULT '',
+  `risk_level` VARCHAR(16) NOT NULL DEFAULT 'LOW',
+  `result` VARCHAR(24) NOT NULL DEFAULT 'SUCCESS',
+  `error_msg` VARCHAR(500) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_sys_audit_cat_time` (`category`, `created_at`),
+  INDEX `idx_sys_audit_module` (`module`),
+  INDEX `idx_sys_audit_operator` (`operator_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 能力分类字典表（MCP / Skill 可维护分类） =====================
+
+CREATE TABLE IF NOT EXISTS `sys_category` (
+  `id` VARCHAR(64) NOT NULL,
+  `scope` VARCHAR(16) NOT NULL DEFAULT 'MCP',
+  `code` VARCHAR(32) DEFAULT '',
+  `name` VARCHAR(100) NOT NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  INDEX `idx_cat_scope_sort` (`scope`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

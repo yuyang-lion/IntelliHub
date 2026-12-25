@@ -5,6 +5,7 @@ import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -35,6 +36,9 @@ public class IamMemoryStore {
     private final SkillAssetMapper skillAssetMapper;
     private final SkillInstallMapper skillInstallMapper;
     private final SkillStarMapper skillStarMapper;
+
+    @Autowired(required = false)
+    private SysCategoryMapper categoryMapper;
 
     public IamMemoryStore(IamOrgUnitMapper orgUnitMapper,
                           IamServiceOrgMapper serviceOrgMapper,
@@ -97,6 +101,93 @@ public class IamMemoryStore {
             Map.of("id", "office", "name", "智慧办公与 SOP")
     );
 
+    // ===================== Categories (DB-backed) =====================
+
+    public List<Map<String, Object>> listCategories(String scope) {
+        String sc = (scope == null || scope.isBlank()) ? "MCP" : scope.toUpperCase(Locale.ROOT);
+        if (categoryMapper == null) {
+            return "SKILL".equals(sc) ? skillCategories : categories;
+        }
+        List<SysCategory> rows = categoryMapper.selectList(
+                new LambdaQueryWrapper<SysCategory>()
+                        .eq(SysCategory::getScope, sc)
+                        .orderByAsc(SysCategory::getSortOrder, SysCategory::getId));
+        if (rows.isEmpty()) {
+            return "SKILL".equals(sc) ? skillCategories : categories;
+        }
+        return rows.stream().map(this::categoryToMap).toList();
+    }
+
+    public String findCategoryName(String scope, String id) {
+        if (id == null || id.isBlank()) return "";
+        for (Map<String, Object> c : listCategories(scope)) {
+            if (id.equals(c.get("id"))) return String.valueOf(c.get("name"));
+        }
+        return id;
+    }
+
+    public Map<String, Object> createCategory(Map<String, Object> body) {
+        String scope = String.valueOf(body.getOrDefault("scope", "MCP")).trim().toUpperCase(Locale.ROOT);
+        String name = String.valueOf(body.getOrDefault("name", "")).trim();
+        String rawId = body.get("id") != null ? String.valueOf(body.get("id")).trim().toLowerCase(Locale.ROOT) : "";
+        String id = rawId.isBlank() ? ("cat_" + (System.currentTimeMillis() % 100000)) : rawId.replaceAll("[^a-z0-9_-]", "");
+        if ("SKILL".equals(scope) && !id.startsWith("skill_")) id = "skill_" + id;
+        String code = body.get("code") != null && !String.valueOf(body.get("code")).isBlank()
+                ? String.valueOf(body.get("code")).trim()
+                : String.format("%02d", listCategories(scope).size() + 1);
+        int sortOrder = body.get("sortOrder") != null
+                ? Integer.parseInt(String.valueOf(body.get("sortOrder")))
+                : (listCategories(scope).size() + 1) * 10;
+
+        SysCategory cat = new SysCategory();
+        cat.setId(id);
+        cat.setScope(scope);
+        cat.setCode(code);
+        cat.setName(name);
+        cat.setSortOrder(sortOrder);
+        cat.setEnabled(true);
+        if (categoryMapper.selectById(id) != null) {
+            categoryMapper.updateById(cat);
+        } else {
+            categoryMapper.insert(cat);
+        }
+        return categoryToMap(cat);
+    }
+
+    public Map<String, Object> updateCategory(String id, Map<String, Object> body) {
+        SysCategory cat = categoryMapper.selectById(id);
+        if (cat == null) return null;
+        if (body.get("name") != null && !String.valueOf(body.get("name")).isBlank()) {
+            cat.setName(String.valueOf(body.get("name")).trim());
+        }
+        if (body.get("code") != null) {
+            cat.setCode(String.valueOf(body.get("code")).trim());
+        }
+        if (body.get("sortOrder") != null) {
+            cat.setSortOrder(Integer.parseInt(String.valueOf(body.get("sortOrder"))));
+        }
+        if (body.get("enabled") != null) {
+            cat.setEnabled(Boolean.parseBoolean(String.valueOf(body.get("enabled"))));
+        }
+        categoryMapper.updateById(cat);
+        return categoryToMap(cat);
+    }
+
+    public boolean deleteCategory(String id) {
+        return categoryMapper.deleteById(id) > 0;
+    }
+
+    private Map<String, Object> categoryToMap(SysCategory c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", c.getId());
+        m.put("scope", c.getScope());
+        m.put("code", c.getCode() != null ? c.getCode() : "");
+        m.put("name", c.getName());
+        m.put("sortOrder", c.getSortOrder() != null ? c.getSortOrder() : 0);
+        m.put("enabled", !Boolean.FALSE.equals(c.getEnabled()));
+        return m;
+    }
+
     // ===================== JSON Helpers =====================
 
     public String toJson(Object obj) {
@@ -137,10 +228,49 @@ public class IamMemoryStore {
     // ===================== Org Units & Service Orgs =====================
 
     public List<Map<String, Object>> listOrgUnits() {
-        return orgUnitMapper.selectList(null).stream().map(this::orgUnitToMap).toList();
+        List<IamOrgUnit> orgUnits = orgUnitMapper.selectList(null);
+        List<IamUser> activeUsers = userMapper.selectList(null).stream()
+                .filter(u -> u.getStatus() == null || !"CLOSED".equalsIgnoreCase(u.getStatus()))
+                .toList();
+        Map<String, String> orgPathById = new HashMap<>();
+        for (IamOrgUnit o : orgUnits) {
+            if (o.getOrgId() != null) {
+                orgPathById.put(o.getOrgId(), o.getOrgPath() != null ? o.getOrgPath() : "");
+            }
+        }
+        return orgUnits.stream().map(o -> {
+            String oid = o.getOrgId() != null ? o.getOrgId() : "";
+            String opath = o.getOrgPath() != null ? o.getOrgPath() : "";
+            int direct = 0;
+            int total = 0;
+            for (IamUser u : activeUsers) {
+                String uOrgId = u.getOrgId() != null ? u.getOrgId() : "";
+                if (uOrgId.isBlank()) continue;
+                if (uOrgId.equals(oid)) {
+                    direct++;
+                    total++;
+                } else if (!opath.isBlank()) {
+                    String uPath = orgPathById.getOrDefault(uOrgId, "");
+                    if (!uPath.isBlank() && uPath.startsWith(opath)) {
+                        total++;
+                    }
+                }
+            }
+            return orgUnitToMap(o, total, direct);
+        }).toList();
+    }
+
+    public IamOrgUnit findOrgUnitEntity(String orgId) {
+        if (orgId == null || orgId.isBlank()) return null;
+        return orgUnitMapper.selectById(orgId);
     }
 
     private Map<String, Object> orgUnitToMap(IamOrgUnit o) {
+        int cnt = o.getMemberCount() != null ? o.getMemberCount() : 0;
+        return orgUnitToMap(o, cnt, cnt);
+    }
+
+    private Map<String, Object> orgUnitToMap(IamOrgUnit o, int realTotalCount, int directCount) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("orgId", o.getOrgId());
         m.put("parentId", o.getParentId() != null ? o.getParentId() : "");
@@ -149,7 +279,8 @@ public class IamMemoryStore {
         m.put("orgPath", o.getOrgPath());
         m.put("type", o.getType());
         m.put("leader", o.getLeader());
-        m.put("memberCount", o.getMemberCount());
+        m.put("memberCount", realTotalCount);
+        m.put("directMemberCount", directCount);
         m.put("source", o.getSource());
         m.put("lastSync", o.getLastSync());
         m.put("linkedServiceOrgs", fromJsonStringList(o.getLinkedServiceOrgsJson()));
@@ -169,7 +300,7 @@ public class IamMemoryStore {
         u.setOrgPath(parentPath + code + "/");
         u.setType(String.valueOf(body.getOrDefault("type", "TEAM")));
         u.setLeader(String.valueOf(body.getOrDefault("leader", "周工")));
-        u.setMemberCount(12);
+        u.setMemberCount(0);
         u.setSource("本地创建");
         u.setLastSync(LocalDateTime.now().format(DT_MIN));
         u.setLinkedServiceOrgsJson("[]");
@@ -178,7 +309,7 @@ public class IamMemoryStore {
         } else {
             orgUnitMapper.insert(u);
         }
-        return orgUnitToMap(u);
+        return orgUnitToMap(u, 0, 0);
     }
 
     public void syncAllOrgUnits() {
@@ -293,15 +424,36 @@ public class IamMemoryStore {
 
     public Map<String, Object> createUser(Map<String, Object> body) {
         long cnt = userMapper.selectCount(null);
-        String name = String.valueOf(body.getOrDefault("name", "新员工"));
-        String m4a = String.valueOf(body.getOrDefault("master4aId", "user" + cnt));
-        String orgId = String.valueOf(body.getOrDefault("orgId", "00601"));
-        IamOrgUnit ou = orgUnitMapper.selectById(orgId);
-        String orgName = ou != null ? (ou.getOrgCode() + " · " + ou.getOrgName()) : "00601 · 信息技术中心";
+        String name = String.valueOf(body.getOrDefault("name", "新员工")).trim();
+        String m4a = String.valueOf(body.getOrDefault("master4aId", "user" + cnt)).trim();
+        String rawEmpNo = body.get("empNo") != null ? String.valueOf(body.get("empNo")).trim() : "";
+        String empNo = rawEmpNo.isBlank() ? ("E001" + (3100 + cnt)) : rawEmpNo;
+        String orgId = body.containsKey("orgId") && body.get("orgId") != null
+                ? String.valueOf(body.get("orgId")).trim() : "00601";
+        String orgName;
+        if (orgId.isBlank()) {
+            orgName = "未关联组织";
+        } else {
+            IamOrgUnit ou = orgUnitMapper.selectById(orgId);
+            orgName = ou != null ? (ou.getOrgCode() + " · " + ou.getOrgName()) : (orgId + " · 信息技术中心");
+        }
+
+        LocalDate maxExpire = LocalDate.now().plusYears(1);
+        LocalDate expireDate = maxExpire;
+        if (body.get("expireAt") != null && !String.valueOf(body.get("expireAt")).isBlank()) {
+            try {
+                LocalDate parsed = LocalDate.parse(String.valueOf(body.get("expireAt")).trim());
+                expireDate = parsed.isAfter(maxExpire) ? maxExpire : parsed;
+            } catch (Exception ignored) {}
+        }
+        int daysLeft = (int) Math.max(1, java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), expireDate));
+
+        Object rawRoles = body.get("roles");
+        Object rolesToSave = (rawRoles instanceof List<?> list && !list.isEmpty()) ? list : List.of("CONSUMER");
 
         IamUser u = new IamUser();
         u.setUserId("u_" + System.currentTimeMillis() % 100000);
-        u.setEmpNo("E001" + (3100 + cnt));
+        u.setEmpNo(empNo);
         u.setName(name);
         u.setPhoneMasked(String.valueOf(body.getOrDefault("phoneMasked", "138****8899")));
         u.setEmail(m4a + "@corp.internal");
@@ -309,9 +461,9 @@ public class IamMemoryStore {
         u.setOrgName(orgName);
         u.setMaster4aId(m4a);
         u.setSubAccount(m4a + "_01");
-        u.setRolesJson(toJson(body.getOrDefault("roles", List.of("PROVIDER"))));
-        u.setExpireAt(LocalDate.now().plusYears(1).toString());
-        u.setDaysLeft(365);
+        u.setRolesJson(toJson(rolesToSave));
+        u.setExpireAt(expireDate.toString());
+        u.setDaysLeft(daysLeft);
         u.setStatus("ACTIVE");
         userMapper.insert(u);
         return userToMap(u);

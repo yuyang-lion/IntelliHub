@@ -5,6 +5,7 @@ import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.SysAuditLogService;
 import com.corp.mcp.service.UserSessionContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,11 +27,13 @@ public class ConsoleController {
     private final BpmnWorkflowEngine workflowEngine;
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
+    private final SysAuditLogService sysAuditLogService;
 
     public ConsoleController(McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
                              McpSubscriptionMapper subMapper, McpAuditLogMapper auditMapper,
                              BpmnWorkflowEngine workflowEngine, IamMemoryStore iam,
-                             UserSessionContext sessionContext) {
+                             UserSessionContext sessionContext,
+                             SysAuditLogService sysAuditLogService) {
         this.mcpMapper = mcpMapper;
         this.orderMapper = orderMapper;
         this.subMapper = subMapper;
@@ -38,6 +41,7 @@ public class ConsoleController {
         this.workflowEngine = workflowEngine;
         this.iam = iam;
         this.sessionContext = sessionContext;
+        this.sysAuditLogService = sysAuditLogService;
     }
 
     private Map<String, Object> mcpToMap(McpService m) {
@@ -94,7 +98,43 @@ public class ConsoleController {
 
     @GetMapping("/orgs-apps")
     public Map<String, Object> orgsApps() {
-        return Map.of("orgs", iam.listServiceOrgs(), "apps", iam.listApps());
+        List<McpService> allMcps = mcpMapper.selectList(null);
+        List<McpSubscription> activeSubs = subMapper.selectList(
+                new LambdaQueryWrapper<McpSubscription>().eq(McpSubscription::getStatus, "ACTIVE"));
+        Map<String, String> mcpNameByCode = new HashMap<>();
+        for (McpService m : allMcps) mcpNameByCode.put(m.getMcpCode(), m.getNameCn());
+
+        List<Map<String, Object>> enrichedApps = iam.listApps().stream().map(app -> {
+            Map<String, Object> copy = new LinkedHashMap<>(app);
+            String code = String.valueOf(app.getOrDefault("appCode", ""));
+            List<Map<String, Object>> provided = allMcps.stream()
+                    .filter(m -> code.equals(m.getAppCode()))
+                    .map(m -> {
+                        Map<String, Object> pm = new LinkedHashMap<>();
+                        pm.put("mcpCode", m.getMcpCode());
+                        pm.put("nameCn", m.getNameCn());
+                        pm.put("marketStatus", m.getMarketStatus());
+                        pm.put("invokeMode", m.getInvokeMode());
+                        return pm;
+                    }).toList();
+            List<Map<String, Object>> subscribed = activeSubs.stream()
+                    .filter(s -> code.equals(s.getAppCode()))
+                    .map(s -> {
+                        Map<String, Object> sm = new LinkedHashMap<>();
+                        sm.put("mcpCode", s.getMcpCode());
+                        sm.put("mcpName", mcpNameByCode.getOrDefault(s.getMcpCode(), s.getMcpCode()));
+                        sm.put("grantType", s.getGrantType());
+                        sm.put("expireAt", s.getExpireAt());
+                        return sm;
+                    }).toList();
+            copy.put("providedMcps", provided);
+            copy.put("providedMcpCount", provided.size());
+            copy.put("subscribedMcps", subscribed);
+            copy.put("subscribedMcpCount", subscribed.size());
+            return copy;
+        }).toList();
+
+        return Map.of("orgs", iam.listServiceOrgs(), "apps", enrichedApps);
     }
 
     @PostMapping("/apps")
@@ -231,9 +271,17 @@ public class ConsoleController {
                 order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
                 orderMapper.insert(order);
                 workflowEngine.startWorkflowForOrder(m, order, sessionContext.getCurrentUserId(iam), sessionContext.getCurrentUserName(iam));
-                return ResponseEntity.ok(Map.of("mcp", mcpToMap(m), "order", order, "message", "已提交发布单 " + order.getOrderNo() + "，请前往 C04 审批"));
+                return ResponseEntity.ok(Map.of("mcp", mcpToMap(m), "order", order, "message", "已提交发布单 " + order.getOrderNo() + "，请前往流程中心审批"));
             }
-            case "list" -> { m.setMarketStatus("LISTED"); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", "已上架至 MCP 广场")); }
+            case "list" -> {
+                if (!"PUBLISHED".equals(m.getStatus())) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(Map.of("message", "审批拦截：仅审批通过（PUBLISHED）的 MCP 服务允许上架至广场"));
+                }
+                m.setMarketStatus("LISTED");
+                mcpMapper.updateById(m);
+                return ResponseEntity.ok(Map.of("message", "已上架至 MCP 广场"));
+            }
             case "unlist" -> { m.setMarketStatus("UNLISTED"); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", "已从 MCP 广场下架")); }
             case "toggle-featured" -> { m.setFeatured(!Boolean.TRUE.equals(m.getFeatured())); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", m.getFeatured() ? "已标记为精选" : "已取消精选")); }
             default -> { return ResponseEntity.badRequest().body(Map.of("message", "未知操作")); }
@@ -409,17 +457,99 @@ public class ConsoleController {
 
     @GetMapping("/audit/logs")
     public Map<String, Object> auditLogs(@RequestParam(required = false) String q) {
-        List<McpAuditLog> logs = auditMapper.selectList(new LambdaQueryWrapper<McpAuditLog>().orderByDesc(McpAuditLog::getId));
+        List<McpAuditLog> allLogs = auditMapper.selectList(new LambdaQueryWrapper<McpAuditLog>().orderByDesc(McpAuditLog::getId));
+        List<McpAuditLog> logs = allLogs;
         if (q != null && !q.isBlank()) {
             String kw = q.toLowerCase();
-            logs = logs.stream().filter(l ->
-                    l.getTraceId().toLowerCase().contains(kw) ||
-                    l.getMcpName().toLowerCase().contains(kw) ||
-                    l.getToolName().toLowerCase().contains(kw)).toList();
+            logs = allLogs.stream().filter(l ->
+                    (l.getTraceId() != null && l.getTraceId().toLowerCase().contains(kw)) ||
+                    (l.getMcpName() != null && l.getMcpName().toLowerCase().contains(kw)) ||
+                    (l.getToolName() != null && l.getToolName().toLowerCase().contains(kw))).toList();
         }
         return Map.of(
-                "kpi", Map.of("totalCalls", 128450 + logs.size(), "p99LatencyMs", 14.2, "dlpMasked", 1246, "hitlBlocked", 12),
+                "kpi", sysAuditLogService.computeRealKpi(allLogs),
                 "items", logs
         );
+    }
+
+    @GetMapping("/audit/sys-logs")
+    public Map<String, Object> sysAuditLogs(
+            @RequestParam(required = false, defaultValue = "OPERATION") String tab,
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String riskLevel,
+            @RequestParam(required = false) String q) {
+        return sysAuditLogService.querySysLogs(tab, module, riskLevel, q);
+    }
+
+    // ===================== 能力分类字典维护 =====================
+
+    @GetMapping("/categories")
+    public Map<String, Object> listCategories(@RequestParam(required = false, defaultValue = "MCP") String scope) {
+        return Map.of("items", iam.listCategories(scope));
+    }
+
+    @PostMapping("/categories")
+    public ResponseEntity<?> createCategory(@RequestBody Map<String, Object> body) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权维护能力分类"));
+        }
+        String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : "";
+        if (name.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "分类名称不能为空"));
+        }
+        Map<String, Object> cat = iam.createCategory(body);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("category", cat, "message", "分类「" + cat.get("name") + "」已创建"));
+    }
+
+    @PutMapping("/categories/{id}")
+    public ResponseEntity<?> updateCategory(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权维护能力分类"));
+        }
+        Map<String, Object> updated = iam.updateCategory(id, body);
+        if (updated == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "分类不存在"));
+        }
+        // Sync categoryName on existing MCP services using this category
+        String nextName = String.valueOf(updated.get("name"));
+        for (McpService m : mcpMapper.selectList(new LambdaQueryWrapper<McpService>().eq(McpService::getCategoryId, id))) {
+            m.setCategoryName(nextName);
+            mcpMapper.updateById(m);
+        }
+        return ResponseEntity.ok(Map.of("category", updated, "message", "分类「" + nextName + "」已更新"));
+    }
+
+    @DeleteMapping("/categories/{id}")
+    public ResponseEntity<?> deleteCategory(@PathVariable String id) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权删除能力分类"));
+        }
+        long refCount = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>().eq(McpService::getCategoryId, id));
+        if (refCount > 0) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", "该分类下仍有 " + refCount + " 个 MCP 服务，请先调整其分类后再删除"));
+        }
+        boolean ok = iam.deleteCategory(id);
+        if (!ok) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "分类不存在"));
+        return ResponseEntity.ok(Map.of("message", "分类已删除"));
+    }
+
+    @PutMapping("/mcps/{mcpCode}/meta")
+    public ResponseEntity<?> updateMcpMeta(@PathVariable String mcpCode, @RequestBody Map<String, Object> body) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权修改 MCP 分类或归属应用"));
+        }
+        McpService m = mcpMapper.selectById(mcpCode);
+        if (m == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "MCP 服务不存在"));
+        if (body.get("categoryId") != null && !String.valueOf(body.get("categoryId")).isBlank()) {
+            String cid = String.valueOf(body.get("categoryId")).trim();
+            m.setCategoryId(cid);
+            m.setCategoryName(iam.findCategoryName("MCP", cid));
+        }
+        if (body.get("appCode") != null && !String.valueOf(body.get("appCode")).isBlank()) {
+            m.setAppCode(String.valueOf(body.get("appCode")).trim());
+        }
+        mcpMapper.updateById(m);
+        return ResponseEntity.ok(Map.of("mcp", mcpToMap(m), "message", "已更新「" + m.getNameCn() + "」的归属应用与能力分类"));
     }
 }

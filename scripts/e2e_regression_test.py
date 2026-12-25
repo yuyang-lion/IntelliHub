@@ -202,8 +202,12 @@ def main():
     print("\n=== 9. Strict 401 Auth, Demo-Mode Switch Guard & JWT Logout Revocation ===")
     st_no_tok, _ = req("GET", "/api/v1/bootstrap")
     assert st_no_tok == 401, f"Expected 401 without token, got {st_no_tok}"
+    _, pub_cfg = req("GET", "/api/v1/auth/config")
     st_sw, _ = req("POST", "/api/v1/auth/switch-user", {"userId": "u_chengong"}, token=tok_wq)
-    assert st_sw == 403, f"Expected 403 for switch-user when demo-mode=false, got {st_sw}"
+    if not pub_cfg.get("demoMode"):
+        assert st_sw == 403, f"Expected 403 for switch-user when demo-mode=false, got {st_sw}"
+    else:
+        assert st_sw == 200, f"Expected 200 for switch-user when demo-mode=true, got {st_sw}"
     # Logout revokes JWT immediately
     _, r_tmp = login_token(user_id="u_wangqiang")
     tmp_tok = r_tmp["sessionToken"]
@@ -235,7 +239,38 @@ def main():
     assert st_403_de == 403 and "RBAC" in r_403_de.get("message", ""), f"Expected DE 403 message, got {r_403_de}"
     print("PASS: Health service=intellihub & backend Accept-Language i18n verified")
 
-    print("\n=== ALL 11 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n=== 12. IAM Real Org Counts, Org Reassign, C06 Sys-Audit Diff, C07 2-Layer Routing & Categories ===")
+    st_orgs, r_orgs = req("GET", "/api/v1/iam/orgs", token=tok_zw)
+    assert st_orgs == 200 and r_orgs.get("orgUnits")
+    org_map = {o["orgId"]: o for o in r_orgs["orgUnits"]}
+    assert "directMemberCount" in org_map["000"] and org_map["000"]["memberCount"] < 100, "Must use real DB member count"
+    # Reassign u_lina 00601 -> 00602 -> restore 00601
+    st_mv1, _ = req("POST", "/api/v1/iam/users/u_lina/org", {"orgId": "00602"}, token=tok_zw)
+    assert st_mv1 == 200
+    st_mv2, _ = req("POST", "/api/v1/iam/users/u_lina/org", {"orgId": "00601"}, token=tok_zw)
+    assert st_mv2 == 200
+    # Verify C06 sys-logs recorded USER_CHANGE_ORG with Before/After snapshot
+    st_sl, r_sl = req("GET", "/api/v1/console/audit/sys-logs?tab=OPERATION&module=IAM&q=USER_CHANGE_ORG", token=tok_zw)
+    assert st_sl == 200 and len(r_sl.get("items", [])) >= 1
+    assert "00602" in (r_sl["items"][0].get("beforeSnapshot") or "") or "00602" in (r_sl["items"][0].get("afterSnapshot") or "")
+    # Verify C07 2-layer routing & USER scope rejection
+    st_pm, r_pm = req("POST", "/api/v1/workflows/preview-match", {
+        "triggerEvent": "MCP_CREATE_PUBLISH", "appCode": "00601001", "categoryId": "security", "hasHighRiskTool": True
+    }, token=tok_zw)
+    assert st_pm == 200 and r_pm.get("workflow") and "分类红线" in r_pm.get("matchedBy", "")
+    st_wf_user, _ = req("POST", "/api/v1/workflows", {"name": "非法个人流", "scopeType": "USER"}, token=tok_zw)
+    assert st_wf_user == 400
+    # Verify dynamic category CRUD + cleanup + P01 appCode filter
+    st_cc, r_cc = req("POST", "/api/v1/console/categories", {"scope": "MCP", "name": "回归临时分类", "code": "99"}, token=tok_zw)
+    assert st_cc == 201
+    tmp_cat_id = r_cc["category"]["id"]
+    st_cd, _ = req("DELETE", f"/api/v1/console/categories/{tmp_cat_id}", token=tok_zw)
+    assert st_cd == 200
+    st_ma, r_ma = req("GET", "/api/v1/market/mcps?appCode=00601001", token=tok_zw)
+    assert st_ma == 200 and all(m.get("appCode") == "00601001" for m in r_ma.get("items", []))
+    print("PASS: IAM real counts + org reassign + C06 Diff + C07 2-layer routing + Category CRUD + P01 app filter verified")
+
+    print("\n=== ALL 12 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

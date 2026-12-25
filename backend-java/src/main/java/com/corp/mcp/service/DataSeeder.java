@@ -34,6 +34,9 @@ public class DataSeeder implements CommandLineRunner {
     private final LlmModelConfigMapper llmModelConfigMapper;
     private final WfCcRecordMapper ccRecordMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SysCategoryMapper sysCategoryMapper;
+
     public DataSeeder(JdbcTemplate jdbcTemplate,
                       McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
                       McpSubscriptionMapper subMapper, McpAuditLogMapper auditMapper,
@@ -95,6 +98,7 @@ public class DataSeeder implements CommandLineRunner {
         if (netDomainMapper.selectCount(null) == 0) seedNetDomains();
         if (netPolicyMapper.selectCount(null) == 0) seedNetPolicies();
         if (skillAssetMapper.selectCount(null) == 0) seedSkills();
+        if (sysCategoryMapper != null && sysCategoryMapper.selectCount(null) == 0) seedCategories();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -601,11 +605,12 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedOrgUnits() {
-        insertOrgUnit("000", "", "000", "集团总部", "/000/", "GROUP", "集团CTO", 1420, "[]");
-        insertOrgUnit("006", "000", "006", "集团数智化部", "/000/006/", "DEPT", "周主任", 286, "[\"00601\"]");
-        insertOrgUnit("00601", "006", "00601", "信息技术中心", "/000/006/00601/", "TEAM", "张伟", 142, "[\"00601\"]");
-        insertOrgUnit("00602", "006", "00602", "数据中台研发部", "/000/006/00602/", "TEAM", "李明", 88, "[\"00601\"]");
-        insertOrgUnit("571", "000", "571", "浙江分公司", "/000/571/", "PROVINCE", "陈总", 410, "[\"57101\"]");
+        // memberCount is computed dynamically from iam_user in IamMemoryStore.listOrgUnits()
+        insertOrgUnit("000", "", "000", "集团总部", "/000/", "GROUP", "集团CTO", 0, "[]");
+        insertOrgUnit("006", "000", "006", "集团数智化部", "/000/006/", "DEPT", "周主任", 0, "[\"00601\"]");
+        insertOrgUnit("00601", "006", "00601", "信息技术中心", "/000/006/00601/", "TEAM", "张伟", 0, "[\"00601\"]");
+        insertOrgUnit("00602", "006", "00602", "数据中台研发部", "/000/006/00602/", "TEAM", "李明", 0, "[\"00601\"]");
+        insertOrgUnit("571", "000", "571", "浙江分公司", "/000/571/", "PROVINCE", "陈总", 0, "[\"57101\"]");
     }
 
     private void insertOrgUnit(String id, String parentId, String code, String name, String path,
@@ -841,6 +846,47 @@ public class DataSeeder implements CommandLineRunner {
         p2.setStatus("PENDING");
         p2.setCreatedAt("2026-12-04");
         netPolicyMapper.insert(p2);
+    }
+
+    private void seedCategories() {
+        Object[][] mcpCats = {
+                {"ai", "01", "AI 智能与大模型", 10},
+                {"security", "02", "安全与风控合规", 20},
+                {"office", "03", "智慧办公协同", 30},
+                {"bigdata", "04", "大数据与洞察", 40},
+                {"marketing", "05", "业务与营销支撑", 50},
+                {"ops", "16", "运维与可观测", 60},
+                {"comm", "10", "通信与消息触达", 70},
+                {"dev", "15", "研发与测试工具", 80},
+        };
+        for (Object[] c : mcpCats) {
+            SysCategory sc = new SysCategory();
+            sc.setId((String) c[0]);
+            sc.setScope("MCP");
+            sc.setCode((String) c[1]);
+            sc.setName((String) c[2]);
+            sc.setSortOrder((Integer) c[3]);
+            sc.setEnabled(true);
+            sysCategoryMapper.insert(sc);
+        }
+        Object[][] skillCats = {
+                {"skill_dev", "01", "研发与编程辅助", 10},
+                {"skill_data", "02", "数据分析与可视化", 20},
+                {"skill_doc", "03", "文档与内容创作", 30},
+                {"skill_ops", "04", "云网运维与排障", 40},
+                {"skill_compliance", "05", "法务风控与合规", 50},
+                {"skill_office", "06", "智慧办公与 SOP", 60},
+        };
+        for (Object[] c : skillCats) {
+            SysCategory sc = new SysCategory();
+            sc.setId((String) c[0]);
+            sc.setScope("SKILL");
+            sc.setCode((String) c[1]);
+            sc.setName((String) c[2]);
+            sc.setSortOrder((Integer) c[3]);
+            sc.setEnabled(true);
+            sysCategoryMapper.insert(sc);
+        }
     }
 
     private void seedSkills() {

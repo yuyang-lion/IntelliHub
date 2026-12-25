@@ -331,6 +331,7 @@ public class ProcessCenterController {
         m.put("rawTitle", o.getTitle());
         m.put("mcpCode", o.getMcpCode());
         m.put("mcpName", mcp != null ? mcp.getNameCn() : o.getMcpCode());
+        if (o.getProbeReportJson() != null) m.put("probeReport", workflowEngine.fromJsonMap(o.getProbeReportJson()));
         m.put("appCode", o.getAppCode());
         m.put("appName", o.getAppCode() != null ? iam.findAppName(o.getAppCode()) : "—");
         m.put("applicantId", o.getApplicantId());

@@ -6,8 +6,10 @@ import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.I18nService;
 import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.SysAuditLogService;
 import com.corp.mcp.service.UserSessionContext;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +32,16 @@ public class AuthIamController {
     private final CryptoService crypto;
     private final I18nService i18n;
     private final boolean demoMode;
+
+    @Autowired(required = false)
+    private SysAuditLogService auditLog;
+
+    private void recordAudit(String cat, String mod, String act, String tType, String tId, String tName,
+                             String summary, Object beforeObj, Object afterObj, String risk, String res, String err) {
+        if (auditLog != null) {
+            auditLog.record(cat, mod, act, tType, tId, tName, summary, beforeObj, afterObj, risk, res, err);
+        }
+    }
 
     public AuthIamController(IamMemoryStore iam, McpServiceMapper mcpMapper,
                              McpOrderMapper orderMapper, McpSubscriptionMapper subMapper,
@@ -79,14 +91,19 @@ public class AuthIamController {
     public Map<String, Object> bootstrap() {
         Map<String, Object> activeUser = sessionContext.getCurrentUser(iam.currentUser);
         String activeUid = String.valueOf(activeUser.get("userId"));
-        long listed = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>().eq(McpService::getMarketStatus, "LISTED"));
-        long featured = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>().eq(McpService::getFeatured, true));
+        long listed = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>()
+                .eq(McpService::getStatus, "PUBLISHED")
+                .eq(McpService::getMarketStatus, "LISTED"));
+        long featured = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>()
+                .eq(McpService::getStatus, "PUBLISHED")
+                .eq(McpService::getMarketStatus, "LISTED")
+                .eq(McpService::getFeatured, true));
         long pending = orderMapper.selectCount(new LambdaQueryWrapper<McpOrder>().eq(McpOrder::getStatus, "PENDING"));
         long myServices = subMapper.selectCount(new LambdaQueryWrapper<McpSubscription>()
                 .eq(McpSubscription::getStatus, "ACTIVE")
                 .eq(McpSubscription::getUserId, activeUid));
         List<Map<String, Object>> skills = iam.listSkills();
-        long totalSkills = skills.stream().filter(s -> "LISTED".equals(s.get("marketStatus"))).count();
+        long totalSkills = skills.stream().filter(s -> "PUBLISHED".equals(s.get("status")) && "LISTED".equals(s.get("marketStatus"))).count();
         long officialSkills = skills.stream().filter(s -> Boolean.TRUE.equals(s.get("official"))).count();
         long featuredSkills = skills.stream().filter(s -> Boolean.TRUE.equals(s.get("featured"))).count();
         int totalSkillInstalls = skills.stream().mapToInt(s -> ((Number) s.getOrDefault("installs", 0)).intValue()).sum();
@@ -111,8 +128,9 @@ public class AuthIamController {
         return Map.of(
                 "user", activeUser,
                 "demoMode", demoMode,
-                "categories", iam.categories,
-                "skillCategories", iam.skillCategories,
+                "categories", iam.listCategories("MCP"),
+                "skillCategories", iam.listCategories("SKILL"),
+                "apps", iam.listApps(),
                 "counts", counts
         );
     }
@@ -162,6 +180,10 @@ public class AuthIamController {
             }
             if (matched == null) {
                 if (!demoMode) {
+                    if (auditLog != null) {
+                        auditLog.recordWithOperator("AUTH", "AUTH", "AUTH_LOGIN_FAIL", "", acc.isBlank() ? phone : acc, acc,
+                                "USER", "", acc, "登录失败：账号不存在或认证凭据无效", null, null, "MEDIUM", "FAILED", "账号不存在或认证凭据无效");
+                    }
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("message", "账号不存在或认证凭据无效"));
                 }
@@ -172,6 +194,12 @@ public class AuthIamController {
             }
             String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
             if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_LOGIN_FAIL",
+                            String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), String.valueOf(matched.get("master4aId")),
+                            "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                            "冻结/销户账号尝试登录被拦截", null, null, "HIGH", "DENIED", "该账户已被冻结或销户");
+                }
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(Map.of("message", "该账户已被冻结或销户，无法登录"));
             }
@@ -181,6 +209,12 @@ public class AuthIamController {
             if ("PWD".equals(loginType) && entity != null
                     && entity.getPassword() != null && !entity.getPassword().isBlank()) {
                 if (pwd.isBlank() || !crypto.verifyPassword(pwd, entity.getPassword())) {
+                    if (auditLog != null) {
+                        auditLog.recordWithOperator("AUTH", "AUTH", "AUTH_LOGIN_FAIL",
+                                entity.getUserId(), entity.getName(), entity.getMaster4aId(),
+                                "USER", entity.getUserId(), entity.getName(),
+                                "账密登录失败：PBKDF2-SHA256 密码校验未通过", null, null, "MEDIUM", "FAILED", "密码错误");
+                    }
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("message", "密码错误，请使用重置后的密码（默认 12345678）重新登录"));
                 }
@@ -194,6 +228,13 @@ public class AuthIamController {
                     String.valueOf(targetUser.get("userId")),
                     String.valueOf(targetUser.get("name")),
                     loginType, ip, ua);
+            if (auditLog != null) {
+                auditLog.recordWithOperator("AUTH", "AUTH", "AUTH_LOGIN_SUCCESS",
+                        String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
+                        String.valueOf(matched.getOrDefault("subAccount", matched.getOrDefault("master4aId", ""))),
+                        "USER", String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
+                        "用户登录成功（认证方式：" + loginType + "）", null, Map.of("loginType", loginType, "ip", ip), "LOW", "SUCCESS", "");
+            }
             return ResponseEntity.ok(Map.of(
                     "sessionToken", token,
                     "user", targetUser,
@@ -278,6 +319,8 @@ public class AuthIamController {
     public ResponseEntity<?> addOrg(@RequestBody Map<String, Object> body) {
         if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可创建组织"));
         Map<String, Object> unit = iam.createOrgUnit(body);
+        recordAudit("OPERATION", "IAM", "ORG_CREATE", "ORG", String.valueOf(unit.get("orgId")), String.valueOf(unit.get("orgName")),
+                "新建子组织「" + unit.get("orgName") + "」（" + unit.get("orgCode") + "）", null, unit, "MEDIUM", "SUCCESS", "");
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("org", unit, "message", "子组织「" + unit.get("orgName") + "」已创建并落库"));
     }
 
@@ -306,7 +349,28 @@ public class AuthIamController {
     @PostMapping("/iam/users")
     public ResponseEntity<?> addUser(@RequestBody Map<String, Object> body) {
         if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可开户"));
+        String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : "";
+        String m4a = body.get("master4aId") != null ? String.valueOf(body.get("master4aId")).trim() : "";
+        if (name.isBlank() || m4a.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "请填写姓名与 4A 主账号"));
+        }
+        String orgId = body.get("orgId") != null ? String.valueOf(body.get("orgId")).trim() : "";
+        if (!orgId.isBlank() && iam.findOrgUnitEntity(orgId) == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标所属组织不存在"));
+        }
+        if (body.get("roles") instanceof List<?> rawRoles) {
+            List<String> roleList = rawRoles.stream().map(String::valueOf).toList();
+            if (roleList.contains("SECURITY_AUDITOR") && (roleList.contains("PROVIDER") || roleList.contains("PLATFORM_ADMIN"))) {
+                recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", "", name,
+                        "新建账户触发 SOD-003 互斥拦截：" + name + " (" + m4a + ") 禁止同时授予 " + roleList,
+                        null, Map.of("name", name, "master4aId", m4a, "roles", roleList), "HIGH", "BLOCKED", "SOD-003 互斥拦截");
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_003", "message", "触发 SOD-003 互斥拦截：安全审计员严禁兼任服务提供者或平台管理员"));
+            }
+        }
         Map<String, Object> u = iam.createUser(body);
+        recordAudit("OPERATION", "IAM", "USER_CREATE", "USER", String.valueOf(u.get("userId")), String.valueOf(u.get("name")),
+                "新建账户「" + u.get("name") + "」（" + u.get("master4aId") + "），归属组织：" + u.get("orgName"),
+                null, u, "MEDIUM", "SUCCESS", "");
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("user", u, "message", "账户「" + u.get("name") + "」及 4A 从账号开户成功"));
     }
 
@@ -336,16 +400,58 @@ public class AuthIamController {
             case "roles" -> {
                 @SuppressWarnings("unchecked")
                 List<String> nextRoles = body != null && body.get("roles") != null ? new ArrayList<>((List<String>) body.get("roles")) : new ArrayList<>();
+                List<String> prevRoles = iam.fromJsonStringList(u.getRolesJson());
                 if (nextRoles.contains("SECURITY_AUDITOR") && (nextRoles.contains("PROVIDER") || nextRoles.contains("PLATFORM_ADMIN"))) {
+                    recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", u.getUserId(), u.getName(),
+                            "角色授权触发 SOD-003 互斥拦截：" + u.getName() + " 尝试分配 " + nextRoles,
+                            Map.of("roles", prevRoles), Map.of("roles", nextRoles), "HIGH", "BLOCKED", "SOD-003 互斥拦截");
                     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_003", "message", "触发 SOD-003 互斥拦截：安全审计员严禁兼任服务提供者或平台管理员"));
                 }
                 u.setRolesJson(iam.toJson(nextRoles));
                 iam.updateUser(u);
+                recordAudit("OPERATION", "IAM", "USER_UPDATE_ROLES", "USER", u.getUserId(), u.getName(),
+                        "更新账户「" + u.getName() + "」角色授权：" + prevRoles + " → " + nextRoles,
+                        Map.of("roles", prevRoles), Map.of("roles", nextRoles), "HIGH", "SUCCESS", "");
                 return ResponseEntity.ok(Map.of("user", iam.userToMap(u), "message", "角色授权已更新（SoD 校验通过）"));
+            }
+            case "org" -> {
+                String targetOrgId = body != null && body.get("orgId") != null ? String.valueOf(body.get("orgId")).trim() : "";
+                Map<String, Object> beforeSnap = Map.of(
+                        "orgId", u.getOrgId() != null ? u.getOrgId() : "",
+                        "orgName", u.getOrgName() != null ? u.getOrgName() : "未关联组织",
+                        "subAccount", u.getSubAccount() != null ? u.getSubAccount() : ""
+                );
+                if (targetOrgId.isBlank()) {
+                    u.setOrgId("");
+                    u.setOrgName("未关联组织");
+                    iam.updateUser(u);
+                    Map<String, Object> afterSnap = Map.of("orgId", "", "orgName", "未关联组织", "subAccount", u.getSubAccount() != null ? u.getSubAccount() : "");
+                    recordAudit("OPERATION", "IAM", "USER_CHANGE_ORG", "USER", u.getUserId(), u.getName(),
+                            "移出组织：「" + u.getName() + "」从 " + beforeSnap.get("orgName") + " → 未关联组织",
+                            beforeSnap, afterSnap, "MEDIUM", "SUCCESS", "");
+                    return ResponseEntity.ok(Map.of("user", iam.userToMap(u), "message", "已将「" + u.getName() + "（" + u.getMaster4aId() + "）」移出当前组织"));
+                }
+                IamOrgUnit target = iam.findOrgUnitEntity(targetOrgId);
+                if (target == null) {
+                    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标组织不存在"));
+                }
+                u.setOrgId(target.getOrgId());
+                u.setOrgName(target.getOrgCode() + " · " + target.getOrgName());
+                iam.updateUser(u);
+                Map<String, Object> afterSnap = Map.of("orgId", u.getOrgId(), "orgName", u.getOrgName(), "subAccount", u.getSubAccount() != null ? u.getSubAccount() : "");
+                recordAudit("OPERATION", "IAM", "USER_CHANGE_ORG", "USER", u.getUserId(), u.getName(),
+                        "变更账户组织：「" + u.getName() + "（" + u.getEmpNo() + "）」" + beforeSnap.get("orgName") + " → " + u.getOrgName(),
+                        beforeSnap, afterSnap, "MEDIUM", "SUCCESS", "");
+                return ResponseEntity.ok(Map.of(
+                        "user", iam.userToMap(u),
+                        "message", "已将「" + u.getName() + "（" + u.getMaster4aId() + "）」关联至组织「" + target.getOrgName() + "」"
+                ));
             }
             case "kick" -> {
                 iam.revokeSessionsByUser(uid);
                 sessionContext.revokeUserTokens(uid);
+                recordAudit("SECURITY", "IAM", "SESSION_KICK", "USER", u.getUserId(), u.getName(),
+                        "强制踢出账户「" + u.getName() + "」全部在线会话并吊销 JWT", null, Map.of("userId", u.getUserId(), "action", "KICK"), "MEDIUM", "SUCCESS", "");
                 return ResponseEntity.ok(Map.of("message", "已强制踢出该用户全部在线会话"));
             }
             case "reset-password" -> {
@@ -356,6 +462,9 @@ public class AuthIamController {
                 iam.updateUser(u);
                 iam.revokeSessionsByUser(uid);
                 sessionContext.revokeUserTokens(uid);
+                recordAudit("OPERATION", "IAM", "USER_RESET_PWD", "USER", u.getUserId(), u.getName(),
+                        "重置账户「" + u.getName() + "（" + u.getMaster4aId() + "）」密码并强制下线",
+                        Map.of("mustChangePassword", false), Map.of("password", newPwd, "mustChangePassword", true), "HIGH", "SUCCESS", "");
                 return ResponseEntity.ok(Map.of(
                         "user", iam.userToMap(u),
                         "defaultPassword", newPwd,
@@ -398,8 +507,13 @@ public class AuthIamController {
         if ("SECURITY_AUDITOR".equals(roleCode)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "内置安全审计员强制锁定只读权限，不可修改"));
         }
-        r.setPermissionsJson(iam.toJson(body.getOrDefault("permissions", List.of())));
+        List<String> prevPerms = iam.fromJsonStringList(r.getPermissionsJson());
+        Object nextPerms = body.getOrDefault("permissions", List.of());
+        r.setPermissionsJson(iam.toJson(nextPerms));
         iam.updateRole(r);
+        recordAudit("OPERATION", "IAM", "ROLE_UPDATE_PERMS", "ROLE", roleCode, r.getRoleName(),
+                "更新角色「" + r.getRoleName() + "」权限矩阵",
+                Map.of("permissions", prevPerms), Map.of("permissions", nextPerms), "HIGH", "SUCCESS", "");
         return ResponseEntity.ok(Map.of("role", iam.roleToMap(r), "message", "角色权限矩阵已保存并实时下发"));
     }
 

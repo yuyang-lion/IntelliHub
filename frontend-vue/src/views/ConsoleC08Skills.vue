@@ -1,8 +1,11 @@
 <template>
   <ConsoleShell>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-      <h2 style="font-size:20px">C08 Skill 连接器管控管理（SKILL.md 标准规范）</h2>
-      <button class="btn btn-violet" @click="showAdd = true">+ 发布新 Skill</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px;flex-wrap:wrap">
+      <h2 style="font-size:20px;margin:0">C08 Skill 连接器管控管理（SKILL.md 标准规范）</h2>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-outline" @click="openCatModal">⚙ 分类管理</button>
+        <button class="btn btn-violet" @click="openAdd">+ 发布新 Skill</button>
+      </div>
     </div>
     <div class="card">
       <table class="data-table">
@@ -24,11 +27,20 @@
       </table>
     </div>
 
+    <!-- 发布新 Skill 弹窗 -->
     <div v-if="showAdd" class="backdrop" @click.self="showAdd = false">
       <div class="modal">
         <h3 style="margin-bottom:12px">发布企业级 Skill 连接器</h3>
         <div class="form-group"><label class="form-label">* Skill 名称</label><input v-model="form.nameCn" class="form-input" placeholder="如：SQL 性能优化专家 Skill" /></div>
-        <div class="form-group"><label class="form-label">* Slug (@org/name)</label><input v-model="form.slug" class="form-input" placeholder="@data/sql-optimizer" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group"><label class="form-label">* Slug (@org/name)</label><input v-model="form.slug" class="form-input" placeholder="@data/sql-optimizer" /></div>
+          <div class="form-group">
+            <label class="form-label">* 能力分类</label>
+            <select v-model="form.categoryId" class="form-select">
+              <option v-for="c in skillCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+          </div>
+        </div>
         <div class="form-group"><label class="form-label">* 能力摘要</label><input v-model="form.summary" class="form-input" /></div>
         <div class="form-group"><label class="form-label">SKILL.md 正文</label><textarea v-model="form.skillMd" class="form-textarea" rows="4"></textarea></div>
         <div style="display:flex;justify-content:flex-end;gap:10px">
@@ -37,32 +49,142 @@
         </div>
       </div>
     </div>
+
+    <!-- 分类管理弹窗（支持切换 Skill 分类 / MCP 分类） -->
+    <div v-if="showCatModal" class="backdrop" @click.self="showCatModal = false">
+      <div class="modal" style="max-width:640px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="margin:0">能力分类管理（支持 Skill / MCP 双域维护）</h3>
+          <button class="btn-link" @click="showCatModal = false">✕ 关闭</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="pill" :class="{ active: catScope === 'SKILL' }" @click="switchCatScope('SKILL')">Skill 分类 ({{ skillCategories.length }})</button>
+          <button class="pill" :class="{ active: catScope === 'MCP' }" @click="switchCatScope('MCP')">MCP 分类 ({{ mcpCategories.length }})</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <input v-model="newCat.name" class="form-input" placeholder="输入新分类名称..." style="flex:1" />
+          <input v-model="newCat.code" class="form-input" placeholder="编码(可选)" style="width:100px" />
+          <button class="btn btn-primary btn-sm" @click="addCategory">+ 新增分类</button>
+        </div>
+        <div style="max-height:300px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px">
+          <table class="data-table">
+            <thead><tr><th>编码</th><th>分类名称</th><th>排序</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="c in activeCategories" :key="c.id">
+                <td><code>{{ c.code || c.id }}</code></td>
+                <td><input v-model="c.name" class="form-input" style="padding:4px 8px;font-size:12.5px" /></td>
+                <td><input v-model.number="c.sortOrder" type="number" class="form-input" style="width:70px;padding:4px 8px;font-size:12.5px" /></td>
+                <td style="white-space:nowrap">
+                  <button class="btn-link" @click="saveCategory(c)">保存</button>
+                  <button class="btn-link danger" style="margin-left:8px" @click="removeCategory(c)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </ConsoleShell>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import { api, toast } from "../api.js";
 
 const items = ref([]);
+const skillCategories = ref([]);
+const mcpCategories = ref([]);
 const showAdd = ref(false);
-const form = reactive({ nameCn: "", slug: "", summary: "企业级标准 Agent Skill 技能包", skillMd: "---\nname: new-skill\n---\n# 执行步骤\n1. 分析需求并遵循企业规范。" });
+const showCatModal = ref(false);
+const catScope = ref("SKILL");
+const newCat = reactive({ name: "", code: "" });
+const form = reactive({
+  nameCn: "",
+  slug: "",
+  categoryId: "skill_dev",
+  summary: "企业级标准 Agent Skill 技能包",
+  skillMd: "---\nname: new-skill\n---\n# 执行步骤\n1. 分析需求并遵循企业规范。",
+});
+
+const activeCategories = computed(() => (catScope.value === "SKILL" ? skillCategories.value : mcpCategories.value));
 
 async function load() {
-  const r = await api("/api/v1/console/skills");
+  const [r, sc, mc] = await Promise.all([
+    api("/api/v1/console/skills"),
+    api("/api/v1/console/categories?scope=SKILL"),
+    api("/api/v1/console/categories?scope=MCP"),
+  ]);
   items.value = r.items || [];
+  skillCategories.value = sc.items || [];
+  mcpCategories.value = mc.items || [];
+  if (skillCategories.value.length && !skillCategories.value.some((c) => c.id === form.categoryId)) {
+    form.categoryId = skillCategories.value[0].id;
+  }
 }
+
+function openAdd() {
+  if (skillCategories.value.length) form.categoryId = skillCategories.value[0].id;
+  showAdd.value = true;
+}
+
+function openCatModal() {
+  catScope.value = "SKILL";
+  showCatModal.value = true;
+}
+
+function switchCatScope(sc) {
+  catScope.value = sc;
+}
+
+async function addCategory() {
+  if (!newCat.name.trim()) { toast("请输入分类名称"); return; }
+  try {
+    const r = await api("/api/v1/console/categories", {
+      method: "POST",
+      body: { scope: catScope.value, name: newCat.name.trim(), code: newCat.code.trim() },
+    });
+    newCat.name = ""; newCat.code = "";
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
+async function saveCategory(c) {
+  try {
+    const r = await api(`/api/v1/console/categories/${c.id}`, {
+      method: "PUT",
+      body: { name: c.name, sortOrder: c.sortOrder },
+    });
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
+async function removeCategory(c) {
+  try {
+    const r = await api(`/api/v1/console/categories/${c.id}`, { method: "DELETE" });
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) { toast(e.message); }
+}
+
 async function submitSkill() {
-  const r = await api("/api/v1/console/skills", { method: "POST", body: form });
-  showAdd.value = false;
-  toast(r.message);
-  await load();
+  try {
+    const r = await api("/api/v1/console/skills", { method: "POST", body: { ...form } });
+    showAdd.value = false;
+    toast(r.message);
+    await load();
+  } catch (e) { toast(e.message); }
 }
+
 async function act(code, a) {
-  const r = await api(`/api/v1/console/skills/${code}/${a}`, { method: "POST" });
-  toast(r.message);
-  await load();
+  try {
+    const r = await api(`/api/v1/console/skills/${code}/${a}`, { method: "POST" });
+    toast(r.message);
+    await load();
+  } catch (e) { toast(e.message); }
 }
+
 onMounted(load);
 </script>

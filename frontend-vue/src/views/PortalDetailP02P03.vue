@@ -16,6 +16,7 @@
           </div>
           <div style="font-size:12px;color:#6b7280;margin-top:4px">
             服务编码：<code>{{ m.mcpCode }}</code> &nbsp;|&nbsp; 英文名：<code>{{ m.nameEn }}</code> &nbsp;|&nbsp; 提供方：{{ m.orgName }}
+            <template v-if="m.appCode"> &nbsp;|&nbsp; 归属应用：<span class="badge badge-blue">{{ m.appCode }} · {{ m.appName || m.appCode }}</span></template>
           </div>
         </div>
       </div>
@@ -205,10 +206,11 @@
       <div class="modal">
         <h3 style="margin-bottom:12px">申请正式授权工单 · {{ m.nameCn }}</h3>
         <div class="form-group">
-          <label class="form-label">* 订购应用</label>
+          <label class="form-label">* 订购应用（来自 C01 机构与应用管理）</label>
           <select v-model="formalForm.appCode" class="form-select">
-            <option value="00601001">00601001 · 能力交付中心</option>
-            <option value="00601002">00601002 · 法务合规智能体应用</option>
+            <option v-for="a in (m.availableApps || [])" :key="a.appCode" :value="a.appCode">
+              {{ a.appCode }} · {{ a.appName }} ({{ a.maxQps }} QPS)
+            </option>
           </select>
         </div>
         <div class="form-group">

@@ -25,7 +25,7 @@
       </div>
       <div class="topnav-right">
         <LanguageSwitcher />
-        <button v-if="route.path.startsWith('/portal') && canAccessConsole" class="btn btn-outline btn-sm" @click="router.push(pendingOrders > 0 ? '/console/c04' : '/console/c02')">
+        <button v-if="route.path.startsWith('/portal') && canAccessConsole" class="btn btn-outline btn-sm" @click="router.push('/console/c02')">
           {{ t('enterConsole') }}
           <span v-if="pendingOrders" class="badge badge-amber">{{ pendingOrders }}</span>
         </button>

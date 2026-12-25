@@ -24,7 +24,7 @@ const router = createRouter({
     { path: "/console/c01", component: () => import("./views/ConsoleC01.vue") },
     { path: "/console/c02", component: () => import("./views/ConsoleMcpsView.vue") },
     { path: "/console/c03", component: () => import("./views/ConsoleC03.vue") },
-    { path: "/console/c04", component: () => import("./views/ConsoleOrdersView.vue") },
+    { path: "/console/c04", redirect: "/portal/process-center" },
     { path: "/console/c05", component: () => import("./views/ConsoleC05.vue") },
     { path: "/console/c06", component: () => import("./views/ConsoleC06.vue") },
     { path: "/console/c07", component: () => import("./views/WorkflowListView.vue") },

@@ -125,7 +125,6 @@ const menuGroups = [
     labelKey: "consoleGroupWorkflow",
     dotColor: "#fbbf24",
     items: [
-      { path: "/console/c04", exact: false, icon: "✅", labelKey: "menuC04", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
       { path: "/console/c07", exact: false, icon: "🔄", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
     ],
   },

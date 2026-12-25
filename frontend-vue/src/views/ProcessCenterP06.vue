@@ -382,6 +382,22 @@
                 </tr>
               </tbody>
             </table>
+
+            <!-- 网关一键连通性自动探测（原 C04 独有能力已整合进 P06） -->
+            <div v-if="detailRow.orderType === 'PUBLISH_VERIFY'" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 14px;margin-top:16px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+                <strong style="color:#166534;font-size:13px">⚡ 网关一键连通性自动探测（4 步协议验证）</strong>
+                <button class="btn btn-outline btn-sm" :disabled="probingOrder" @click="runOrderProbe">
+                  {{ probingOrder ? '探测中...' : (detailRow.probeReport ? '重新探测' : '立即探测') }}
+                </button>
+              </div>
+              <template v-if="detailRow.probeReport?.steps?.length">
+                <div v-for="s in detailRow.probeReport.steps" :key="s.step" style="font-size:12px;color:#14532d;margin-bottom:3px">
+                  ✓ {{ s.step }} — {{ s.detail }} ({{ s.latencyMs }}ms)
+                </div>
+              </template>
+              <div v-else style="font-size:12px;color:#15803d">可手动探测，或由 BPMN 2.0 引擎流转至 GATEWAY_PROBE 节点时自动执行。</div>
+            </div>
           </div>
 
           <!-- 右侧可收起审批历史侧栏（含审批记录 & BPMN 2.0 流程图） -->
@@ -1007,6 +1023,23 @@ async function confirmTransfer() {
     await Promise.all([loadCounts(), loadList()]);
   } catch (e) {
     toast(e.message);
+  }
+}
+
+const probingOrder = ref(false);
+
+async function runOrderProbe() {
+  if (!detailRow.value?.orderNo) return;
+  probingOrder.value = true;
+  try {
+    const r = await api(`/api/v1/console/orders/${detailRow.value.orderNo}/verify`, { method: "POST" });
+    detailRow.value = { ...detailRow.value, probeReport: r.probeReport };
+    toast("✓ " + (r.message || "4 步网关连通性探测全部通过"));
+    await loadList();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    probingOrder.value = false;
   }
 }
 
