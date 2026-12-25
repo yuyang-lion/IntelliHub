@@ -97,7 +97,7 @@
 
       <rect x="456" y="0" width="134" height="28" rx="14" fill="#0F172A" stroke="#065F46" stroke-width="1" />
       <circle cx="470" cy="14" r="4" fill="#34D399" />
-      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 26 Tables</text>
+      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 28 Tables</text>
     </g>
   </g>
   <line x1="32" y1="82" x2="1248" y2="82" stroke="#1E293B" stroke-width="1" />
@@ -129,7 +129,7 @@
 
       <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4D40" />
       <text x="974" y="23" class="node-t">🧪 GitHub Actions CI</text>
-      <text x="974" y="41" class="node-s">Vite · 12 单测 · i18n · Compose 校验</text>
+      <text x="974" y="41" class="node-s">Vite · 22 单测 · 12 E2E · 全栈 i18n</text>
     </g>
   </g>
 
@@ -170,16 +170,16 @@
       <text x="412" y="41" class="node-s">Skill + MCP 双引擎 · HITL</text>
 
       <rect x="600" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
-      <text x="612" y="23" class="node-t">📋 流程中心 P06</text>
-      <text x="612" y="41" class="node-s">待办 · 转办 · 抄送 · 委派</text>
+      <text x="612" y="23" class="node-t">📋 流程中心 P06 (含C04)</text>
+      <text x="612" y="41" class="node-s">待办 · 4 步网关探测 · 委派</text>
 
       <rect x="800" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4E68" />
-      <text x="812" y="23" class="node-t">⚙️ 管控中心 I01–C09</text>
-      <text x="812" y="41" class="node-s">IAM · BPMN 设计器 · 模型配置</text>
+      <text x="812" y="23" class="node-t">⚙️ 管控中心 (4 组侧栏)</text>
+      <text x="812" y="41" class="node-s">I01实数 · C06审计 · C07路由</text>
 
       <rect x="1000" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#2E4C80" />
       <text x="1012" y="23" class="node-t">🌐 6 国语言引擎</text>
-      <text x="1012" y="41" class="node-s">方案 A 地球浮层 · rAF 批处理</text>
+      <text x="1012" y="41" class="node-s">OS/浏览器 auto · rAF 批处理</text>
     </g>
   </g>
 
@@ -207,16 +207,16 @@
       <text x="14" y="42" class="node-s">单端口 SPA 路由转发 · no-store 禁缓存</text>
 
       <rect x="300" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#3B82F6" />
-      <text x="314" y="24" class="node-t">🔒 AuthSessionFilter</text>
-      <text x="314" y="42" class="node-s">严格 JWT Bearer · JTI 吊销 · 冻结即时踢线</text>
+      <text x="314" y="24" class="node-t">🔒 AuthSession &amp; SysAudit</text>
+      <text x="314" y="42" class="node-s">JWT JTI 踢线 · 全栈写操作/403/5xx 拦截</text>
 
       <rect x="600" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#6366F1" />
       <text x="614" y="24" class="node-t">🗣️ I18nResponseBodyAdvice</text>
-      <text x="614" y="42" class="node-s">全局切面拦截 8 控制器 · 6 语种自动本地化</text>
+      <text x="614" y="42" class="node-s">全局切面拦截 8 控制器 · auto 6 语种本地化</text>
 
       <rect x="900" y="0" width="288" height="56" rx="10" fill="url(#gwCardFill)" stroke="#06B6D4" />
       <text x="914" y="24" class="node-t">⚡ MCP Streamable HTTP 网关</text>
-      <text x="914" y="42" class="node-s">/mcp/v1/{code} · OBO 隔离 · 24h 双活密钥</text>
+      <text x="914" y="42" class="node-s">/mcp/v1/{code} · 上架硬锁 · 24h 双活密钥</text>
     </g>
   </g>
 
@@ -245,15 +245,15 @@
 
       <rect x="240" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
       <text x="254" y="23" class="node-t">🔄 BpmnWorkflowEngine</text>
-      <text x="254" y="41" class="node-s">BPMN 2.0 XML · SoD · 终审自动上架</text>
+      <text x="254" y="41" class="node-s">2 层路由(分类&gt;机构&gt;全局) · 模拟器</text>
 
       <rect x="480" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
-      <text x="494" y="23" class="node-t">🗝 CryptoService &amp; Session</text>
-      <text x="494" y="41" class="node-s">PBKDF2-SHA256 · AES-256-GCM · JWT</text>
+      <text x="494" y="23" class="node-t">🧾 SysAudit &amp; CryptoService</text>
+      <text x="494" y="41" class="node-s">递归脱敏 Diff · PBKDF2 · AES-256</text>
 
       <rect x="720" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
       <text x="734" y="23" class="node-t">📚 I18nService &amp; 资源包</text>
-      <text x="734" y="41" class="node-s">7 份 messages*.properties · 参数模板</text>
+      <text x="734" y="41" class="node-s">auto 探测 · 42×6 properties</text>
 
       <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
       <text x="974" y="23" class="node-t">🔔 NotificationService</text>
@@ -277,25 +277,25 @@
     <rect x="0" y="0" width="1216" height="114" rx="14" fill="#091C1E" fill-opacity="0.78" stroke="#065F46" stroke-width="1" />
     <rect x="14" y="12" width="28" height="20" rx="5" fill="#10B981" />
     <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">05</text>
-    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 26 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
+    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 28 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
 
     <!-- 5 Cards (width=226, gap=14) -->
     <g transform="translate(14, 42)">
       <rect x="0" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
       <text x="14" y="23" class="node-t">🗄 IAM 身份域 (9 表)</text>
-      <text x="14" y="42" class="node-s">user · org · role · sod · session</text>
+      <text x="14" y="42" class="node-s">org 实数 · app · user · sod · session</text>
 
       <rect x="240" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
-      <text x="254" y="23" class="node-t">🗄 MCP 治理域 (7 表)</text>
-      <text x="254" y="42" class="node-s">service · subscription · order · audit</text>
+      <text x="254" y="23" class="node-t">🗄 MCP &amp; 分类域 (8 表)</text>
+      <text x="254" y="42" class="node-s">service · sys_category · order · audit</text>
 
       <rect x="480" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
       <text x="494" y="23" class="node-t">🗄 Skill &amp; 模型域 (4 表)</text>
       <text x="494" y="42" class="node-s">skill_asset · install · llm_config</text>
 
       <rect x="720" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#065F46" />
-      <text x="734" y="23" class="node-t">🗄 流程 &amp; 通知域 (6 表)</text>
-      <text x="734" y="42" class="node-s">wf_def · instance · delegation · notif</text>
+      <text x="734" y="23" class="node-t">🗄 流程/审计/通知 (7 表)</text>
+      <text x="734" y="42" class="node-s">wf_def · sys_audit_log · delegation</text>
 
       <rect x="960" y="0" width="228" height="56" rx="10" fill="url(#cardFill)" stroke="#155E75" />
       <text x="974" y="23" class="node-t">📦 单端口 Fat JAR &amp; Docker</text>

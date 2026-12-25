@@ -24,11 +24,11 @@
 
 ## Kernfunktionen
 
-- **Zero-Trust MCP-Gateway**: Streamable HTTP / SSE & JSON-RPC 2.0 mit OAuth 2.1 + OBO-Isolierung, Tool-Whitelists (Context Narrowing), DLP-Maskierung und **24h-Dual-Key-Rotation**.
-- **Progressive Skill-Verteilung (`SKILL.md`)**: Verzeichnisbaum-Vorschau, Prompt-Injection- & AST-Sicherheitsscans sowie 1-Klick-Installation (**CLI / IDE JSON / Git / Zip**) für Cursor, Claude Code, Antigravity und Dify.
-- **BPMN 2.0 & Prozesszentrum**: Visueller `bpmn-js`-Designer, einheitliche Aufgaben-Inbox & Vertretung (`P06`), Funktionstrennung (SoD) und automatische Freischaltung.
-- **Dual-Engine AI-Playground + HITL**: Bis zu 3 Skills und 5 Remote-MCPs gemeinsam mit AES-256-verschlüsselten LLM-Anbietern (`C09`) testen – mit obligatorischer Human-in-the-Loop-Freigabe bei Hochrisiko-Aktionen.
-- **Enterprise-IAM & Audit-Trail**: Strikter JWT-Bearer-Filter, sofortiger Sitzungswiderruf bei Kontosperrung, TraceID-/MessageID-Nachverfolgung und CSV-Export.
+- **Zero-Trust MCP-Gateway & Publish-Sperre**: Streamable HTTP / SSE & JSON-RPC 2.0 mit OAuth 2.1 + OBO, **24h-Dual-Key-Rotation** und strikter `PUBLISHED && LISTED`-Freigabeprüfung.
+- **Dynamische Kategorien & Skill-Hub (`SKILL.md`)**: Live-Verwaltung über `sys_category`, bidirektionale App↔MCP-Ansicht (`C01`), AST-Scans sowie 1-Klick-Installation (**CLI / IDE JSON / Git / Zip**).
+- **2-Stufen-BPMN-2.0 & Prozesszentrum (`P06`)**: `CATEGORY > ORG > GLOBAL`-Routing mit Simulator (`C07`), zusammengeführte Inbox (`P06` inkl. 4-Stufen-Gateway-Probe aus `C04`) und SoD-Prüfung.
+- **Dual-Engine AI-Playground + HITL**: Bis zu 3 Skills und 5 Remote-MCPs gemeinsam mit AES-256-verschlüsselten LLM-Anbietern (`C09`) testen – inklusive Human-in-the-Loop-Freigabe.
+- **Enterprise-IAM & 3-Tab-Audit-Center (`C06`)**: Live-DB-Organisationszählung (`I01`/`I02`), strikter JWT-Filter, rekursive Maskierung, **Before/After-Diff-Drawer** und CSV/JSON-Export; 6 Sprachen (`APP_DEFAULT_LOCALE=auto`), **22 Unit + 12 E2E** grün.
 
 ## Schnellstart
 

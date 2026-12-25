@@ -24,11 +24,11 @@
 
 ## 主な機能
 
-- **ゼロトラスト MCP ゲートウェイ**：Streamable HTTP / SSE・JSON-RPC 2.0 対応。OAuth 2.1 + OBO 分離、ツールホワイトリスト（Context Narrowing）、DLP 脱敏、**24時間デュアルアクティブ鍵ローテーション**を標準搭載。
-- **Skill 段階的配布（`SKILL.md`）**：複数ファイル構成のディレクトリ閲覧、プロンプト注入・AST スキャン、Cursor / Claude Code / Antigravity / Dify 向け **CLI / IDE JSON / Git / Zip** ワンクリック導入。
-- **BPMN 2.0 承認とワークフローセンター**：`bpmn-js` 可視化デザイナー、統合承認インボックス・代理承認（`P06`）、職務分掌（SoD）チェック、最終承認後の自動公開。
-- **AI デュアルエンジン・プレイグラウンド + HITL**：Skill と Remote MCP を同時マウントし、AES-256 暗号化 LLM プロバイダー（`C09`）と連携。高リスク操作は人的確認（Human-in-the-Loop）を強制。
-- **企業 IAM と全経路監査**：厳格な JWT Bearer 認証、アカウント凍結時の即時セッション失効、TraceID / MessageID 追跡および CSV エクスポート。
+- **ゼロトラスト MCP ゲートウェイ & 公開ハードロック**：Streamable HTTP / SSE・JSON-RPC 2.0、OAuth 2.1 + OBO 分離、**24時間デュアルアクティブ鍵ローテーション**、`PUBLISHED && LISTED` 厳格制御を標準搭載。
+- **動的カテゴリ & Skill 段階的配布（`SKILL.md`）**：`sys_category` 動的管理、`C01` アプリ↔MCP 双方向可視化、AST スキャン、**CLI / IDE JSON / Git / Zip** ワンクリック導入。
+- **2層 BPMN 2.0 承認 & 統合プロセスセンター（`P06`）**：`CATEGORY > ORG > GLOBAL` ルーティングとシミュレーター（`C07`）、旧 `C04` 4段階ゲートウェイ検証を統合した `P06`、職務分掌（SoD）強制。
+- **AI デュアルエンジン・プレイグラウンド + HITL**：Skill と Remote MCP を同時マウントし、AES-256 暗号化 LLM（`C09`）と連携。高リスク操作は人的確認（HITL）を強制。
+- **企業 IAM & 3タブ全経路監査センター（`C06`）**：DB 実数集計の組織ツリー（`I01`/`I02`）、厳格な JWT 認証、再帰マスキング＋**Before/After Diff ドロワー**、CSV/JSON エクスポート。6言語自動検出（`APP_DEFAULT_LOCALE=auto`）、**22単体 + 12 E2E** 検証済み。
 
 ## クイックスタート
 

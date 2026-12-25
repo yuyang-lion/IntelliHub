@@ -25,12 +25,12 @@
 
 ## Key Capabilities
 
-- **Zero-Trust MCP Gateway**: Streamable HTTP / SSE & JSON-RPC 2.0 with OAuth 2.1 + OBO isolation, Context Narrowing tool whitelists, DLP redaction, and **24h dual-active key rotation**.
-- **Progressive Skill Hub (`SKILL.md`)**: Multi-file directory tree preview, Prompt Injection & script AST security scanning, plus 1-click **CLI / IDE JSON / Git / offline Zip** installation for Cursor, Claude Code, Antigravity, and Dify.
-- **BPMN 2.0 Workflow & Process Center**: Visual `bpmn-js` workflow designer, unified inbox/delegation center (`P06`), Separation of Duties (SoD) enforcement, and automated `ServiceTask` publishing.
+- **Zero-Trust MCP Gateway & Publish Hard-Lock**: Streamable HTTP / SSE & JSON-RPC 2.0 with OAuth 2.1 + OBO isolation, Context Narrowing, **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` marketplace/gateway enforcement.
+- **Dynamic Categories & Bi-Directional App Governance**: Manage `sys_category` live across `C02`/`C08`, inspect provided/subscribed MCPs per app in `C01`, filter by app in `P01`, and install `SKILL.md` bundles in 1 click (**CLI / IDE JSON / Git / Zip**).
+- **2-Layer BPMN 2.0 Governance & Unified Process Center**: Streamlined `CATEGORY > ORG > GLOBAL` routing with built-in route simulator (`C07`), unified inbox (`P06`, merged with `C04` 4-step gateway probe), and SoD enforcement.
 - **Dual-Engine AI Playground + HITL**: Mount up to 3 Skills and 5 Remote MCPs together across AES-256 encrypted LLM providers (`C09`), with mandatory **Human-in-the-Loop** approval for high-risk actions.
-- **Enterprise IAM & Full Audit Trail**: Strict JWT Bearer filter (`AuthSessionFilter`), instant session revocation on account lock/close, TraceID/MessageID lineage, and CSV audit export.
-- **6-Language Internationalization**: Built-in live switching across Chinese, English, Russian, Japanese, Korean, and German.
+- **Enterprise IAM & 3-Tab Full-Stack Audit Center**: Real-time DB org member counts (`I01`/`I02`), strict JWT Bearer filter (`AuthSessionFilter`), append-only `sys_audit_log` with recursive secret masking, **Before/After JSON Diff drawer**, and CSV/JSON export (`C06`).
+- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **22 JUnit 5 unit tests + 12 E2E suites**.
 
 ## Full-Stack System Architecture
 
@@ -45,7 +45,7 @@
 | Asset | Description | Link |
 | :--- | :--- | :--- |
 | **Official Website (6 Languages)** | GitHub Pages product homepage | <https://yuyang-lion.github.io/IntelliHub/> |
-| **Interactive Architecture** | 25 clickable nodes + 5 animated business flows | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) |
+| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (28 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
 | **Product User Manual (v4.0)** | End-to-end Portal/Console guides & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## Quick Start

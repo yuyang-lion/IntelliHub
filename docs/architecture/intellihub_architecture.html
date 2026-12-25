@@ -190,17 +190,17 @@
             <div class="title-row">
               <h1>IntelliHub · 智枢 v4.0 全栈动态交互架构图</h1>
               <span class="pill">Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 12 Unit + 11 E2E PASS</span>
+              <span class="pill pill-ok">CI · 22 Unit + 12 E2E PASS</span>
             </div>
-            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 5 条动态业务链路实时观察光点流转</p>
+            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 6 条动态业务链路实时观察光点流转</p>
           </div>
         </div>
         <div class="header-right">
           <div class="metrics">
             <div class="metric"><div class="metric-val">5</div><div class="metric-lbl">系统分层</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--cyan)">25</div><div class="metric-lbl">真实节点</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--cyan)">27</div><div class="metric-lbl">真实节点</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">全栈语种</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--success)">26</div><div class="metric-lbl">MySQL 表</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--success)">28</div><div class="metric-lbl">MySQL 表</div></div>
           </div>
           <button id="themeBtn" class="btn" title="切换浅色/深色主题">🌓 主题</button>
           <a href="../index.html" class="btn">← 返回官网</a>
@@ -269,48 +269,48 @@
 
   <script>
     const TIERS = [
-      { id: "t1", code: "01", name: "接入端、外部生态与 CI/CD", accent: "#2563eb" },
-      { id: "t2", code: "02", name: "前端呈现层 · Vue 3 + Vite 6 + bpmn-js + 6 国语言", accent: "#0891b2" },
-      { id: "t3", code: "03", name: "统一接入与零信任安全网关 · Spring Boot 3 (:8080)", accent: "#1677ff" },
-      { id: "t4", code: "04", name: "核心业务控制器与领域引擎 · Java 17", accent: "#7c3aed" },
-      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 26 张表) & 单端口交付", accent: "#10b981" },
+      { id: "t1", code: "01", name: "接入端、外部生态与 CI/CD 质量门禁", accent: "#2563eb" },
+      { id: "t2", code: "02", name: "前端呈现层 · Vue 3 + Vite 6 + bpmn-js + 6 语言自动探测", accent: "#0891b2" },
+      { id: "t3", code: "03", name: "统一接入、审计拦截与零信任安全网关 · Spring Boot (:8080)", accent: "#1677ff" },
+      { id: "t4", code: "04", name: "核心业务控制器与领域治理引擎 · Java 17", accent: "#7c3aed" },
+      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 28 张表) & 单端口交付", accent: "#10b981" },
     ];
 
     const NODES = [
-      { id: "browser", tier: "t1", icon: "🌐", title: "企业 Web 浏览器", sub: "门户 · 管控台 · 6 国语言",
-        summary: "企业开发者与管理员的统一 Web 入口，支持 6 种界面语言实时切换（中/英/俄/日/韩/德）与宽/窄屏响应式布局。",
-        files: ["docs/index.html", "frontend-vue/index.html"], specs: ["HTTP/1.1 :8080", "Accept-Language", "Responsive <= 900px"] },
+      { id: "browser", tier: "t1", icon: "🌐", title: "企业 Web 浏览器", sub: "门户 · 管控台 · 自动语种",
+        summary: "企业开发者与管理员的统一 Web 入口，首次访问按 OS/浏览器语言自动匹配 6 国语言（中/英/俄/日/韩/德），支持宽/窄屏响应式布局。",
+        files: ["docs/index.html", "frontend-vue/index.html"], specs: ["HTTP/1.1 :8080", "Accept-Language", "Auto Locale"] },
       { id: "ide", tier: "t1", icon: "💻", title: "AI IDE & Agent", sub: "Cursor · Claude Code · Antigravity",
         summary: "外部 AI 编码客户端通过 Bearer 密钥直连 MCP Streamable HTTP 网关调用工具，或一键安装 SKILL.md 技能包。",
         files: ["docs/intellihub_user_manual.md"], specs: ["JSON-RPC 2.0", "Streamable HTTP / SSE", "CLI / Git / Zip"] },
       { id: "sso", tier: "t1", icon: "🔐", title: "企业 4A / SSO", sub: "OIDC · 短信 OTP · 账密",
-        summary: "对接企业身份源与多因素认证，支持连续失败 5 次锁定 15 分钟、重置默认密码后强制首次改密。",
+        summary: "对接企业身份源与多因素认证，支持连续失败 5 次锁定 15 分钟、重置默认密码后强制首次改密与账户/组织关联。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/AuthIamController.java"], specs: ["PBKDF2-SHA256", "MFA / OTP", "4A Sub-Account"] },
       { id: "upstream", tier: "t1", icon: "☁️", title: "上游 MCP / LLM / Webhook", sub: "业务 API · 多模型 · 通知",
         summary: "承载上游真实 REST/MCP 服务、多供应商大模型（DashScope/DeepSeek/GLM/Kimi/OpenAI 兼容）及审批催办 Webhook。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/ModelConfigController.java"], specs: ["REST Proxy", "OpenAI-Compatible", "Webhook Alert"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "构建 · 12 单测 · i18n 校验",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、启动脚本语法检查、全栈 6 语言完整性校验、Docker Compose 配置校验与 12 项 Maven 单测。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "12 JUnit + 11 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "22 单测 · 12 E2E · i18n 校验",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含后端 42×6 properties）、Compose 校验、22 项 Maven 单测与 12 套件 E2E 回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "22 JUnit + 12 E2E"] },
 
-      { id: "portal", tier: "t2", icon: "🏪", title: "门户广场 (P01–P05)", sub: "MCP 发现 · 试用 · 凭证管理",
-        summary: "提供 MCP 服务分类检索、自助试用（2h/25次）、正式授权申请、个人订阅密钥 24h 双活轮换与一键吊销。",
-        files: ["frontend-vue/src/views/PortalMarketView.vue", "frontend-vue/src/views/PortalDetailP02P03.vue", "frontend-vue/src/views/MyServicesP05.vue"], specs: ["P01–P05", "Tool Inspector", "Per-User Isolation"] },
-      { id: "skills", tier: "t2", icon: "🧩", title: "Skill 广场 (S01–S02)", sub: "SKILL.md 目录树 · 一键安装",
-        summary: "遵循 SKILL.md 渐进式披露规范，支持在线浏览脚本与参考文件、Prompt 注入/AST 扫描结果展示及 4 种安装方式。",
-        files: ["frontend-vue/src/views/SkillsMarketS01S02.vue"], specs: ["SKILL.md Tree", "CLI / IDE / Git / Zip", "Star & Install"] },
+      { id: "portal", tier: "t2", icon: "🏪", title: "门户广场 (P01–P05)", sub: "应用筛选 · 上架硬锁 · 凭证",
+        summary: "提供 MCP 服务动态分类与归属应用双维度检索、自助试用、正式授权申请、24h 双活密钥轮换，全栈强锁仅 PUBLISHED && LISTED 可见可调。",
+        files: ["frontend-vue/src/views/PortalMarketP01.vue", "frontend-vue/src/views/PortalDetailP02P03.vue", "frontend-vue/src/views/MyServicesP05.vue"], specs: ["P01–P05", "App Filter", "PUBLISHED && LISTED"] },
+      { id: "skills", tier: "t2", icon: "🧩", title: "Skill 广场 (S01–S02)", sub: "SKILL.md · 动态分类 · 安装",
+        summary: "遵循 SKILL.md 渐进式披露规范，支持目录树预览、安全扫描展示、动态分类筛选（sys_category）及 4 种安装方式。",
+        files: ["frontend-vue/src/views/SkillsMarketS01S02.vue", "frontend-vue/src/views/ConsoleC08Skills.vue"], specs: ["SKILL.md Tree", "Dynamic Category", "CLI / IDE / Zip"] },
       { id: "playground", tier: "t2", icon: "🤖", title: "AI 实验场 (P04)", sub: "Skill + MCP 双引擎 · HITL",
         summary: "同步挂载最多 3 个 Skill 与 5 个 Remote MCP，联动加密存储的大模型供应商，高危写操作强制触发人工二次确认（HITL）。",
         files: ["frontend-vue/src/views/PlaygroundP04.vue"], specs: ["Dual-Engine", "HITL Guard", "TraceID Lineage"] },
-      { id: "process", tier: "t2", icon: "📋", title: "流程中心 (P06)", sub: "待办 · 抄送 · 转办 · 委托",
-        summary: "统一审批工作台，支持批量通过/驳回、真实转办（防 SOD-001 发起人自审）、催办审计、抄送及环形委托检测。",
-        files: ["frontend-vue/src/views/ProcessCenterP06.vue"], specs: ["P06 Unified Inbox", "SoD-001 Guard", "Delegation"] },
-      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C09)", sub: "IAM · MCP · BPMN · 模型",
-        summary: "企业级治理后台：覆盖组织/用户/角色 SoD（I01–I04）、MCP 生命周期、API 封装、审批验证、TLS、审计、BPMN 设计器与 LLM 配置。",
-        files: ["frontend-vue/src/views/IamViews.vue", "frontend-vue/src/views/ConsoleMcpsView.vue", "frontend-vue/src/views/ConsoleOrdersView.vue", "frontend-vue/src/views/WorkflowDesignerView.vue"], specs: ["I01–I04", "C01–C09", "bpmn-js 18"] },
-      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "方案 A 浮层 · rAF 批处理",
-        summary: "提供地球浮层语言切换器（LanguageSwitcher.vue）、100 项显式 t() 词条与 rAF 批量合并的控件翻译引擎（273 条目 × 5 语种）。",
-        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "rAF Batching", "Accept-Language Sync"] },
+      { id: "process", tier: "t2", icon: "📋", title: "流程中心 (P06 ← C04)", sub: "统一审批 · 4 步网关探测",
+        summary: "原 C04 审批中心正式并入 P06（/console/c04 重定向），内置 4 步网关连通性探测（probeReport）、防 SOD-001 转办、抄送与委托检测。",
+        files: ["frontend-vue/src/views/ProcessCenterP06.vue", "frontend-vue/src/router.js"], specs: ["P06 Unified Inbox", "4-Step Probe", "/console/c04 → P06"] },
+      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (4 组侧栏)", sub: "I01–I04 · C01–C09 (无 C04)",
+        summary: "4 组图标化治理后台：I01/I02 真实组织人数与建号绑组织、C01 应用↔MCP 双向抽屉、C02/C08 动态分类弹窗、C06 3-Tab 审计+Diff、C07 2 层路由模拟器。",
+        files: ["frontend-vue/src/views/IamViews.vue", "frontend-vue/src/views/ConsoleC01.vue", "frontend-vue/src/views/ConsoleC06.vue", "frontend-vue/src/views/WorkflowListView.vue"], specs: ["I01–I04 Real Count", "C06 3-Tab + Diff", "C07 Route Sim"] },
+      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 103×6 + 307×5",
+        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、103 项显式 t() 与 rAF 批处理 307×5 控件翻译引擎。",
+        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "103×6 + 307×5", "Auto Detect"] },
 
       { id: "spa", tier: "t3", icon: "🧭", title: "SpaForwardController", sub: "单端口 SPA 路由 · no-store",
         summary: "将前端静态产物内嵌在 Spring Boot static/ 目录，对所有非 API 路由转发至 index.html 并配置禁缓存头，确保单端口 8080 零配置交付。",
@@ -318,79 +318,92 @@
       { id: "auth_filter", tier: "t3", icon: "🔒", title: "AuthSessionFilter", sub: "严格 JWT Bearer · 即时踢线",
         summary: "拦截所有受保护 /api/** 请求，严格校验 HS256 JWT 与 MySQL 会话 JTI；账户冻结/销户立即吊销会话并返回多语言 HTTP 401。",
         files: ["backend-java/src/main/java/com/corp/mcp/config/AuthSessionFilter.java", "backend-java/src/test/java/com/corp/mcp/AuthSessionFilterTests.java"], specs: ["Strict 401", "JTI Revocation", "Locked Kickout"] },
-      { id: "i18n_advice", tier: "t3", icon: "🗣️", title: "I18nResponseBodyAdvice", sub: "8 控制器 JSON 消息自动本地化",
+      { id: "audit_interceptor", tier: "t3", icon: "🛡️", title: "SysAuditInterceptor", sub: "写操作 · 403 越权 · 5xx 兜底",
+        summary: "挂载于 /api/** 的全栈 MVC 审计兜底拦截器，自动捕获未显式打点的 POST/PUT/DELETE 写操作、RBAC 403 越权与 5xx 异常落库 sys_audit_log。",
+        files: ["backend-java/src/main/java/com/corp/mcp/config/SysAuditInterceptor.java"], specs: ["POST/PUT/DELETE", "403 SECURITY", "5xx SYSTEM_ERROR"] },
+      { id: "i18n_advice", tier: "t3", icon: "🗣️", title: "I18nResponseBodyAdvice", sub: "8 控制器 JSON 消息本地化",
         summary: "全局 @RestControllerAdvice 拦截全部 8 个业务 Controller 返回的 JSON message，按请求 Accept-Language 自动转换为 6 国语言。",
         files: ["backend-java/src/main/java/com/corp/mcp/config/I18nResponseBodyAdvice.java", "backend-java/src/main/java/com/corp/mcp/config/I18nConfig.java"], specs: ["RestControllerAdvice", "6 Locales", "Immutable Map Safe"] },
-      { id: "mcpgw", tier: "t3", icon: "⚡", title: "MCP Streamable HTTP 网关", sub: "/mcp/v1/{code} · OBO · 双活密钥",
-        summary: "标准 MCP JSON-RPC 2.0 接入网关，执行 Bearer 订阅密钥鉴权、24 小时双活轮换过渡、工具白名单裁剪与全链路 TraceID 审计。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java"], specs: ["POST /mcp/v1/{code}", "tools/list & call", "24h Dual-Key"] },
+      { id: "mcpgw", tier: "t3", icon: "⚡", title: "MCP Streamable HTTP 网关", sub: "/mcp/v1/{code} · 上架硬锁",
+        summary: "标准 MCP JSON-RPC 2.0 接入网关，执行 Bearer 双活密钥鉴权、24h 过渡、PUBLISHED && LISTED 上架硬锁、工具白名单裁剪与 TraceID 审计。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java"], specs: ["POST /mcp/v1/{code}", "Hard Publish Lock", "24h Dual-Key"] },
 
-      { id: "controllers", tier: "t4", icon: "📦", title: "8 大 REST Controllers", sub: "Portal · Skills · Process · IAM",
-        summary: "完整覆盖门户、Skill、流程中心、管控台、工作流、模型配置、站内通知与 IAM 认证，全部内置细粒度 RBAC 角色策略校验。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java", "backend-java/src/main/java/com/corp/mcp/controller/ProcessCenterController.java", "backend-java/src/main/java/com/corp/mcp/controller/ConsoleController.java", "backend-java/src/main/java/com/corp/mcp/controller/SkillsController.java"], specs: ["8 Controllers", "RBAC 403 Guard", "REST /api/v1/**"] },
-      { id: "bpmn", tier: "t4", icon: "🔄", title: "BpmnWorkflowEngine", sub: "BPMN 2.0 · SoD · 自动上架",
-        summary: "解析并校验自定义 BPMN 2.0 XML，驱动两级/多级审批流转、驳回重提重置实例、SoD 职责分离校验及终审自动签发正式凭证。",
-        files: ["backend-java/src/main/java/com/corp/mcp/service/BpmnWorkflowEngine.java", "backend-java/src/main/java/com/corp/mcp/service/BpmnTemplates.java"], specs: ["validateXml()", "SoD Enforcement", "Auto Publish"] },
+      { id: "controllers", tier: "t4", icon: "📦", title: "8 大 REST Controllers", sub: "IAM · C01/C06 · P06 · Category",
+        summary: "完整覆盖门户、Skill、流程中心（含网关探测）、管控台（应用↔MCP 双向统计/动态分类/审计）、工作流、模型、通知与 IAM 组织关联。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/AuthIamController.java", "backend-java/src/main/java/com/corp/mcp/controller/ConsoleController.java", "backend-java/src/main/java/com/corp/mcp/controller/ProcessCenterController.java", "backend-java/src/main/java/com/corp/mcp/controller/WorkflowController.java"], specs: ["8 Controllers", "RBAC 403 Guard", "Diff & Export"] },
+      { id: "bpmn", tier: "t4", icon: "🔄", title: "BpmnWorkflowEngine", sub: "2 层路由 · 模拟器 · SoD",
+        summary: "统一收敛为 CATEGORY > ORG > GLOBAL 两层优先级（屏蔽个人级 USER），支持一键启停、草稿删除、路由模拟器与终审自动上架。",
+        files: ["backend-java/src/main/java/com/corp/mcp/service/BpmnWorkflowEngine.java", "backend-java/src/test/java/com/corp/mcp/WorkflowAndCategoryTests.java"], specs: ["CATEGORY > ORG > GLOBAL", "Route Simulator", "SoD Enforcement"] },
+      { id: "audit_svc", tier: "t4", icon: "🧾", title: "SysAuditLogService", sub: "递归脱敏 · Diff · 真实 DB KPI",
+        summary: "Append-Only 全栈操作与安全审计引擎：支持敏感字段递归掩码（******）、Before/After JSON 快照、真实数据库 P99/安全态势 KPI 聚合与导出。",
+        files: ["backend-java/src/main/java/com/corp/mcp/service/SysAuditLogService.java", "backend-java/src/test/java/com/corp/mcp/SysAuditLogTests.java"], specs: ["Recursive Masking", "Before/After Diff", "Real DB KPI"] },
       { id: "crypto", tier: "t4", icon: "🗝", title: "CryptoService & Session", sub: "PBKDF2 · AES-256-GCM · JWT",
         summary: "负责用户密码随机盐 PBKDF2-SHA256 哈希、大模型 API Key 随机 12 字节 IV AES-256-GCM 落盘加密以及无状态+有状态双重 JWT 管理。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/CryptoService.java", "backend-java/src/main/java/com/corp/mcp/service/UserSessionContext.java"], specs: ["PBKDF2-SHA256", "AES-256-GCM", "HS256 JWT"] },
-      { id: "i18n_svc", tier: "t4", icon: "📚", title: "I18nService & 资源包", sub: "7 份 messages*.properties",
-        summary: "统一解析 Accept-Language 并支持精确映射、参数正则模板与 RBAC 拦截统一本地化，驱动过滤器与业务控制器的多语言输出。",
-        files: ["backend-java/src/main/java/com/corp/mcp/service/I18nService.java", "backend-java/src/main/resources/i18n/messages.properties"], specs: ["zh/en/ru/ja/ko/de", "Regex Templates", "3 Unit Tests"] },
+      { id: "i18n_svc", tier: "t4", icon: "📚", title: "I18nService & 资源包", sub: "auto 探测 · 42×6 properties",
+        summary: "统一解析 Accept-Language 与 APP_DEFAULT_LOCALE=auto 服务端默认语言策略，6 份后端 messages*.properties 纳入 CI 42×6 校验。",
+        files: ["backend-java/src/main/java/com/corp/mcp/service/I18nService.java", "backend-java/src/main/resources/i18n/messages.properties"], specs: ["APP_DEFAULT_LOCALE=auto", "42 keys × 6", "4 Unit Tests"] },
       { id: "notify", tier: "t4", icon: "🔔", title: "NotificationService", sub: "站内信 · Webhook 催办",
         summary: "在审批到达、转办、抄送、催办与驳回节点实时写入站内消息表，并按配置推送企业 Webhook 通知。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/NotificationService.java", "backend-java/src/main/java/com/corp/mcp/controller/NotificationController.java"], specs: ["In-App Inbox", "Webhook Push", "Audit Linked"] },
 
-      { id: "db_iam", tier: "t5", icon: "🗄", title: "IAM 身份域 (9 表)", sub: "用户 · 组织 · 角色 · 会话",
-        summary: "持久化组织架构、4A 用户、RBAC 角色、SoD 互斥规则、认证源、网关鉴权策略与 JWT 会话状态。",
-        files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["iam_user", "iam_role", "iam_session", "iam_sod_rule"] },
-      { id: "db_mcp", tier: "t5", icon: "🗄", title: "MCP 治理域 (7 表)", sub: "服务 · 订阅 · 工单 · 审计",
-        summary: "存储 MCP 服务目录、工具 Schema、个人订阅与双活密钥、发布/授权工单以及全链路 TraceID 审计日志。",
-        files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["mcp_service", "mcp_subscription", "mcp_order", "mcp_audit_log"] },
+      { id: "db_iam", tier: "t5", icon: "🗄", title: "IAM 身份域 (9 表)", sub: "组织实数 · 4A · 角色 · 会话",
+        summary: "持久化组织架构、应用目录、4A 用户、RBAC 角色、SoD 互斥规则、认证源与会话；IamMemoryStore 实时聚合组织人数并排除 CLOSED。",
+        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/service/IamMemoryStore.java"], specs: ["iam_org_unit", "iam_app", "iam_user", "iam_session"] },
+      { id: "db_mcp", tier: "t5", icon: "🗄", title: "MCP & 分类域 (8 表)", sub: "服务 · 订阅 · 工单 · sys_category",
+        summary: "存储 MCP 服务目录、工具 Schema、个人订阅与双活密钥、工单、调用日志、传统 API 封装、网络策略与 sys_category 动态分类目录。",
+        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/SysCategory.java"], specs: ["mcp_service", "sys_category", "mcp_subscription", "mcp_audit_log"] },
       { id: "db_skill", tier: "t5", icon: "🗄", title: "Skill & 模型域 (4 表)", sub: "技能资产 · 安装 · 加密 LLM",
         summary: "存储 SKILL.md 目录资产、收藏与安装记录，以及 AES-256-GCM 密文保存的多供应商大模型配置。",
-        files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["skill_asset", "skill_install", "llm_model_config"] },
-      { id: "db_wf", tier: "t5", icon: "🗄", title: "流程 & 通知域 (6 表)", sub: "BPMN 定义 · 实例 · 委托",
-        summary: "存储 BPMN 2.0 流程定义与版本快照、运行实例、任务流转轨迹、审批委托规则与站内消息通知。",
-        files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["wf_process_def", "wf_process_instance", "wf_delegation"] },
+        files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["skill_asset", "skill_install", "skill_star", "llm_model_config"] },
+      { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/审计/通知域 (7 表)", sub: "BPMN · sys_audit_log · 通知",
+        summary: "存储 BPMN 2.0 流程定义与实例、流转轨迹、审批委托、站内通知以及全栈系统操作与安全审计日志表 sys_audit_log。",
+        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/SysAuditLog.java"], specs: ["sys_audit_log", "wf_process_def", "wf_process_instance", "sys_notification"] },
       { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.0.0.jar",
-        summary: "支持 ./scripts/build-and-start.sh 自动探测系统 JDK/Maven 一键构建，及多阶段 Dockerfile + 强密钥校验 Docker Compose 生产编排。",
-        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.0.0", "Docker Compose", "Required .env Secrets"] },
+        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（透传 APP_DEFAULT_LOCALE=auto 与强密钥校验）。",
+        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.0.0", "Docker Compose", "APP_DEFAULT_LOCALE"] },
     ];
 
     const FLOWS = [
-      { id: "mcp", label: "⚡ MCP 零信任调用", color: "#1677ff", steps: [
+      { id: "audit", label: "🛡️ 全栈审计 & Diff (NEW)", color: "#f59e0b", steps: [
+        { from: "console", to: "auth_filter", text: "1. 管理员在 I01/C01/C07 执行账户绑组织、改角色或启停审批流等写操作" },
+        { from: "auth_filter", to: "controllers", text: "2. AuthSessionFilter 校验 JWT 会话，业务 Controller 执行 RBAC 校验与变更" },
+        { from: "controllers", to: "audit_svc", text: "3. 核心接口记录 Before/After 快照并触发敏感字段递归脱敏（******）" },
+        { from: "audit_interceptor", to: "audit_svc", text: "4. SysAuditInterceptor 兜底捕获全站写操作、403 越权与 5xx 系统异常" },
+        { from: "audit_svc", to: "db_wf", text: "5. 落库 sys_audit_log，C06 3-Tab 实时展示真实 KPI、Diff 抽屉与脱敏导出" },
+      ] },
+      { id: "bpmn", label: "🔄 2 层审批流 & 探测 (C07→P06)", color: "#7c3aed", steps: [
+        { from: "console", to: "bpmn", text: "1. 管理员在 C07 维护分类/机构/全局 2 层规则，并通过路由模拟器预览命中结果" },
+        { from: "browser", to: "process", text: "2. 申请人提交 MCP 上架或授权工单，汇聚至合并原 C04 的统一流程中心 P06" },
+        { from: "process", to: "controllers", text: "3. ProcessCenterController 校验 RBAC 与 SOD-001，并执行 4 步网关连通性探测" },
+        { from: "controllers", to: "bpmn", text: "4. BpmnWorkflowEngine 按 CATEGORY > ORG > GLOBAL 匹配规则推进 BPMN 实例" },
+        { from: "bpmn", to: "db_wf", text: "5. 持久化流转轨迹并通知审批人；终审通过自动解锁 PUBLISHED && LISTED 上架" },
+      ] },
+      { id: "mcp", label: "⚡ MCP 零信任 & 上架硬锁", color: "#1677ff", steps: [
         { from: "ide", to: "mcpgw", text: "1. AI IDE 携带 Bearer 订阅密钥向 /mcp/v1/{code} 发送 JSON-RPC 2.0 请求" },
-        { from: "mcpgw", to: "crypto", text: "2. 网关校验双活密钥有效性与 24h 过渡期，执行工具白名单与 OBO 隔离" },
+        { from: "mcpgw", to: "crypto", text: "2. 网关校验双活密钥与 24h 过渡期，同时执行 PUBLISHED && LISTED 上架硬锁" },
         { from: "crypto", to: "db_mcp", text: "3. 校验订阅配额并写入 TraceID / MessageID 全链路审计日志 (mcp_audit_log)" },
         { from: "mcpgw", to: "upstream", text: "4. 零信任代理转发至上游业务 MCP / REST API 并返回结构化工具结果" },
       ] },
-      { id: "skill", label: "🧩 Skill 渐进分发", color: "#0891b2", steps: [
-        { from: "browser", to: "skills", text: "1. 开发者在 Skill 广场 (S01–S02) 浏览 SKILL.md 目录树与 AST 安全扫描结果" },
-        { from: "skills", to: "auth_filter", text: "2. 请求经 AuthSessionFilter 校验 JWT Bearer 会话有效性" },
-        { from: "auth_filter", to: "controllers", text: "3. SkillsController 鉴权并组装 CLI / IDE JSON / Git / 离线 Zip 安装制品" },
-        { from: "controllers", to: "db_skill", text: "4. 记录技能收藏与安装次数至 MySQL Skill 域 (skill_install)" },
+      { id: "skill", label: "🧩 Skill 分发 & 动态分类", color: "#0891b2", steps: [
+        { from: "console", to: "controllers", text: "1. 管理员在 C02/C08 通过 ⚙ 分类管理弹窗动态维护 sys_category 目录" },
+        { from: "controllers", to: "db_mcp", text: "2. 动态分类落库并实时同步至门户 P01、Skill 广场 S01 与 C07 规则选择器" },
+        { from: "browser", to: "skills", text: "3. 开发者按动态分类浏览 SKILL.md 目录树与 AST 安全扫描结果" },
+        { from: "skills", to: "db_skill", text: "4. 记录技能收藏与安装次数至 MySQL Skill 域 (skill_install / skill_star)" },
         { from: "skills", to: "ide", text: "5. 一键安装同步至 Cursor / Claude Code / Antigravity 本地技能目录" },
       ] },
-      { id: "bpmn", label: "🔄 BPMN 2.0 审批流", color: "#7c3aed", steps: [
-        { from: "browser", to: "process", text: "1. 申请人提交正式授权或 MCP 上架工单，进入流程中心 P06" },
-        { from: "process", to: "controllers", text: "2. ProcessCenterController 校验 RBAC 与 SOD-001（禁止自审/转办本人）" },
-        { from: "controllers", to: "bpmn", text: "3. BpmnWorkflowEngine 按 BPMN 2.0 XML 快照推进 ORG_ADMIN → TECH_REVIEWER" },
-        { from: "bpmn", to: "db_wf", text: "4. 持久化流程实例状态与流转轨迹 (wf_process_instance / wf_task_log)" },
-        { from: "bpmn", to: "notify", text: "5. NotificationService 推送站内信与 Webhook；终审通过自动签发正式凭证" },
+      { id: "i18n", label: "🌐 6 语言自动探测全栈", color: "#d97706", steps: [
+        { from: "browser", to: "fe_i18n", text: "1. 首次访问按 OS/浏览器语言自动匹配 zh/en/ru/ja/ko/de，也可顶栏手动切换" },
+        { from: "fe_i18n", to: "portal", text: "2. i18n.js (103×6) 与 rAF 批处理 i18n-controls.js (307×5) 即时刷新全站界面" },
+        { from: "fe_i18n", to: "auth_filter", text: "3. 前端自动注入 Accept-Language Header，401/冻结与越权提示即时本地化" },
+        { from: "controllers", to: "i18n_advice", text: "4. I18nResponseBodyAdvice 拦截 8 大 Controller 返回的 JSON message 字段" },
+        { from: "i18n_advice", to: "i18n_svc", text: "5. I18nService 结合 APP_DEFAULT_LOCALE=auto 与 42×6 properties 输出译文" },
       ] },
-      { id: "i18n", label: "🌐 6 国语言全栈 (v4.0)", color: "#d97706", steps: [
-        { from: "browser", to: "fe_i18n", text: "1. 用户点击顶栏方案 A 地球切换器，选择 zh / en / ru / ja / ko / de" },
-        { from: "fe_i18n", to: "portal", text: "2. i18n.js 显式 t() 与 rAF 批处理 i18n-controls.js 即时刷新全站界面" },
-        { from: "fe_i18n", to: "auth_filter", text: "3. 前端自动在每次请求注入 Accept-Language Header，401/冻结提示即时本地化" },
-        { from: "controllers", to: "i18n_advice", text: "4. I18nResponseBodyAdvice 拦截 8 大 Controller 的 JSON message 字段" },
-        { from: "i18n_advice", to: "i18n_svc", text: "5. I18nService 从 7 份 messages*.properties 解析精确/参数化译文返回前端" },
-      ] },
-      { id: "ci", label: "🚀 单端口 CI/CD (v4.0)", color: "#10b981", steps: [
-        { from: "ci", to: "fe_i18n", text: "1. GitHub Actions 运行 check-i18n.mjs 校验 6 语言 100% 对齐与 Vite 生产构建" },
-        { from: "ci", to: "auth_filter", text: "2. Maven 执行 12 项 JUnit 5 单测（安全过滤、JWT/AES、BPMN、i18n）" },
-        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 将 Vue dist 内嵌打包为 intellihub-backend-4.0.0.jar" },
-        { from: "delivery", to: "db_iam", text: "4. Docker Compose 强密钥校验启动 MySQL 8.0 自动初始化 26 张治理表" },
+      { id: "ci", label: "🚀 单端口 CI/CD (22+12)", color: "#10b981", steps: [
+        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 103×6 / 307×5、官网 53×6 及后端 42×6 全栈对齐" },
+        { from: "ci", to: "audit_svc", text: "2. Maven 执行 22 项 JUnit 5 单测（IAM 实数、审计脱敏、2 层审批、安全过滤）" },
+        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.0.0.jar" },
+        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（28 张表），12 套件 E2E 全链路回归验收" },
       ] },
     ];
 
@@ -550,8 +563,8 @@
       if (!activeFlowId) {
         cards.forEach((c) => c.classList.remove("node-active", "node-in-flow", "node-dim"));
         document.getElementById("stepBadge").textContent = "总览模式";
-        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.0 全部 5 层架构与 25 个核心组件；点击任意节点查看详情，或选择上方链路播放动画。";
-        document.getElementById("stepCounter").textContent = "25 Nodes";
+        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.0 全部 5 层架构与 27 个核心组件；点击任意节点查看详情，或选择上方 6 条链路播放动画。";
+        document.getElementById("stepCounter").textContent = "27 Nodes · 28 Tables";
         timelineBox.style.display = "none";
         drawEdges();
         return;

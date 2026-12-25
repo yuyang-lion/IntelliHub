@@ -24,11 +24,11 @@
 
 ## 핵심 기능
 
-- **제로 트러스트 MCP 게이트웨이**: Streamable HTTP / SSE 및 JSON-RPC 2.0 지원, OAuth 2.1 + OBO 격리, 도구 화이트리스트(Context Narrowing), DLP 마스킹 및 **24시간 이중 활성 키 교체**.
-- **Skill 점진적 배포(`SKILL.md`)**: 다중 파일 디렉터리 미리보기, 프롬프트 주입/AST 보안 스캔, Cursor / Claude Code / Antigravity / Dify용 **CLI / IDE JSON / Git / Zip** 원클릭 설치.
-- **BPMN 2.0 결재 및 워크플로 센터**: `bpmn-js` 시각적 디자이너, 통합 결재/위임 센터(`P06`), 직무 분리(SoD) 검증 및 최종 승인 시 자동 게시.
-- **AI 듀얼 엔진 플레이그라운드 + HITL**: 최대 3개 Skill과 5개 Remote MCP 동시 마운트, AES-256 암호화 LLM 연동(`C09`) 및 고위험 작업 수동 승인(Human-in-the-Loop).
-- **엔터프라이즈 IAM 및 전체 감사**: 엄격한 JWT Bearer 필터, 계정 잠금 시 즉시 세션 만료, TraceID/MessageID 추적 및 CSV 내보내기.
+- **제로 트러스트 MCP 게이트웨이 & 게시 하드 록**: Streamable HTTP / SSE · JSON-RPC 2.0, OAuth 2.1 + OBO 격리, **24시간 이중 활성 키 교체**, `PUBLISHED && LISTED` 엄격 검증.
+- **동적 카테고리 & Skill 배포(`SKILL.md`)**: `sys_category` 실시간 관리, `C01` 앱↔MCP 양방향 조회, AST 보안 스캔 및 **CLI / IDE JSON / Git / Zip** 원클릭 설치.
+- **2계층 BPMN 2.0 결재 & 통합 프로세스 센터(`P06`)**: `CATEGORY > ORG > GLOBAL` 라우팅과 시뮬레이터(`C07`), 기존 `C04` 4단계 게이트웨이 점검이 통합된 `P06` 및 SoD 검증.
+- **AI 듀얼 엔진 플레이그라운드 + HITL**: 최대 3개 Skill과 5개 Remote MCP 동시 마운트, AES-256 암호화 LLM(`C09`) 연동 및 고위험 작업 수동 승인(HITL).
+- **엔터프라이즈 IAM & 3-Tab 전체 감사 센터(`C06`)**: DB 실시간 조직 인원 집계(`I01`/`I02`), 엄격한 JWT 인증, 재귀 마스킹 + **Before/After Diff 드로어**, CSV/JSON 내보내기. 6개 언어 자동 감지(`APP_DEFAULT_LOCALE=auto`), **22 단위 + 12 E2E** 통과.
 
 ## 빠른 시작
 
