@@ -1,6 +1,46 @@
 <template>
   <div class="container">
-    <h2 style="font-size:20px;margin-bottom:16px">{{ t('mineTitle') }}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap">
+      <h2 style="font-size:20px;margin:0">{{ t('mineTitle') }}</h2>
+      <span class="badge" :class="rotationPolicy.enabled ? 'badge-blue' : 'badge-gray'" style="font-size:12px">
+        {{ rotationPolicy.enabled ? `当前密钥轮换策略：${rotationPolicy.graceHours}h 双活过渡（I04 全局配置）` : '当前密钥轮换策略：轮换后旧钥立即失效（I04 全局配置）' }}
+      </span>
+    </div>
+
+    <!-- P05-V2 个人访问令牌 (PAT) 卡片 -->
+    <div class="card" style="margin-bottom:18px;border:1.5px solid #93c5fd;background:#f8fbff">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <strong style="font-size:15px;color:#0f172a">🔑 我的个人访问令牌（Personal Access Token · PAT）</strong>
+            <span class="badge" :class="pat.status === 'ACTIVE' ? 'badge-green' : 'badge-red'">{{ pat.status }}</span>
+          </div>
+          <div style="font-size:12px;color:#475569;margin-bottom:8px;line-height:1.6">
+            💡 <strong>个人本机客户端专用</strong>：适用于 <strong>Cursor / Claude Code / WorkBuddy / 个人豆包</strong> 等单人工具，配置一次即可通调下方全部已获批/试用 MCP 并拉取 Skill（权限随人、离职自动失效）。<br />
+            如需接入 <strong>企业豆包 / Dify / 团队共享机器人 / 生产后端</strong>，请使用 <code>C01</code> 应用主 API Key（<code>app_live_*</code>），避免因个人变动中断服务。
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              主令牌：
+              <SecretKeyField v-if="pat.patMasked" :masked="pat.patMasked" :raw="pat.patToken" />
+              <code v-else>已吊销，请点击重新签发</code>
+            </span>
+            <span v-if="pat.graceOldMasked" style="font-size:11.5px;color:#d97706;display:inline-flex;align-items:center;gap:4px">
+              过渡旧钥：
+              <SecretKeyField :masked="pat.graceOldMasked" :raw="pat.graceOldToken" compact color="#d97706" />
+              <span>（双活至 {{ pat.graceExpireAt }}）</span>
+            </span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" @click="rotatePat">
+            {{ pat.status === 'ACTIVE' ? (rotationPolicy.enabled ? `轮换 PAT (${rotationPolicy.graceHours}h双活)` : '轮换 PAT (立即失效)') : '重新签发 PAT' }}
+          </button>
+          <button v-if="pat.status === 'ACTIVE'" class="btn btn-outline btn-sm" @click="copyPatConfig">复制 IDE 统一配置</button>
+          <button v-if="pat.status === 'ACTIVE'" class="btn btn-secondary btn-sm" style="color:#dc2626" @click="revokePat">立即吊销</button>
+        </div>
+      </div>
+    </div>
 
     <div class="card" style="margin-bottom:18px;padding:0;overflow:hidden">
       <table class="data-table">
@@ -9,11 +49,20 @@
           <tr v-for="s in subs" :key="s.id">
             <td><strong>{{ s.mcpName }}</strong><div style="font-size:11px;color:#9ca3af">{{ s.mcpCode }}</div></td>
             <td><span class="badge" :class="s.grantType === 'FORMAL' ? 'badge-blue' : 'badge-amber'">{{ s.grantType }}</span> {{ s.appName }}</td>
-            <td><code>{{ s.tokenMasked }}</code><div v-if="s.graceOldToken" style="font-size:11px;color:#d97706">过渡旧钥：{{ s.graceOldToken }} (24h双活)</div></td>
+            <td>
+              <SecretKeyField :masked="s.tokenMasked" :raw="s.token" />
+              <div v-if="s.graceOldToken" style="font-size:11px;color:#d97706;margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                <span>过渡旧钥：</span>
+                <SecretKeyField :masked="s.graceOldToken" :raw="s.graceOldTokenRaw" compact color="#d97706" />
+                <span>{{ s.graceExpireAt ? `(双活至 ${s.graceExpireAt})` : `(${rotationPolicy.graceHours}h双活)` }}</span>
+              </div>
+            </td>
             <td>{{ s.expireAt }}</td>
             <td><span class="badge" :class="s.status === 'ACTIVE' ? 'badge-green' : 'badge-red'">{{ s.status }}</span></td>
             <td>
-              <button v-if="s.status === 'ACTIVE' && s.grantType === 'FORMAL'" class="btn-link" @click="rotate(s.id)">{{ t('mineRotate') }}</button>
+              <button v-if="s.status === 'ACTIVE' && s.grantType === 'FORMAL'" class="btn-link" @click="rotate(s.id)">
+                {{ rotationPolicy.enabled ? `轮换密钥 (${rotationPolicy.graceHours}h双活)` : '轮换密钥 (立即失效)' }}
+              </button>
               <button v-if="s.status === 'ACTIVE'" class="btn-link danger" @click="revoke(s.id)">{{ t('mineRevoke') }}</button>
             </td>
           </tr>
@@ -40,7 +89,11 @@
     <div v-if="newTokenModal" class="backdrop" @click.self="newTokenModal = ''">
       <div class="modal">
         <h3 style="margin-bottom:10px">✓ 新密钥签发成功（仅本次明文展示）</h3>
-        <p style="font-size:12.5px;color:#4b5563;margin-bottom:12px">旧密钥已进入 24 小时双活平滑过渡期，业务切换零中断。</p>
+        <p style="font-size:12.5px;color:#4b5563;margin-bottom:12px">
+          {{ lastRotateInfo.graceHours > 0
+              ? `旧密钥已进入 ${lastRotateInfo.graceHours} 小时双活平滑过渡期（截止 ${lastRotateInfo.graceExpireAt || '按策略计算'}），业务切换零中断。`
+              : '按当前 I04 安全策略，旧密钥已立即失效，请尽快更新客户端配置。' }}
+        </p>
         <pre class="code-block" style="margin-bottom:14px">{{ newTokenModal }}</pre>
         <div style="text-align:right"><button class="btn btn-primary btn-sm" @click="copyTok">复制新密钥并关闭</button></div>
       </div>
@@ -49,23 +102,73 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
+import SecretKeyField from "../components/SecretKeyField.vue";
 
 const subs = ref([]);
 const skillInstalls = ref([]);
 const newTokenModal = ref("");
+const pat = reactive({ status: "ACTIVE", patToken: "", patMasked: "", graceOldToken: null, graceOldMasked: null, graceExpireAt: null });
+const rotationPolicy = reactive({ enabled: true, graceHours: 24 });
+const lastRotateInfo = reactive({ graceHours: 24, graceExpireAt: "" });
 
 async function load() {
-  const [sRes, kRes] = await Promise.all([api("/api/v1/subscriptions"), api("/api/v1/skill-installs")]);
+  const [sRes, kRes, pRes] = await Promise.all([
+    api("/api/v1/subscriptions"),
+    api("/api/v1/skill-installs"),
+    api("/api/v1/pat").catch(() => null),
+  ]);
   subs.value = sRes.items || [];
+  if (sRes.keyRotationPolicy) {
+    rotationPolicy.enabled = Boolean(sRes.keyRotationPolicy.enabled);
+    rotationPolicy.graceHours = Number(sRes.keyRotationPolicy.graceHours ?? 24);
+  }
+  if (pRes) {
+    pat.status = pRes.status || "ACTIVE";
+    pat.patToken = pRes.patToken || "";
+    pat.patMasked = pRes.patMasked || "";
+    pat.graceOldToken = pRes.graceOldToken || null;
+    pat.graceOldMasked = pRes.graceOldMasked || null;
+    pat.graceExpireAt = pRes.graceExpireAt || null;
+  }
   skillInstalls.value = kRes.items || [];
+}
+
+async function rotatePat() {
+  const r = await api("/api/v1/pat/rotate", { method: "POST" });
+  newTokenModal.value = r.newToken;
+  lastRotateInfo.graceHours = Number(r.graceHours ?? rotationPolicy.graceHours);
+  lastRotateInfo.graceExpireAt = r.graceExpireAt || "";
+  toast(r.message);
+  await load();
+}
+
+async function revokePat() {
+  const r = await api("/api/v1/pat/revoke", { method: "POST" });
+  toast(r.message);
+  await load();
+}
+
+function copyPatConfig() {
+  const servers = {};
+  for (const s of subs.value.filter((x) => x.status === "ACTIVE")) {
+    servers[s.mcpCode] = {
+      transport: "streamable-http",
+      url: `http://127.0.0.1:8080/mcp/v1/${s.mcpCode}`,
+      headers: { Authorization: `Bearer ${pat.patMasked}` },
+    };
+  }
+  navigator.clipboard?.writeText(JSON.stringify({ mcpServers: servers }, null, 2));
+  toast("✓ 已复制统一 PAT 接入配置模板（请将脱敏占位替换为轮换时保存的明文 PAT）");
 }
 
 async function rotate(id) {
   const r = await api(`/api/v1/subscriptions/${id}/rotate`, { method: "POST" });
   newTokenModal.value = r.newToken;
+  lastRotateInfo.graceHours = Number(r.graceHours ?? rotationPolicy.graceHours);
+  lastRotateInfo.graceExpireAt = r.graceExpireAt || "";
   toast(r.message);
   await load();
 }

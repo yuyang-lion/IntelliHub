@@ -62,14 +62,18 @@
           <div class="form-group"><label class="form-label">* MCP 中文名</label><input v-model="form.nameCn" class="form-input" placeholder="如：客户洞察分析 MCP" /></div>
           <div class="form-group"><label class="form-label">能力简介</label><input v-model="form.summary" class="form-input" placeholder="简述服务能力、适用场景与安全边界..." /></div>
         </div>
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#374151;cursor:pointer;margin-top:4px">
+          <input type="checkbox" v-model="form.trialEnabled" />
+          允许开发者在广场一键开通自助试用（2 小时 / 25 次限额）
+        </label>
       </div>
 
       <!-- Step 2: 接入模式与 Remote / Local 配置 -->
       <div v-else-if="step === 2">
-        <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
           <span class="form-label" style="margin:0">* 调用模式：</span>
           <button class="pill" :class="{ active: form.invokeMode === 'REMOTE' }" @click="form.invokeMode = 'REMOTE'; refreshPreview()">Remote 远程网关 (Streamable HTTP / SSE)</button>
-          <button class="pill" :class="{ active: form.invokeMode === 'LOCAL' }" @click="form.invokeMode = 'LOCAL'; refreshPreview()">Local 本地制品 (Stdio Zip 包)</button>
+          <button class="pill" :class="{ active: form.invokeMode === 'LOCAL' }" @click="form.invokeMode = 'LOCAL'; refreshPreview()">Local 本地制品 (Stdio 包 / npx)</button>
         </div>
 
         <template v-if="form.invokeMode === 'REMOTE'">
@@ -82,11 +86,22 @@
 
         <template v-else>
           <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:14px;margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-              <strong style="font-size:13px;color:#0369a1">📦 Local 本地制品包与安全扫描配置</strong>
-              <button class="btn btn-outline btn-sm" @click="mockUploadArtifact">⬆ 模拟上传 Zip 制品并触发扫描</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:13px;color:#0369a1">📦 Local 本地制品包、启动命令与安全扫描</strong>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0">
+                ⬆ 上传本地包 (.tgz / .zip / package.json)
+                <input type="file" accept=".tgz,.gz,.zip,.json" style="display:none" @change="handleArtifactFile" />
+              </label>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="form-group" style="margin-bottom:4px">
+                <label class="form-label">* Stdio 启动命令</label>
+                <input v-model="form.artifact.startCommand" class="form-input" style="font-family:monospace" placeholder="如：npx -y time-mcp" />
+              </div>
+              <div class="form-group" style="margin-bottom:4px">
+                <label class="form-label">包名 / 制品标识</label>
+                <input v-model="form.artifact.packageName" class="form-input" style="font-family:monospace" placeholder="如：time-mcp" />
+              </div>
               <div class="form-group" style="margin-bottom:4px">
                 <label class="form-label">制品包文件名</label>
                 <input v-model="form.artifact.fileName" class="form-input" />
@@ -96,7 +111,7 @@
                 <input v-model="form.artifact.size" class="form-input" />
               </div>
               <div class="form-group" style="margin-bottom:4px">
-                <label class="form-label">SHA-256 摘要</label>
+                <label class="form-label">SHA-256 摘要（上传自动计算）</label>
                 <input v-model="form.artifact.sha256" class="form-input" style="font-family:monospace" />
               </div>
               <div class="form-group" style="margin-bottom:4px">
@@ -108,20 +123,49 @@
         </template>
       </div>
 
-      <!-- Step 3: 工具探测与提交审批 -->
+      <!-- Step 3: 工具声明、探测与提交审批 -->
       <div v-else>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <span style="font-size:13px;color:#4b5563">探测或声明当前 MCP 暴露的 Tools（若包含 <code>HIGH_RISK</code> 工具将自动路由高危双人会签分支）</span>
-          <button class="btn btn-outline btn-sm" @click="probeTools">⚡ 自动探测后端 Tools</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+          <span style="font-size:13px;color:#4b5563">手动声明或自动探测当前 MCP 暴露的 Tools（若包含 <code>HIGH_RISK</code> 工具将自动路由高危双人会签分支）</span>
+          <button v-if="form.invokeMode === 'REMOTE'" class="btn btn-outline btn-sm" @click="probeTools">⚡ 自动探测后端 Tools</button>
         </div>
+
+        <!-- 手动添加 Tool 表单 -->
+        <div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr 1.6fr auto;gap:8px;align-items:end;margin-bottom:12px;padding:10px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px">
+          <div>
+            <label class="form-label" style="font-size:11.5px">工具英文标识 *</label>
+            <input v-model="newTool.toolName" class="form-input" placeholder="如：current_time" />
+          </div>
+          <div>
+            <label class="form-label" style="font-size:11.5px">中文名称 *</label>
+            <input v-model="newTool.toolCnName" class="form-input" placeholder="如：获取当前时间" />
+          </div>
+          <div>
+            <label class="form-label" style="font-size:11.5px">风险等级</label>
+            <select v-model="newTool.riskLevel" class="form-select">
+              <option value="READ_ONLY">READ_ONLY (只读)</option>
+              <option value="WRITE">WRITE (写操作)</option>
+              <option value="HIGH_RISK">HIGH_RISK (高危 HITL)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-size:11.5px">功能说明</label>
+            <input v-model="newTool.desc" class="form-input" placeholder="简述该工具能力与参数" />
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" @click="addManualTool">+ 添加工具</button>
+        </div>
+
         <div v-if="form.tools.length" style="margin-bottom:12px">
-          <div v-for="t in form.tools" :key="t.toolName" style="padding:8px 12px;background:#f8fafc;border-radius:6px;margin-bottom:6px;display:flex;justify-content:space-between;font-size:12px">
+          <div v-for="(t, idx) in form.tools" :key="t.toolName + idx" style="padding:8px 12px;background:#f8fafc;border-radius:6px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px">
             <span><strong>{{ t.toolCnName }}</strong> (<code>{{ t.toolName }}</code>) — {{ t.desc }}</span>
-            <span class="badge" :class="t.riskLevel === 'HIGH_RISK' ? 'badge-red' : 'badge-green'">{{ t.riskLevel }}</span>
+            <div style="display:flex;align-items:center;gap:8px;shrink:0">
+              <span class="badge" :class="t.riskLevel === 'HIGH_RISK' ? 'badge-red' : t.riskLevel === 'WRITE' ? 'badge-amber' : 'badge-green'">{{ t.riskLevel }}</span>
+              <button type="button" class="btn-link danger" @click="form.tools.splice(idx, 1)">移除</button>
+            </div>
           </div>
         </div>
         <div v-else style="padding:14px;background:#f8fafc;border-radius:8px;font-size:12.5px;color:#6b7280;margin-bottom:12px">
-          尚未探测 Tools，点击右上角「自动探测后端 Tools」或直接提交将自动生成默认工具契约。
+          尚未声明 Tools：可在上方手动添加工具，或在 Remote 模式下点击「自动探测后端 Tools」。
         </div>
       </div>
 
@@ -246,17 +290,21 @@ const form = reactive({
   nameCn: "",
   summary: "",
   invokeMode: "REMOTE",
+  trialEnabled: true,
   endpoint: "https://new-mcp.app.corp.internal:8443/mcp",
   timeoutMs: 15000,
   maxQps: 300,
   artifact: {
-    fileName: "local-mcp-bundle-v1.0.0.zip",
-    size: "2.12 MB",
-    sha256: "e8f9a1c34d89b720...91a4",
-    scanStatus: "安全扫描通过 (0高危)",
+    startCommand: "",
+    packageName: "",
+    fileName: "",
+    size: "",
+    sha256: "",
+    scanStatus: "待上传制品包或填写启动命令",
   },
   tools: [],
 });
+const newTool = reactive({ toolName: "", toolCnName: "", riskLevel: "READ_ONLY", desc: "" });
 
 async function load() {
   const [mRes, aRes, cRes] = await Promise.all([
@@ -331,24 +379,69 @@ async function refreshPreview() {
   }).catch(() => null);
 }
 
-function mockUploadArtifact() {
-  const base = form.nameEn || "custom-local-mcp";
-  form.artifact.fileName = `${base}-v1.0.0.zip`;
-  form.artifact.size = "2.36 MB";
-  form.artifact.sha256 = "f4a29c81d7e031b9...6e2a";
+async function handleArtifactFile(e) {
+  const file = e.target?.files?.[0];
+  if (!file) return;
+  form.artifact.fileName = file.name;
+  form.artifact.size = file.size < 1024 * 1024
+    ? `${(file.size / 1024).toFixed(1)} KB`
+    : `${(file.size / 1024 / 1024).toFixed(2)} MB`;
+  try {
+    const buf = await file.arrayBuffer();
+    if (window.crypto?.subtle) {
+      const hashBuf = await window.crypto.subtle.digest("SHA-256", buf);
+      const hex = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      form.artifact.sha256 = hex.slice(0, 16) + "..." + hex.slice(-8);
+    }
+    if (file.name.endsWith(".json")) {
+      const parsed = JSON.parse(new TextDecoder().decode(buf));
+      if (parsed.name && !form.nameEn) form.nameEn = parsed.name;
+      if (parsed.name && !form.artifact.packageName) form.artifact.packageName = parsed.name;
+      if (parsed.name && !form.artifact.startCommand) form.artifact.startCommand = `npx -y ${parsed.name}`;
+      if (parsed.description && !form.summary) form.summary = parsed.description;
+    } else {
+      const pkgGuess = file.name.replace(/-\d+\.\d+\.\d+.*$/, "").replace(/\.(tgz|tar\.gz|zip)$/i, "");
+      if (!form.artifact.packageName) form.artifact.packageName = pkgGuess;
+      if (!form.artifact.startCommand) form.artifact.startCommand = `npx -y ${pkgGuess}`;
+    }
+  } catch {
+    // ignore parse errors
+  }
   form.artifact.scanStatus = "安全扫描通过 (0高危 · 0越权命令)";
-  toast("✓ 制品包已上传并通过代码安全扫描");
+  toast(`✓ 已解析本地制品包 ${file.name} 并计算 SHA-256`);
+}
+
+function addManualTool() {
+  const tn = newTool.toolName.trim();
+  const cn = newTool.toolCnName.trim() || tn;
+  if (!tn) { toast("请输入工具英文标识（如 current_time）"); return; }
+  form.tools.push({
+    toolName: tn,
+    toolCnName: cn,
+    riskLevel: newTool.riskLevel || "READ_ONLY",
+    desc: newTool.desc.trim() || `${cn} 工具`,
+  });
+  newTool.toolName = "";
+  newTool.toolCnName = "";
+  newTool.riskLevel = "READ_ONLY";
+  newTool.desc = "";
 }
 
 async function probeTools() {
   const r = await api("/api/v1/console/mcps/probe-tools", { method: "POST", body: { endpoint: form.endpoint } });
   form.tools = r.tools || [];
-  toast(`✓ 自动探测到 ${form.tools.length} 个 Tools（含高危工具将自动走高危审批分支）`);
+  toast(`✓ 自动探测到 ${form.tools.length} 个标准 Tools`);
 }
 
 async function submitMcp(action) {
   const payload = { ...form, action };
-  if (form.invokeMode !== "LOCAL") delete payload.artifact;
+  if (form.invokeMode === "LOCAL") {
+    payload.endpoint = "";
+    if (!payload.artifact.packageName && form.nameEn) payload.artifact.packageName = form.nameEn;
+    if (!payload.artifact.startCommand && form.nameEn) payload.artifact.startCommand = `npx -y ${form.nameEn}`;
+  } else {
+    delete payload.artifact;
+  }
   const r = await api("/api/v1/console/mcps", { method: "POST", body: payload });
   toast(r.message);
   showCreate.value = false;

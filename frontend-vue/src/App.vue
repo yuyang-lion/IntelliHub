@@ -29,7 +29,7 @@
           {{ t('enterConsole') }}
           <span v-if="pendingOrders" class="badge badge-amber">{{ pendingOrders }}</span>
         </button>
-        <button v-else class="btn btn-outline btn-sm" @click="router.push('/portal/mcp')">{{ t('backPortal') }}</button>
+        <button v-else-if="route.path.startsWith('/console')" class="btn btn-outline btn-sm" @click="router.push('/portal/mcp')">{{ t('backPortal') }}</button>
         <div style="position:relative">
           <button class="btn btn-outline btn-sm" style="position:relative;padding:5px 9px" title="站内消息通知" @click="toggleNotifications">
             🔔
@@ -56,7 +56,7 @@
           </div>
         </div>
         <div style="position:relative">
-          <div class="avatar" :title="currentUser.name + '（点击切换账号）'" style="cursor:pointer" @click="showUserMenu = !showUserMenu">
+          <div class="avatar" :title="demoMode ? currentUser.name + '（点击切换账号）' : currentUser.name" style="cursor:pointer" @click="showUserMenu = !showUserMenu">
             {{ (currentUser.name || '张').slice(0, 1) }}
           </div>
           <div v-if="showUserMenu" style="position:absolute;right:0;top:40px;width:220px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,0.14);padding:8px;z-index:200">
@@ -128,7 +128,12 @@ async function refreshCounts() {
       api("/api/v1/portal/process-center/counts").catch(() => null),
       api("/api/v1/notifications").catch(() => null),
     ]);
-    if (b?.user) currentUser.value = b.user;
+    if (b?.user) {
+      currentUser.value = b.user;
+      if (Array.isArray(b.user.roles)) {
+        localStorage.setItem("mcp_vue_roles", JSON.stringify(b.user.roles));
+      }
+    }
     demoMode.value = Boolean(b?.demoMode);
     pendingOrders.value = b?.counts?.pendingOrders || 0;
     myTodoCount.value = pc?.todo || 0;
@@ -180,10 +185,14 @@ async function switchAccount(userId) {
 async function logout() {
   await api("/api/v1/auth/logout", { method: "POST" }).catch(() => {});
   localStorage.removeItem("mcp_vue_token");
+  localStorage.removeItem("mcp_vue_roles");
   toast("已安全退出登录");
   router.push("/login");
 }
 
-onMounted(refreshCounts);
+onMounted(() => {
+  refreshCounts();
+  window.addEventListener("intellihub:refresh-counts", refreshCounts);
+});
 watch(() => route.path, refreshCounts);
 </script>

@@ -21,6 +21,10 @@ public class IamUser {
     private String status;
     private String password;
     private Boolean mustChangePassword;
+    private String patToken;
+    private String patGraceOldToken;
+    private String patGraceExpireAt;
+    private String patStatus;
 
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
@@ -52,4 +56,12 @@ public class IamUser {
     public void setPassword(String password) { this.password = password; }
     public Boolean getMustChangePassword() { return mustChangePassword; }
     public void setMustChangePassword(Boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
+    public String getPatToken() { return patToken; }
+    public void setPatToken(String patToken) { this.patToken = patToken; }
+    public String getPatGraceOldToken() { return patGraceOldToken; }
+    public void setPatGraceOldToken(String patGraceOldToken) { this.patGraceOldToken = patGraceOldToken; }
+    public String getPatGraceExpireAt() { return patGraceExpireAt; }
+    public void setPatGraceExpireAt(String patGraceExpireAt) { this.patGraceExpireAt = patGraceExpireAt; }
+    public String getPatStatus() { return patStatus; }
+    public void setPatStatus(String patStatus) { this.patStatus = patStatus; }
 }

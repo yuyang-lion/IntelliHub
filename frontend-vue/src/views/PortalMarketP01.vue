@@ -45,6 +45,7 @@
               <button class="pill" :class="{ active: !proto }" @click="proto = ''; load()">{{ t('allProtos') }}</button>
               <button class="pill" :class="{ active: proto === 'STREAMABLE_HTTP' }" @click="proto = 'STREAMABLE_HTTP'; load()">Streamable HTTP</button>
               <button class="pill" :class="{ active: proto === 'SSE' }" @click="proto = 'SSE'; load()">SSE</button>
+              <button class="pill" :class="{ active: proto === 'STDIO' }" @click="proto = 'STDIO'; load()">STDIO</button>
             </div>
           </div>
 

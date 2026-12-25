@@ -60,8 +60,11 @@
                 class="form-input"
                 placeholder="输入供应商 API Key，如 sk-xxxxxxxx..."
               />
-              <button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap" @click="showKey = !showKey">
-                {{ showKey ? '隐藏' : '显示' }}
+              <button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;padding:4px 8px" :title="showKey ? '隐藏 API Key' : '显示 API Key'" @click="showKey = !showKey">
+                {{ showKey ? '🙈' : '👁' }}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap;padding:4px 8px" title="复制 API Key" @click="copyFormApiKey">
+                📋
               </button>
             </div>
           </div>
@@ -226,6 +229,12 @@ function selectProvider(p) {
 function resetForm() {
   const first = providers.value.find((p) => p.id === "deepseek") || providers.value[0];
   if (first) selectProvider(first);
+}
+
+function copyFormApiKey() {
+  if (!form.apiKey.trim()) { toast("当前未输入 API Key"); return; }
+  navigator.clipboard?.writeText(form.apiKey.trim());
+  toast("✓ API Key 已复制到剪贴板");
 }
 
 async function fetchModels() {

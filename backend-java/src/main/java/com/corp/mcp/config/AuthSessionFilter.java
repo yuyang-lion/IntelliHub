@@ -68,6 +68,11 @@ public class AuthSessionFilter extends OncePerRequestFilter {
             cur.put("orgName", matched.get("orgName"));
             cur.put("roles", matched.get("roles"));
             sessionContext.setRequestContext(token, verified.jti(), cur);
+            if (isConsolePath(path) && !sessionContext.hasAnyRole(iam,
+                    "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR")) {
+                writeForbidden(response, i18n.localizeMessage(request, "RBAC 拦截：普通消费者无权访问管控台接口"));
+                return;
+            }
             chain.doFilter(request, response);
         } finally {
             sessionContext.clear();
@@ -81,10 +86,21 @@ public class AuthSessionFilter extends OncePerRequestFilter {
                 || "/api/v1/health".equals(path);
     }
 
+    private boolean isConsolePath(String path) {
+        if (path == null) return false;
+        return path.startsWith("/api/v1/console/") || path.startsWith("/api/v1/workflows");
+    }
+
     private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"" + message.replace("\"", "\\\"") + "\"}");
+    }
+
+    private void writeForbidden(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"error\":\"FORBIDDEN\",\"message\":\"" + message.replace("\"", "\\\"") + "\"}");
     }
 
     private String extractToken(HttpServletRequest req) {

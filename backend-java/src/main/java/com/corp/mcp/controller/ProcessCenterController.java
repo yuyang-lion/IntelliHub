@@ -307,8 +307,15 @@ public class ProcessCenterController {
                 "comment", o.getReason() != null && !o.getReason().isBlank() ? o.getReason() : ("提交" + procName + " " + o.getOrderNo())
         )));
 
-        if ("APPROVED".equals(o.getStatus())) doneSteps = totalSteps;
-        int pct = Math.min(100, Math.round((doneSteps * 100.0f) / totalSteps));
+        if ("APPROVED".equals(o.getStatus())) {
+            doneSteps = totalSteps;
+        } else if ("PENDING".equals(o.getStatus())) {
+            if (doneSteps >= totalSteps) totalSteps = doneSteps + 1;
+            doneSteps = Math.min(doneSteps, Math.max(1, totalSteps - 1));
+        }
+        int pct = "APPROVED".equals(o.getStatus())
+                ? 100
+                : Math.min(95, Math.round((doneSteps * 100.0f) / totalSteps));
 
         boolean isUnread = ccRec != null
                 ? !Boolean.TRUE.equals(ccRec.getIsRead())

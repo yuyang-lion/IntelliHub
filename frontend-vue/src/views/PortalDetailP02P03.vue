@@ -152,14 +152,29 @@
             <strong>● {{ activeSub.grantType === 'TRIAL' ? '个人自助试用生效中' : '正式应用授权生效中' }}</strong>
             <div style="margin-top:4px">应用：{{ activeSub.appName }} · 有效期至 {{ activeSub.expireAt }}</div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <span style="font-size:12px;font-weight:600">Cursor / Claude / Cherry Studio 配置</span>
-            <button class="btn-link" @click="reveal = !reveal">{{ reveal ? '隐藏凭证' : '显示明文' }}</button>
+          <div v-if="m.invokeMode !== 'LOCAL'" style="display:flex;gap:6px;margin-bottom:8px">
+            <button type="button" class="pill" :class="{ active: configKeyMode === 'PAT' }" style="flex:1;justify-content:center;font-size:11.5px;padding:4px 6px" @click="configKeyMode = 'PAT'">个人端 (PAT)</button>
+            <button type="button" class="pill" :class="{ active: configKeyMode === 'APP' }" style="flex:1;justify-content:center;font-size:11.5px;padding:4px 6px" @click="configKeyMode = 'APP'">企业应用 (App Key)</button>
+          </div>
+          <div v-if="m.invokeMode !== 'LOCAL'" style="font-size:11px;color:#64748b;margin-bottom:8px;line-height:1.45">
+            {{ configKeyMode === 'PAT'
+              ? '💡 适用于本机 Cursor / WorkBuddy / 个人豆包（请在 P05 获取个人 PAT 明文）。'
+              : '💡 适用于企业豆包 / Dify / 团队机器人（请在 C01 获取该应用 app_live_* 明文）。' }}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px">
+            <span style="font-size:12px;font-weight:600">{{ m.invokeMode === 'LOCAL' ? 'Cursor / WorkBuddy / Claude 本地配置' : (configKeyMode === 'PAT' ? '个人客户端统一配置 (PAT)' : '企业应用统一配置 (App Key)') }}</span>
+            <div style="display:inline-flex;align-items:center;gap:6px">
+              <button v-if="m.invokeMode !== 'LOCAL'" type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:12px" :title="reveal ? '隐藏明文密钥' : '显示明文密钥'" @click="reveal = !reveal">{{ reveal ? '🙈' : '👁' }}</button>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:12px" title="复制配置 JSON" @click="copyConfig">📋</button>
+            </div>
           </div>
           <pre class="code-block" style="margin-bottom:12px">{{ configJson }}</pre>
           <div style="display:flex;gap:8px">
             <button class="btn btn-primary btn-sm" style="flex:1" @click="copyConfig">复制配置 JSON</button>
-            <button class="btn btn-outline btn-sm" style="flex:1" @click="router.push('/portal/playground')">去实验场体验 →</button>
+            <button v-if="m.invokeMode !== 'LOCAL'" class="btn btn-outline btn-sm" style="flex:1" @click="router.push('/portal/playground')">去实验场体验 →</button>
+          </div>
+          <div v-if="m.invokeMode === 'LOCAL'" style="margin-top:8px;font-size:11.5px;color:#64748b">
+            💡 Local Stdio 服务请复制上方配置至 Cursor / Claude Code / Antigravity 本地运行（AI 实验场仅挂载 Remote MCP）。
           </div>
         </template>
         <div v-else style="text-align:center;padding:24px 10px;color:#6b7280;font-size:12.5px">
@@ -208,17 +223,24 @@
         <div class="form-group">
           <label class="form-label">* 订购应用（来自 C01 机构与应用管理）</label>
           <select v-model="formalForm.appCode" class="form-select">
-            <option v-for="a in (m.availableApps || [])" :key="a.appCode" :value="a.appCode">
-              {{ a.appCode }} · {{ a.appName }} ({{ a.maxQps }} QPS)
+            <option v-for="a in (m.availableApps || [])" :key="a.appCode" :value="a.appCode" :disabled="['PENDING', 'DISABLED', 'CLOSED'].includes(a.status)">
+              {{ a.appCode }} · {{ a.appName }} ({{ a.maxQps }} QPS){{ ['PENDING', 'DISABLED', 'CLOSED'].includes(a.status) ? ' [待激活不可用]' : '' }}
             </option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">* 审批方式</label>
           <select v-model="formalForm.approvalMode" class="form-select">
-            <option value="ONLINE">线上工单审批（流转至 C04 工作台）</option>
+            <option value="ONLINE">线上工单审批（流转至 P06 流程中心）</option>
             <option value="SMS_FAST">密钥管理员短信验证码快速核验（即时生效）</option>
           </select>
+        </div>
+        <div v-if="formalForm.approvalMode === 'SMS_FAST'" class="form-group">
+          <label class="form-label">* 密钥管理员短信验证码（6 位数字）</label>
+          <div style="display:flex;gap:8px">
+            <input v-model="formalForm.smsCode" class="form-input" maxlength="6" placeholder="请输入 6 位验证码（演示测试码 123456）" />
+            <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" @click="sendFormalSms">获取验证码</button>
+          </div>
         </div>
         <div class="form-group"><label class="form-label">* 申请理由</label><textarea v-model="formalForm.reason" class="form-textarea" rows="3"></textarea></div>
         <div style="display:flex;justify-content:flex-end;gap:10px">
@@ -252,6 +274,9 @@ const router = useRouter();
 const m = ref(null);
 const tab = ref("detail");
 const reveal = ref(false);
+const configKeyMode = ref("PAT");
+const myPatMasked = ref("");
+const myPatRaw = ref("");
 const schemaTool = ref(null);
 const showTrial = ref(false);
 const showFormal = ref(false);
@@ -262,7 +287,11 @@ const formValues = reactive({});
 const rawArgs = ref("{}");
 const jsonError = ref("");
 const invokeResult = ref(null);
-const formalForm = reactive({ appCode: "00601001", approvalMode: "ONLINE", reason: "用于企业智能体业务查询与流程编排。" });
+const formalForm = reactive({ appCode: "00601001", approvalMode: "ONLINE", smsCode: "", reason: "用于企业智能体业务查询与流程编排。" });
+
+function sendFormalSms() {
+  toast("已向密钥管理员发送 6 位短信验证码（演示环境测试码：123456）");
+}
 
 const activeSub = computed(() => m.value?.mySubscriptions?.[0] || null);
 const selectedTool = computed(() => (m.value?.tools || []).find((t) => t.toolName === selectedToolName.value) || null);
@@ -281,21 +310,35 @@ const schemaFields = computed(() => {
 const configJson = computed(() => {
   if (!m.value || !activeSub.value) return "";
   if (m.value.invokeMode === "LOCAL") {
+    const art = m.value.artifact || {};
+    const cmdStr = String(art.startCommand || "").trim();
+    let command = "npx";
+    let args = ["-y", art.packageName || m.value.nameEn];
+    if (cmdStr) {
+      const parts = cmdStr.split(/\s+/).filter(Boolean);
+      if (parts.length > 0) {
+        command = parts[0];
+        args = parts.slice(1);
+      }
+    }
     return JSON.stringify({
       mcpServers: {
         [m.value.nameEn]: {
-          command: "npx",
-          args: ["-y", `@corp/${m.value.nameEn}`],
+          command,
+          args,
         },
       },
     }, null, 2);
   }
+  const bearerPlaceholder = configKeyMode.value === "PAT"
+    ? (reveal.value && myPatRaw.value ? myPatRaw.value : (myPatMasked.value || "ih_pat_请从P05轮换获取明文PAT"))
+    : (reveal.value && activeSub.value.token ? activeSub.value.token : `app_live_请从C01应用(${activeSub.value.appCode || '当前应用'})获取明文Key`);
   return JSON.stringify({
     mcpServers: {
       [m.value.nameEn]: {
         transport: "streamable-http",
         url: `http://127.0.0.1:8080/mcp/v1/${m.value.mcpCode}`,
-        headers: { Authorization: `Bearer ${reveal.value ? activeSub.value.token : activeSub.value.tokenMasked}` },
+        headers: { Authorization: `Bearer ${bearerPlaceholder}` },
       },
     },
   }, null, 2);
@@ -349,7 +392,13 @@ function jumpToInspector(toolName) {
 }
 
 async function load() {
-  m.value = await api(`/api/v1/market/mcps/${route.params.code}`);
+  const [detail, patRes] = await Promise.all([
+    api(`/api/v1/market/mcps/${route.params.code}`),
+    api("/api/v1/pat").catch(() => null),
+  ]);
+  m.value = detail;
+  if (patRes?.patMasked) myPatMasked.value = patRes.patMasked;
+  if (patRes?.patToken) myPatRaw.value = patRes.patToken;
   if (m.value.tools?.length) {
     selectedToolName.value = m.value.tools[0].toolName;
     syncFromSelectedTool();

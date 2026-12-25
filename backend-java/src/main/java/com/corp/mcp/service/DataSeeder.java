@@ -89,6 +89,7 @@ public class DataSeeder implements CommandLineRunner {
         if (serviceOrgMapper.selectCount(null) == 0) seedServiceOrgs();
         if (appMapper.selectCount(null) == 0) seedApps();
         if (userMapper.selectCount(null) == 0) seedUsers();
+        backfillAppKeysAndUserPats();
         if (roleMapper.selectCount(null) == 0) seedRoles();
         if (sodRuleMapper.selectCount(null) == 0) seedSodRules();
         if (authProviderMapper.selectCount(null) == 0) seedAuthProviders();
@@ -104,6 +105,22 @@ public class DataSeeder implements CommandLineRunner {
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
     }
 
+    private void backfillAppKeysAndUserPats() {
+        for (IamApp app : appMapper.selectList(null)) {
+            if (!"PENDING".equalsIgnoreCase(app.getStatus()) && (app.getApiKey() == null || app.getApiKey().isBlank())) {
+                app.setApiKey("app_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                appMapper.updateById(app);
+            }
+        }
+        for (IamUser u : userMapper.selectList(null)) {
+            if (!"CLOSED".equalsIgnoreCase(u.getStatus()) && (u.getPatToken() == null || u.getPatToken().isBlank())) {
+                u.setPatToken("ih_pat_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                if (u.getPatStatus() == null || u.getPatStatus().isBlank()) u.setPatStatus("ACTIVE");
+                userMapper.updateById(u);
+            }
+        }
+    }
+
     private void ensureIamUserPasswordColumn() {
         String[] ddl = {
                 "ALTER TABLE iam_user ADD COLUMN password VARCHAR(255) DEFAULT NULL",
@@ -113,7 +130,16 @@ public class DataSeeder implements CommandLineRunner {
                 "ALTER TABLE mcp_order ADD COLUMN transferred_to_name VARCHAR(100) DEFAULT NULL",
                 "ALTER TABLE mcp_order MODIFY COLUMN comment TEXT",
                 "ALTER TABLE wf_task_log MODIFY COLUMN decision VARCHAR(32) NOT NULL DEFAULT 'APPROVE'",
-                "ALTER TABLE wf_task_log MODIFY COLUMN comment TEXT"
+                "ALTER TABLE wf_task_log MODIFY COLUMN comment TEXT",
+                "ALTER TABLE mcp_subscription ADD COLUMN grace_expire_at VARCHAR(64) DEFAULT NULL",
+                "ALTER TABLE iam_app ADD COLUMN api_key VARCHAR(128) DEFAULT NULL",
+                "ALTER TABLE iam_app ADD COLUMN grace_old_key VARCHAR(128) DEFAULT NULL",
+                "ALTER TABLE iam_app ADD COLUMN grace_expire_at VARCHAR(64) DEFAULT NULL",
+                "ALTER TABLE iam_app ADD COLUMN custom_grace_hours INT DEFAULT NULL",
+                "ALTER TABLE iam_user ADD COLUMN pat_token VARCHAR(128) DEFAULT NULL",
+                "ALTER TABLE iam_user ADD COLUMN pat_grace_old_token VARCHAR(128) DEFAULT NULL",
+                "ALTER TABLE iam_user ADD COLUMN pat_grace_expire_at VARCHAR(64) DEFAULT NULL",
+                "ALTER TABLE iam_user ADD COLUMN pat_status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE'"
         };
         for (String sql : ddl) {
             try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}

@@ -353,13 +353,56 @@ public class IamMemoryStore {
         }).toList();
     }
 
-    // ===================== Apps =====================
+    // ===================== Apps & App API Keys =====================
+
+    private static final java.time.format.DateTimeFormatter DT_FMT = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    public String maskSecret(String t) {
+        if (t == null || t.isBlank()) return "";
+        if (t.length() < 12) return "****";
+        return t.substring(0, 10) + "****" + t.substring(t.length() - 4);
+    }
+
+    public boolean isGraceTimeActive(String expireAt) {
+        if (expireAt == null || expireAt.isBlank()) return true;
+        try {
+            return java.time.LocalDateTime.now().isBefore(java.time.LocalDateTime.parse(expireAt, DT_FMT));
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    public int globalGraceHours() {
+        Map<String, Object> cfg = getGatewayAuthConfig();
+        if (!Boolean.TRUE.equals(cfg.getOrDefault("keyRotationEnabled", true))) return 0;
+        try {
+            return Math.max(0, Math.min(168, Integer.parseInt(String.valueOf(cfg.getOrDefault("keyRotationGraceHours", 24)))));
+        } catch (Exception e) {
+            return 24;
+        }
+    }
+
+    public int effectiveAppGraceHours(IamApp a) {
+        if (a != null && a.getCustomGraceHours() != null) {
+            return Math.max(0, Math.min(168, a.getCustomGraceHours()));
+        }
+        return globalGraceHours();
+    }
+
+    public List<IamApp> listAppEntities() {
+        return appMapper.selectList(null);
+    }
+
+    public List<IamUser> listUserEntities() {
+        return userMapper.selectList(null);
+    }
 
     public List<Map<String, Object>> listApps() {
         return appMapper.selectList(null).stream().map(this::appToMap).toList();
     }
 
-    private Map<String, Object> appToMap(IamApp a) {
+    public Map<String, Object> appToMap(IamApp a) {
+        boolean graceOk = a.getGraceOldKey() != null && !a.getGraceOldKey().isBlank() && isGraceTimeActive(a.getGraceExpireAt());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("appCode", a.getAppCode());
         m.put("orgCode", a.getOrgCode());
@@ -369,7 +412,125 @@ public class IamMemoryStore {
         m.put("timeoutMs", a.getTimeoutMs());
         m.put("keyAdmin", a.getKeyAdmin());
         m.put("status", a.getStatus());
+        m.put("hasApiKey", a.getApiKey() != null && !a.getApiKey().isBlank());
+        m.put("apiKey", a.getApiKey());
+        m.put("apiKeyMasked", maskSecret(a.getApiKey()));
+        m.put("graceOldKey", graceOk ? a.getGraceOldKey() : null);
+        m.put("graceOldKeyMasked", graceOk ? maskSecret(a.getGraceOldKey()) : null);
+        m.put("graceExpireAt", graceOk ? a.getGraceExpireAt() : null);
+        m.put("customGraceHours", a.getCustomGraceHours());
+        m.put("effectiveGraceHours", effectiveAppGraceHours(a));
         return m;
+    }
+
+    public Map<String, Object> updateAppKeyPolicy(String appCode, Integer customGraceHours) {
+        IamApp a = appMapper.selectById(appCode);
+        if (a == null) return null;
+        if (customGraceHours == null) {
+            a.setCustomGraceHours(null);
+        } else {
+            a.setCustomGraceHours(Math.max(0, Math.min(168, customGraceHours)));
+        }
+        appMapper.updateById(a);
+        return appToMap(a);
+    }
+
+    public Map<String, Object> rotateAppKey(String appCode) {
+        IamApp a = appMapper.selectById(appCode);
+        if (a == null) return null;
+        int gh = effectiveAppGraceHours(a);
+        String newKey = "app_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        String graceExp = null;
+        if (gh > 0 && a.getApiKey() != null && !a.getApiKey().isBlank()) {
+            a.setGraceOldKey(a.getApiKey());
+            graceExp = java.time.LocalDateTime.now().plusHours(gh).format(DT_FMT);
+            a.setGraceExpireAt(graceExp);
+        } else {
+            a.setGraceOldKey(null);
+            a.setGraceExpireAt(null);
+        }
+        a.setApiKey(newKey);
+        if ("PENDING".equalsIgnoreCase(a.getStatus())) a.setStatus("CREATED");
+        appMapper.updateById(a);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("newKey", newKey);
+        res.put("graceHours", gh);
+        res.put("graceExpireAt", graceExp);
+        res.put("app", appToMap(a));
+        res.put("message", gh > 0
+                ? ("应用 " + a.getAppName() + " 主 API Key 轮换成功，旧钥双活过渡 " + gh + " 小时（截止 " + graceExp + "）")
+                : ("应用 " + a.getAppName() + " 主 API Key 轮换成功，旧钥已立即失效"));
+        return res;
+    }
+
+    public Map<String, Object> revokeAppKey(String appCode) {
+        IamApp a = appMapper.selectById(appCode);
+        if (a == null) return null;
+        a.setApiKey(null);
+        a.setGraceOldKey(null);
+        a.setGraceExpireAt(null);
+        appMapper.updateById(a);
+        return Map.of("app", appToMap(a), "message", "应用 " + a.getAppName() + " 的主 API Key 及过渡旧钥已全部立即吊销");
+    }
+
+    public Map<String, Object> getUserPatView(String userId) {
+        IamUser u = userMapper.selectById(userId);
+        int gh = globalGraceHours();
+        if (u == null) return Map.of("status", "REVOKED", "keyRotationPolicy", Map.of("enabled", gh > 0, "graceHours", gh));
+        if ((u.getPatToken() == null || u.getPatToken().isBlank()) && !"REVOKED".equalsIgnoreCase(u.getPatStatus())) {
+            u.setPatToken("ih_pat_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+            u.setPatStatus("ACTIVE");
+            userMapper.updateById(u);
+        }
+        boolean graceOk = u.getPatGraceOldToken() != null && !u.getPatGraceOldToken().isBlank() && isGraceTimeActive(u.getPatGraceExpireAt());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", u.getPatStatus() != null ? u.getPatStatus() : "ACTIVE");
+        out.put("patToken", u.getPatToken());
+        out.put("patMasked", maskSecret(u.getPatToken()));
+        out.put("graceOldToken", graceOk ? u.getPatGraceOldToken() : null);
+        out.put("graceOldMasked", graceOk ? maskSecret(u.getPatGraceOldToken()) : null);
+        out.put("graceExpireAt", graceOk ? u.getPatGraceExpireAt() : null);
+        out.put("keyRotationPolicy", Map.of("enabled", gh > 0, "graceHours", gh));
+        return out;
+    }
+
+    public Map<String, Object> rotateUserPat(String userId) {
+        IamUser u = userMapper.selectById(userId);
+        if (u == null) return null;
+        int gh = globalGraceHours();
+        String newPat = "ih_pat_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        String graceExp = null;
+        if (gh > 0 && u.getPatToken() != null && !u.getPatToken().isBlank() && "ACTIVE".equalsIgnoreCase(u.getPatStatus())) {
+            u.setPatGraceOldToken(u.getPatToken());
+            graceExp = java.time.LocalDateTime.now().plusHours(gh).format(DT_FMT);
+            u.setPatGraceExpireAt(graceExp);
+        } else {
+            u.setPatGraceOldToken(null);
+            u.setPatGraceExpireAt(null);
+        }
+        u.setPatToken(newPat);
+        u.setPatStatus("ACTIVE");
+        userMapper.updateById(u);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("newToken", newPat);
+        res.put("graceHours", gh);
+        res.put("graceExpireAt", graceExp);
+        res.put("pat", getUserPatView(userId));
+        res.put("message", gh > 0
+                ? ("个人 PAT 轮换成功，旧 PAT 双活过渡 " + gh + " 小时（截止 " + graceExp + "）")
+                : "个人 PAT 已签发，旧 PAT 已立即失效");
+        return res;
+    }
+
+    public Map<String, Object> revokeUserPat(String userId) {
+        IamUser u = userMapper.selectById(userId);
+        if (u == null) return null;
+        u.setPatToken(null);
+        u.setPatGraceOldToken(null);
+        u.setPatGraceExpireAt(null);
+        u.setPatStatus("REVOKED");
+        userMapper.updateById(u);
+        return Map.of("pat", getUserPatView(userId), "message", "个人 PAT 及过渡旧钥已立即吊销，可随时重新签发");
     }
 
     public String findAppName(String appCode) {
@@ -390,6 +551,7 @@ public class IamMemoryStore {
         app.setTimeoutMs(Integer.parseInt(String.valueOf(body.getOrDefault("timeoutMs", "15000"))));
         app.setKeyAdmin(String.valueOf(body.getOrDefault("keyAdmin", "张伟 (138****8001)")));
         app.setStatus("CREATED");
+        app.setApiKey("app_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20));
         appMapper.insert(app);
         return appToMap(app);
     }
@@ -561,13 +723,22 @@ public class IamMemoryStore {
 
     public Map<String, Object> getGatewayAuthConfig() {
         IamGatewayAuthConfig cfg = gatewayAuthConfigMapper.selectById("default");
-        if (cfg == null) return new LinkedHashMap<>();
-        return fromJsonMap(cfg.getConfigJson());
+        Map<String, Object> map = cfg == null ? new LinkedHashMap<>() : new LinkedHashMap<>(fromJsonMap(cfg.getConfigJson()));
+        map.putIfAbsent("keyRotationEnabled", true);
+        map.putIfAbsent("keyRotationGraceHours", 24);
+        return map;
     }
 
     public Map<String, Object> saveGatewayAuthConfig(Map<String, Object> updates) {
         Map<String, Object> current = getGatewayAuthConfig();
         current.putAll(updates);
+        int graceHours = 24;
+        try {
+            graceHours = Integer.parseInt(String.valueOf(current.getOrDefault("keyRotationGraceHours", 24)));
+        } catch (Exception ignored) {}
+        graceHours = Math.max(0, Math.min(168, graceHours));
+        current.put("keyRotationGraceHours", graceHours);
+        current.put("keyRotationEnabled", Boolean.TRUE.equals(current.get("keyRotationEnabled")) && graceHours > 0);
         IamGatewayAuthConfig cfg = new IamGatewayAuthConfig();
         cfg.setConfigKey("default");
         cfg.setConfigJson(toJson(current));

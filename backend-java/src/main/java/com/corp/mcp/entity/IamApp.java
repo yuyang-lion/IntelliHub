@@ -14,6 +14,10 @@ public class IamApp {
     private Integer timeoutMs;
     private String keyAdmin;
     private String status;
+    private String apiKey;
+    private String graceOldKey;
+    private String graceExpireAt;
+    private Integer customGraceHours;
 
     public String getAppCode() { return appCode; }
     public void setAppCode(String appCode) { this.appCode = appCode; }
@@ -31,4 +35,12 @@ public class IamApp {
     public void setKeyAdmin(String keyAdmin) { this.keyAdmin = keyAdmin; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getApiKey() { return apiKey; }
+    public void setApiKey(String apiKey) { this.apiKey = apiKey; }
+    public String getGraceOldKey() { return graceOldKey; }
+    public void setGraceOldKey(String graceOldKey) { this.graceOldKey = graceOldKey; }
+    public String getGraceExpireAt() { return graceExpireAt; }
+    public void setGraceExpireAt(String graceExpireAt) { this.graceExpireAt = graceExpireAt; }
+    public Integer getCustomGraceHours() { return customGraceHours; }
+    public void setCustomGraceHours(Integer customGraceHours) { this.customGraceHours = customGraceHours; }
 }

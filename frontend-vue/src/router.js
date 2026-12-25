@@ -34,11 +34,34 @@ const router = createRouter({
   ],
 });
 
+const CONSOLE_ROLES = new Set([
+  "PLATFORM_ADMIN",
+  "ORG_ADMIN",
+  "PROVIDER",
+  "TECH_REVIEWER",
+  "OPS_VERIFIER",
+  "SECURITY_AUDITOR",
+]);
+
 router.beforeEach((to) => {
   if (to.meta?.public) return true;
   const token = localStorage.getItem("mcp_vue_token");
   if (!token) {
     return { path: "/login", query: { redirect: to.fullPath } };
+  }
+  if (to.path.startsWith("/console")) {
+    try {
+      const raw = localStorage.getItem("mcp_vue_roles");
+      if (raw) {
+        const roles = JSON.parse(raw);
+        if (Array.isArray(roles) && !roles.some((r) => CONSOLE_ROLES.has(r))) {
+          toast("RBAC 拦截：当前账号（普通消费者）无权访问管控台");
+          return "/portal/mcp";
+        }
+      }
+    } catch {
+      // ignore malformed cache
+    }
   }
   return true;
 });

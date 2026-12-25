@@ -95,7 +95,7 @@
               </optgroup>
             </select>
             <span v-else style="font-size:12px;color:#b45309">{{ t('pgNoModels') }}</span>
-            <button type="button" class="btn-link" style="font-size:12px" @click="router.push('/console/c09')">{{ t('pgModelConfig') }}</button>
+            <button v-if="canConfigModels" type="button" class="btn-link" style="font-size:12px" @click="router.push('/console/c09')">{{ t('pgModelConfig') }}</button>
           </div>
           <button class="btn btn-primary btn-sm" :disabled="!configuredModels.length" @click="send">{{ t('pgSend') }}</button>
         </div>
@@ -111,6 +111,14 @@ import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 
 const router = useRouter();
+const canConfigModels = computed(() => {
+  try {
+    const roles = JSON.parse(localStorage.getItem("mcp_vue_roles") || "[]");
+    return Array.isArray(roles) && roles.some((r) => ["PLATFORM_ADMIN", "ORG_ADMIN"].includes(r));
+  } catch {
+    return false;
+  }
+});
 const model = ref("");
 const configuredModels = ref([]);
 const input = ref("");

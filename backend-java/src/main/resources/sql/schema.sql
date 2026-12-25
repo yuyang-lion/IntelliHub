@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS `mcp_subscription` (
   `allowed_tools_json` TEXT,
   `token` VARCHAR(128) NOT NULL,
   `grace_old_token` VARCHAR(128) DEFAULT NULL,
+  `grace_expire_at` VARCHAR(64) DEFAULT NULL,
   `remaining_quota` INT DEFAULT NULL,
   `total_quota` INT DEFAULT NULL,
   `expire_at` VARCHAR(64) NOT NULL,
@@ -187,6 +188,10 @@ CREATE TABLE IF NOT EXISTS `iam_app` (
   `timeout_ms` INT NOT NULL DEFAULT 15000,
   `key_admin` VARCHAR(120) DEFAULT '',
   `status` VARCHAR(32) NOT NULL DEFAULT 'CREATED',
+  `api_key` VARCHAR(128) DEFAULT NULL,
+  `grace_old_key` VARCHAR(128) DEFAULT NULL,
+  `grace_expire_at` VARCHAR(64) DEFAULT NULL,
+  `custom_grace_hours` INT DEFAULT NULL,
   PRIMARY KEY (`app_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -206,6 +211,10 @@ CREATE TABLE IF NOT EXISTS `iam_user` (
   `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
   `password` VARCHAR(255) DEFAULT NULL,
   `must_change_password` TINYINT(1) NOT NULL DEFAULT 0,
+  `pat_token` VARCHAR(128) DEFAULT NULL,
+  `pat_grace_old_token` VARCHAR(128) DEFAULT NULL,
+  `pat_grace_expire_at` VARCHAR(64) DEFAULT NULL,
+  `pat_status` VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

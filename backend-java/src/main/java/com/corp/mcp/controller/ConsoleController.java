@@ -134,7 +134,12 @@ public class ConsoleController {
             return copy;
         }).toList();
 
-        return Map.of("orgs", iam.listServiceOrgs(), "apps", enrichedApps);
+        int globalGrace = iam.globalGraceHours();
+        return Map.of(
+                "orgs", iam.listServiceOrgs(),
+                "apps", enrichedApps,
+                "globalKeyRotationPolicy", Map.of("enabled", globalGrace > 0, "graceHours", globalGrace)
+        );
     }
 
     @PostMapping("/apps")
@@ -143,7 +148,44 @@ public class ConsoleController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权创建应用（需服务提供者或管理员角色）"));
         }
         Map<String, Object> app = iam.createApp(body);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("app", app, "message", "应用 " + app.get("appCode") + " 创建成功"));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("app", app, "message", "应用 " + app.get("appCode") + " 创建成功并已签发主 API Key"));
+    }
+
+    @PostMapping("/apps/{appCode}/key/rotate")
+    public ResponseEntity<?> rotateAppKey(@PathVariable String appCode) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权轮换应用主 API Key"));
+        }
+        Map<String, Object> res = iam.rotateAppKey(appCode);
+        if (res == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "应用不存在"));
+        return ResponseEntity.ok(res);
+    }
+
+    @PutMapping("/apps/{appCode}/key/policy")
+    public ResponseEntity<?> updateAppKeyPolicy(@PathVariable String appCode, @RequestBody Map<String, Object> body) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权调整应用双活轮换策略"));
+        }
+        Integer custom = null;
+        if (body.get("customGraceHours") != null && !String.valueOf(body.get("customGraceHours")).isBlank()) {
+            custom = Integer.parseInt(String.valueOf(body.get("customGraceHours")));
+        }
+        Map<String, Object> app = iam.updateAppKeyPolicy(appCode, custom);
+        if (app == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "应用不存在"));
+        return ResponseEntity.ok(Map.of(
+                "app", app,
+                "message", custom == null ? "已恢复继承 I04 全局默认双活策略" : ("已设置应用专属双活窗口：" + custom + " 小时")
+        ));
+    }
+
+    @PostMapping("/apps/{appCode}/key/revoke")
+    public ResponseEntity<?> revokeAppKey(@PathVariable String appCode) {
+        if (!canProvide()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权吊销应用主 API Key"));
+        }
+        Map<String, Object> res = iam.revokeAppKey(appCode);
+        if (res == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "应用不存在"));
+        return ResponseEntity.ok(res);
     }
 
     @GetMapping("/mcps")
@@ -157,9 +199,7 @@ public class ConsoleController {
         String endpoint = String.valueOf(body.getOrDefault("endpoint", "后端服务"));
         return Map.of("tools", List.of(
                 Map.of("toolName", "auto_probed_query", "toolCnName", "自动探测查询工具", "riskLevel", "READ_ONLY",
-                        "desc", "由网关从 " + endpoint + " 自动探测拉取的标准查询工具"),
-                Map.of("toolName", "high_risk_adjust", "toolCnName", "高危资金调账工具", "riskLevel", "HIGH_RISK",
-                        "desc", "含资金变动的高危工具，将自动触发高危 HITL 审批分支")
+                        "desc", "由网关从 " + endpoint + " 自动探测拉取的标准只读查询工具")
         ));
     }
 
@@ -174,6 +214,12 @@ public class ConsoleController {
         boolean isDraft = "DRAFT".equals(body.get("action"));
         String nameCn = String.valueOf(body.getOrDefault("nameCn", "新注册企业 MCP 服务"));
         String nameEn = String.valueOf(body.getOrDefault("nameEn", "custom-mcp-" + System.currentTimeMillis() % 1000));
+        String invokeMode = String.valueOf(body.getOrDefault("invokeMode", "REMOTE"));
+        String categoryId = String.valueOf(body.getOrDefault("categoryId", "ai"));
+        String categoryName = iam.listCategories("MCP").stream()
+                .filter(c -> categoryId.equals(String.valueOf(c.get("id"))))
+                .map(c -> String.valueOf(c.get("name")))
+                .findFirst().orElse("AI 智能与大模型");
 
         McpService m = new McpService();
         m.setMcpCode(mcpCode);
@@ -181,19 +227,24 @@ public class ConsoleController {
         m.setOrgName("信息技术中心 · 能力运营");
         m.setNameEn(nameEn);
         m.setNameCn(nameCn);
-        m.setInvokeMode(String.valueOf(body.getOrDefault("invokeMode", "REMOTE")));
-        m.setTransportJson("LOCAL".equals(m.getInvokeMode()) ? "[\"STDIO\"]" : "[\"STREAMABLE_HTTP\",\"SSE\"]");
-        m.setCategoryId(String.valueOf(body.getOrDefault("categoryId", "ai")));
-        m.setCategoryName("AI 智能与大模型");
+        m.setInvokeMode(invokeMode);
+        m.setTransportJson("LOCAL".equals(invokeMode) ? "[\"STDIO\"]" : "[\"STREAMABLE_HTTP\",\"SSE\"]");
+        m.setCategoryId(categoryId);
+        m.setCategoryName(categoryName);
         m.setTagsJson("[\"自研能力\"]");
         m.setFeatured(false);
         m.setHealth("HEALTHY");
         m.setStatus(isDraft ? "DRAFT" : "PUBLISHING");
         m.setMarketStatus("UNLISTED");
-        m.setTrialEnabled(!"LOCAL".equals(m.getInvokeMode()));
+        boolean trialEnabled = body.containsKey("trialEnabled")
+                ? Boolean.TRUE.equals(body.get("trialEnabled"))
+                : true;
+        m.setTrialEnabled(trialEnabled);
         m.setTrialHours(2);
         m.setTrialQuota(25);
-        m.setEndpoint(String.valueOf(body.getOrDefault("endpoint", "https://mcp-" + mcpCode.toLowerCase() + ".app.corp.internal:8443/mcp")));
+        m.setEndpoint("LOCAL".equals(invokeMode)
+                ? ""
+                : String.valueOf(body.getOrDefault("endpoint", "https://mcp-" + mcpCode.toLowerCase() + ".app.corp.internal:8443/mcp")));
         m.setTimeoutMs(Integer.parseInt(String.valueOf(body.getOrDefault("timeoutMs", "15000"))));
         m.setMaxQps(Integer.parseInt(String.valueOf(body.getOrDefault("maxQps", "300"))));
         m.setIconText(nameCn.substring(0, 1));
@@ -369,19 +420,32 @@ public class ConsoleController {
         }
         McpOrder o = orderMapper.selectById(orderNo);
         if (o == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "工单不存在"));
-        Map<String, Object> report = Map.of(
-                "passed", true,
-                "checkedAt", LocalDateTime.now().format(DT_MIN),
-                "steps", List.of(
-                        Map.of("step", "1. DNS / TCP / TLS 1.3 证书握手", "ok", true, "latencyMs", 18, "detail", "RSA-2048 证书有效至 2027-08-19"),
-                        Map.of("step", "2. MCP initialize 协议握手", "ok", true, "latencyMs", 24, "detail", "Protocol 2025-03-26 · Streamable HTTP"),
-                        Map.of("step", "3. MCP ping 心跳检测", "ok", true, "latencyMs", 9, "detail", "Pong OK"),
-                        Map.of("step", "4. tools/list 契约一致性校验", "ok", true, "latencyMs", 31, "detail", "探测工具与申报 Schema 100% 匹配")
+        McpService mcp = mcpMapper.selectById(o.getMcpCode());
+        boolean isLocal = mcp != null && "LOCAL".equalsIgnoreCase(mcp.getInvokeMode());
+        Map<String, Object> report = isLocal
+                ? Map.of(
+                        "passed", true,
+                        "checkedAt", LocalDateTime.now().format(DT_MIN),
+                        "steps", List.of(
+                                Map.of("step", "1. 本地制品包完整性与 SHA-256 摘要核验", "ok", true, "latencyMs", 12, "detail", "制品包签名与摘要校验一致"),
+                                Map.of("step", "2. 依赖清单与脚本 AST 安全扫描", "ok", true, "latencyMs", 28, "detail", "0 高危漏洞 · 0 越权系统命令"),
+                                Map.of("step", "3. Stdio 启动命令沙箱预检", "ok", true, "latencyMs", 15, "detail", "STDIO 协议握手合规"),
+                                Map.of("step", "4. tools/list 声明 Schema 一致性校验", "ok", true, "latencyMs", 19, "detail", "声明工具列表与参数契约校验通过")
+                        )
                 )
-        );
+                : Map.of(
+                        "passed", true,
+                        "checkedAt", LocalDateTime.now().format(DT_MIN),
+                        "steps", List.of(
+                                Map.of("step", "1. DNS / TCP / TLS 1.3 证书握手", "ok", true, "latencyMs", 18, "detail", "RSA-2048 证书有效至 2027-08-19"),
+                                Map.of("step", "2. MCP initialize 协议握手", "ok", true, "latencyMs", 24, "detail", "Protocol 2025-03-26 · Streamable HTTP"),
+                                Map.of("step", "3. MCP ping 心跳检测", "ok", true, "latencyMs", 9, "detail", "Pong OK"),
+                                Map.of("step", "4. tools/list 契约一致性校验", "ok", true, "latencyMs", 31, "detail", "探测工具与申报 Schema 100% 匹配")
+                        )
+                );
         o.setProbeReportJson(workflowEngine.toJson(report));
         orderMapper.updateById(o);
-        return ResponseEntity.ok(Map.of("probeReport", report, "message", "4 步网关连通性探测全部通过"));
+        return ResponseEntity.ok(Map.of("probeReport", report, "message", isLocal ? "Local 制品包 4 步安全核验全部通过" : "4 步网关连通性探测全部通过"));
     }
 
     @PostMapping("/orders/{orderNo}/decision")

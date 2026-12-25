@@ -15,6 +15,7 @@ public class McpSubscription {
     private String allowedToolsJson;
     private String token;
     private String graceOldToken;
+    private String graceExpireAt;
     private Integer remainingQuota;
     private Integer totalQuota;
     private String expireAt;
@@ -38,6 +39,8 @@ public class McpSubscription {
     public void setToken(String token) { this.token = token; }
     public String getGraceOldToken() { return graceOldToken; }
     public void setGraceOldToken(String graceOldToken) { this.graceOldToken = graceOldToken; }
+    public String getGraceExpireAt() { return graceExpireAt; }
+    public void setGraceExpireAt(String graceExpireAt) { this.graceExpireAt = graceExpireAt; }
     public Integer getRemainingQuota() { return remainingQuota; }
     public void setRemainingQuota(Integer remainingQuota) { this.remainingQuota = remainingQuota; }
     public Integer getTotalQuota() { return totalQuota; }

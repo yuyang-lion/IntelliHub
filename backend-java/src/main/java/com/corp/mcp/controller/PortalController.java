@@ -164,13 +164,54 @@ public class PortalController {
         return ResponseEntity.ok(v);
     }
 
+    private boolean isGraceActive(McpSubscription s) {
+        if (s == null || s.getGraceOldToken() == null || s.getGraceOldToken().isBlank()) return false;
+        if (s.getGraceExpireAt() == null || s.getGraceExpireAt().isBlank()) return true;
+        try {
+            return LocalDateTime.now().isBefore(LocalDateTime.parse(s.getGraceExpireAt(), FMT));
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private int configuredGraceHours() {
+        Map<String, Object> cfg = iam.getGatewayAuthConfig();
+        if (!Boolean.TRUE.equals(cfg.getOrDefault("keyRotationEnabled", true))) return 0;
+        try {
+            return Math.max(0, Math.min(168, Integer.parseInt(String.valueOf(cfg.getOrDefault("keyRotationGraceHours", 24)))));
+        } catch (Exception e) {
+            return 24;
+        }
+    }
+
+    @GetMapping("/api/v1/pat")
+    public Map<String, Object> getMyPat() {
+        return iam.getUserPatView(sessionContext.getCurrentUserId(iam));
+    }
+
+    @PostMapping("/api/v1/pat/rotate")
+    public ResponseEntity<?> rotateMyPat() {
+        Map<String, Object> res = iam.rotateUserPat(sessionContext.getCurrentUserId(iam));
+        if (res == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        return ResponseEntity.ok(res);
+    }
+
+    @PostMapping("/api/v1/pat/revoke")
+    public ResponseEntity<?> revokeMyPat() {
+        Map<String, Object> res = iam.revokeUserPat(sessionContext.getCurrentUserId(iam));
+        if (res == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        return ResponseEntity.ok(res);
+    }
+
     @GetMapping("/api/v1/subscriptions")
     public Map<String, Object> listSubs() {
         String curUid = sessionContext.getCurrentUserId(iam);
+        int graceHours = configuredGraceHours();
         List<McpSubscription> subs = subMapper.selectList(new LambdaQueryWrapper<McpSubscription>()
                 .eq(McpSubscription::getUserId, curUid));
         List<Map<String, Object>> items = subs.stream().map(s -> {
             McpService m = mcpMapper.selectById(s.getMcpCode());
+            boolean graceOk = isGraceActive(s);
             Map<String, Object> sm = new LinkedHashMap<>();
             sm.put("id", s.getId());
             sm.put("mcpCode", s.getMcpCode());
@@ -178,15 +219,21 @@ public class PortalController {
             sm.put("grantType", s.getGrantType());
             sm.put("appCode", s.getAppCode());
             sm.put("appName", s.getAppName());
+            sm.put("token", s.getToken());
             sm.put("tokenMasked", maskToken(s.getToken()));
-            sm.put("graceOldToken", s.getGraceOldToken() != null ? maskToken(s.getGraceOldToken()) : null);
+            sm.put("graceOldToken", graceOk ? maskToken(s.getGraceOldToken()) : null);
+            sm.put("graceOldTokenRaw", graceOk ? s.getGraceOldToken() : null);
+            sm.put("graceExpireAt", graceOk ? s.getGraceExpireAt() : null);
             sm.put("remainingQuota", s.getRemainingQuota());
             sm.put("totalQuota", s.getTotalQuota());
             sm.put("expireAt", s.getExpireAt());
             sm.put("status", s.getStatus());
             return sm;
         }).toList();
-        return Map.of("items", items);
+        return Map.of(
+                "items", items,
+                "keyRotationPolicy", Map.of("enabled", graceHours > 0, "graceHours", graceHours)
+        );
     }
 
     @PostMapping("/api/v1/subscriptions/trial")
@@ -216,9 +263,22 @@ public class PortalController {
         String mode = String.valueOf(body.getOrDefault("approvalMode", "ONLINE"));
         McpService m = mcpMapper.selectById(mcpCode);
         if (m == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "服务不存在"));
+        Map<String, Object> appObj = iam.listApps().stream()
+                .filter(a -> appCode.equals(String.valueOf(a.getOrDefault("appCode", ""))))
+                .findFirst().orElse(null);
+        if (appObj != null) {
+            String appStatus = String.valueOf(appObj.getOrDefault("status", "ACTIVE"));
+            if ("PENDING".equalsIgnoreCase(appStatus) || "DISABLED".equalsIgnoreCase(appStatus) || "CLOSED".equalsIgnoreCase(appStatus)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "目标应用尚未激活审批（当前状态：" + appStatus + "），请选择已生效应用"));
+            }
+        }
         String appName = iam.findAppName(appCode);
 
         if ("SMS_FAST".equals(mode)) {
+            String smsCode = body.get("smsCode") != null ? String.valueOf(body.get("smsCode")).trim() : "";
+            if (!smsCode.matches("^\\d{6}$")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "请输入有效的 6 位密钥管理员短信验证码后再提交"));
+            }
             McpSubscription sub = new McpSubscription();
             sub.setId("SUB" + System.currentTimeMillis() % 100000000);
             sub.setMcpCode(mcpCode);
@@ -254,11 +314,27 @@ public class PortalController {
     public ResponseEntity<?> rotateSub(@PathVariable String id) {
         McpSubscription sub = subMapper.selectById(id);
         if (sub == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "订阅不存在"));
+        int graceHours = configuredGraceHours();
         String newTok = "mcp_live_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
-        sub.setGraceOldToken(sub.getToken());
+        String graceExpireAt = null;
+        if (graceHours > 0) {
+            sub.setGraceOldToken(sub.getToken());
+            graceExpireAt = LocalDateTime.now().plusHours(graceHours).format(FMT);
+            sub.setGraceExpireAt(graceExpireAt);
+        } else {
+            sub.setGraceOldToken(null);
+            sub.setGraceExpireAt(null);
+        }
         sub.setToken(newTok);
         subMapper.updateById(sub);
-        return ResponseEntity.ok(Map.of("newToken", newTok, "message", "密钥轮换成功，旧密钥保留 24 小时双活过渡期"));
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("newToken", newTok);
+        resp.put("graceHours", graceHours);
+        resp.put("graceExpireAt", graceExpireAt);
+        resp.put("message", graceHours > 0
+                ? ("密钥轮换成功，旧密钥保留 " + graceHours + " 小时双活过渡期（截止 " + graceExpireAt + "）")
+                : "密钥轮换成功，旧密钥已立即失效");
+        return ResponseEntity.ok(resp);
     }
 
     @PostMapping("/api/v1/subscriptions/{id}/revoke")
@@ -276,6 +352,27 @@ public class PortalController {
         String toolName = String.valueOf(body.getOrDefault("toolName", "default_tool"));
         boolean hitlConfirmed = Boolean.TRUE.equals(body.get("hitlConfirmed"));
         McpService m = mcpMapper.selectById(code);
+        boolean isPrivileged = sessionContext.hasAnyRole(iam,
+                "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER", "OPS_VERIFIER");
+        if (!isPrivileged) {
+            if (m == null || !"PUBLISHED".equals(m.getStatus()) || !"LISTED".equals(m.getMarketStatus())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "MCP_NOT_LISTED",
+                        "message", "该 MCP 服务尚未审批上架，暂不可调测"
+                ));
+            }
+            String uid = sessionContext.getCurrentUserId(iam);
+            long activeCnt = subMapper.selectCount(new LambdaQueryWrapper<McpSubscription>()
+                    .eq(McpSubscription::getMcpCode, code)
+                    .eq(McpSubscription::getUserId, uid)
+                    .eq(McpSubscription::getStatus, "ACTIVE"));
+            if (activeCnt == 0) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "MCP_CREDENTIAL_REQUIRED",
+                        "message", "请先开通自助试用或申请正式授权获取凭证后再在线调测工具"
+                ));
+            }
+        }
 
         boolean isHighRisk = toolName.contains("adjust") || toolName.contains("high_risk");
         if (isHighRisk && !hitlConfirmed) {
@@ -621,16 +718,94 @@ public class PortalController {
     }
 
     @PostMapping("/mcp/v1/{mcpCode}")
-    public Map<String, Object> mcpGateway(@PathVariable String mcpCode, @RequestBody Map<String, Object> rpc) {
+    public ResponseEntity<?> mcpGateway(@PathVariable String mcpCode,
+                                        @RequestHeader(value = "Authorization", required = false) String authHeader,
+                                        @RequestBody Map<String, Object> rpc) {
         String method = String.valueOf(rpc.getOrDefault("method", "ping"));
         Object id = rpc.getOrDefault("id", 1);
         McpService m = mcpMapper.selectById(mcpCode);
-        if ("initialize".equals(method)) {
-            return Map.of("jsonrpc", "2.0", "id", id, "result", Map.of(
-                    "protocolVersion", "2025-03-26",
-                    "serverInfo", Map.of("name", m != null ? m.getNameEn() : mcpCode, "version", "2.2.0-java")
-            ));
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String bearer = authHeader.substring(7).trim();
+            List<McpSubscription> subs = subMapper.selectList(new LambdaQueryWrapper<McpSubscription>()
+                    .eq(McpSubscription::getMcpCode, mcpCode)
+                    .eq(McpSubscription::getStatus, "ACTIVE"));
+            boolean authorized = false;
+            boolean expiredGrace = false;
+            boolean aclDenied = false;
+
+            if (bearer.startsWith("app_live_")) {
+                // 1. Application-level primary API Key + App <-> MCP ACL verification
+                for (IamApp app : iam.listAppEntities()) {
+                    boolean prim = bearer.equals(app.getApiKey());
+                    boolean gr = !prim && bearer.equals(app.getGraceOldKey());
+                    if (prim || gr) {
+                        if (gr && !iam.isGraceTimeActive(app.getGraceExpireAt())) {
+                            expiredGrace = true;
+                        } else {
+                            String ac = app.getAppCode();
+                            boolean hasAcl = subs.stream().anyMatch(s -> ac.equals(s.getAppCode()));
+                            if (hasAcl) authorized = true;
+                            else aclDenied = true;
+                        }
+                        break;
+                    }
+                }
+            } else if (bearer.startsWith("ih_pat_")) {
+                // 2. Personal Access Token (PAT) + User <-> MCP ACL verification
+                for (IamUser u : iam.listUserEntities()) {
+                    if (!"ACTIVE".equalsIgnoreCase(u.getPatStatus())) continue;
+                    boolean prim = bearer.equals(u.getPatToken());
+                    boolean gr = !prim && bearer.equals(u.getPatGraceOldToken());
+                    if (prim || gr) {
+                        if (gr && !iam.isGraceTimeActive(u.getPatGraceExpireAt())) {
+                            expiredGrace = true;
+                        } else {
+                            String uid = u.getUserId();
+                            boolean hasAcl = subs.stream().anyMatch(s -> uid.equals(s.getUserId()));
+                            if (hasAcl) authorized = true;
+                            else aclDenied = true;
+                        }
+                        break;
+                    }
+                }
+            } else {
+                // 3. Backward-compatible per-subscription token verification
+                boolean matchedPrimary = subs.stream().anyMatch(s -> bearer.equals(s.getToken()));
+                if (matchedPrimary) {
+                    authorized = true;
+                } else {
+                    for (McpSubscription s : subs) {
+                        if (bearer.equals(s.getGraceOldToken())) {
+                            if (isGraceActive(s)) authorized = true;
+                            else expiredGrace = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!authorized) {
+                if (aclDenied) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                            "jsonrpc", "2.0", "id", id,
+                            "error", Map.of("code", -32003, "message", "网关 ACL 拦截：当前应用/个人尚未获得该 MCP 服务的有效授权")
+                    ));
+                }
+                String msg = expiredGrace
+                        ? "旧密钥双活过渡期已失效，请切换至轮换后的新密钥"
+                        : "无效的 MCP 访问密钥或凭证已被吊销";
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "jsonrpc", "2.0", "id", id,
+                        "error", Map.of("code", -32001, "message", msg)
+                ));
+            }
         }
-        return Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("status", "ok", "mcpCode", mcpCode, "gateway", "Spring Boot 3 MCP Gateway"));
+        if ("initialize".equals(method)) {
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of(
+                    "protocolVersion", "2025-03-26",
+                    "serverInfo", Map.of("name", m != null ? m.getNameEn() : mcpCode, "version", "4.0.0-java")
+            )));
+        }
+        return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("status", "ok", "mcpCode", mcpCode, "gateway", "IntelliHub MCP Gateway")));
     }
 }

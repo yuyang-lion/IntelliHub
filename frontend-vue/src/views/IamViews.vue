@@ -304,7 +304,19 @@
           <div class="form-group" style="margin-bottom:0"><label class="form-label">JWT 令牌有效期 (分钟)</label><input v-model.number="authCfg.jwtTtlMin" type="number" class="form-input" /></div>
           <div class="form-group" style="margin-bottom:0"><label class="form-label">密码连续失败锁定次数</label><input v-model.number="authCfg.maxFailedAttempts" type="number" class="form-input" /></div>
         </div>
-        <div style="display:flex;gap:20px;font-size:12.5px;padding-top:6px">
+        <div style="display:grid;grid-template-columns:1.2fr 1.8fr;gap:12px;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;align-items:center">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#1e3a8a;cursor:pointer">
+            <input type="checkbox" v-model="authCfg.keyRotationEnabled" />
+            启用 MCP 密钥轮换双活过渡期（P05 联动）
+          </label>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px">
+            <span style="color:#4b5563">双活过渡窗口：</span>
+            <input v-model.number="authCfg.keyRotationGraceHours" type="number" min="0" max="168" :disabled="!authCfg.keyRotationEnabled" class="form-input" style="width:84px;padding:4px 8px" />
+            <span style="color:#6b7280">小时（0 表示立即失效，最大 168h）</span>
+            <button v-for="h in [12, 24, 48, 72]" :key="h" type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" @click="authCfg.keyRotationEnabled = true; authCfg.keyRotationGraceHours = h">{{ h }}h</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:20px;font-size:12.5px;padding-top:6px;flex-wrap:wrap">
           <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" v-model="authCfg.enforcePkce" /> 强制 OAuth 2.1 PKCE (S256)</label>
           <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" v-model="authCfg.defaultObo" /> 默认启用 OBO 令牌隔离</label>
           <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" v-model="authCfg.requireMfaHighRisk" /> 高危工具强制 MFA/HITL 二次确认</label>
@@ -432,7 +444,7 @@ const roles = ref([]);
 const sodRules = ref([]);
 const providers = ref([]);
 const sessions = ref([]);
-const authCfg = reactive({ rfc9728Endpoint: "", enforcePkce: true, defaultObo: true, jwtTtlMin: 15, maxFailedAttempts: 5, requireMfaHighRisk: true });
+const authCfg = reactive({ rfc9728Endpoint: "", enforcePkce: true, defaultObo: true, jwtTtlMin: 15, maxFailedAttempts: 5, requireMfaHighRisk: true, keyRotationEnabled: true, keyRotationGraceHours: 24 });
 
 const showAddOrg = ref(false);
 const showAddUser = ref(false);

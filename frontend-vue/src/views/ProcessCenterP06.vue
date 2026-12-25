@@ -764,6 +764,7 @@ function launchMatter(item) {
 async function loadCounts() {
   const c = await api("/api/v1/portal/process-center/counts");
   Object.assign(counts, c);
+  window.dispatchEvent(new Event("intellihub:refresh-counts"));
 }
 
 async function loadList() {

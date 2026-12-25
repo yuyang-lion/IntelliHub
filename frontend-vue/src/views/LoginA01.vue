@@ -70,6 +70,7 @@
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_zhangwei')">张伟 (超管)</button>
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_chengong')">陈工 (审核员)</button>
             <button class="btn btn-outline btn-sm" @click="quickLogin('u_lina')">李娜 (提供者)</button>
+            <button class="btn btn-outline btn-sm" @click="quickLogin('u_wangqiang')">王强 (消费者)</button>
           </div>
         </div>
         <div style="text-align:center;font-size:11px;color:#9ca3af">已启用连续失败 5 次锁定 15 分钟与高危操作 MFA 二次核验</div>
@@ -120,6 +121,7 @@ async function doLogin(type) {
   try {
     const r = await api("/api/v1/auth/login", { method: "POST", body: { loginType: type, phone: phone.value, account: account.value, password: password.value } });
     localStorage.setItem("mcp_vue_token", r.sessionToken);
+    if (r.user?.roles) localStorage.setItem("mcp_vue_roles", JSON.stringify(r.user.roles));
     if (r.mustChangePassword) {
       showForcePwdModal.value = true;
       toast("密码已重置，请先设置新密码");
@@ -147,6 +149,7 @@ async function quickLogin(userId) {
   try {
     const r = await api("/api/v1/auth/login", { method: "POST", body: { userId } });
     localStorage.setItem("mcp_vue_token", r.sessionToken);
+    if (r.user?.roles) localStorage.setItem("mcp_vue_roles", JSON.stringify(r.user.roles));
     toast(r.message);
     router.push("/portal/process-center");
   } catch (e) { toast(e.message); }
