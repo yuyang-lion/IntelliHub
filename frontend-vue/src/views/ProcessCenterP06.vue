@@ -384,9 +384,9 @@
             </table>
 
             <!-- 网关/Skill 4 步安全核验探测（原 C04 独有能力已整合进 P06） -->
-            <div v-if="detailRow.orderType === 'PUBLISH_VERIFY' || detailRow.orderType === 'SKILL_PUBLISH'" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 14px;margin-top:16px">
+            <div v-if="['PUBLISH_VERIFY','SKILL_PUBLISH','MCP_VERSION_PUBLISH','SKILL_VERSION_PUBLISH'].includes(detailRow.orderType)" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 14px;margin-top:16px">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
-                <strong style="color:#166534;font-size:13px">{{ detailRow.orderType === 'SKILL_PUBLISH' ? '🛡️ Skill 4 步安全规范自动核验（SKILL.md 扫描）' : '⚡ 网关一键连通性自动探测（4 步协议验证）' }}</strong>
+                <strong style="color:#166534;font-size:13px">{{ ['SKILL_PUBLISH','SKILL_VERSION_PUBLISH'].includes(detailRow.orderType) ? '🛡️ Skill 4 步安全规范自动核验（SKILL.md 扫描）' : '⚡ 网关一键连通性自动探测（4 步协议验证）' }}</strong>
                 <button class="btn btn-outline btn-sm" :disabled="probingOrder" @click="runOrderProbe">
                   {{ probingOrder ? '核验中...' : (detailRow.probeReport ? '重新核验' : '立即核验') }}
                 </button>

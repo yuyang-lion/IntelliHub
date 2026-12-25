@@ -64,11 +64,21 @@
                 </div>
               </div>
               <div class="pill-group">
+                <span class="badge badge-violet">{{ m.version || 'v1.0.0' }}</span>
                 <span v-if="m.featured" class="badge badge-amber">{{ t('badgeFeatured') }}</span>
                 <span class="badge" :class="m.invokeMode === 'REMOTE' ? 'badge-blue' : 'badge-gray'">{{ m.invokeMode }}</span>
                 <span class="badge badge-green">{{ (m.transport || []).join(' / ') }}</span>
               </div>
               <div class="mcp-card-desc">{{ m.summary }}</div>
+              <div style="font-size:11px;color:#6b7280;display:flex;flex-wrap:wrap;gap:4px 10px;padding-top:4px">
+                <span>创建人：{{ m.createdBy || '—' }}</span>
+                <span>修改人：{{ m.updatedBy || '—' }}</span>
+                <span>发布：{{ m.publishedAt || '—' }}</span>
+              </div>
+              <div style="font-size:11px;color:#9ca3af;display:flex;flex-wrap:wrap;gap:4px 10px">
+                <span>创建：{{ m.createdAt || '—' }}</span>
+                <span>更新：{{ m.updatedAt || '—' }}</span>
+              </div>
               <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid #f3f4f6">
                 <span class="badge badge-gray">{{ m.categoryName }}</span>
                 <span style="font-size:12px;color:#10b981;font-weight:500">{{ t('statusHealthy') }}</span>

@@ -35,7 +35,16 @@ public class McpService {
     private String usageMd;
     private String toolsJson;
     private String artifactJson;
+    private String sourceType;
+    private String wrapperConfigJson;
+    private String version;
+    private String activeVersion;
+    private String draftVersion;
+    private String createdAt;
     private String updatedAt;
+    private String createdBy;
+    private String updatedBy;
+    private String publishedAt;
 
     public String getMcpCode() { return mcpCode; }
     public void setMcpCode(String mcpCode) { this.mcpCode = mcpCode; }
@@ -95,6 +104,24 @@ public class McpService {
     public void setToolsJson(String toolsJson) { this.toolsJson = toolsJson; }
     public String getArtifactJson() { return artifactJson; }
     public void setArtifactJson(String artifactJson) { this.artifactJson = artifactJson; }
+    public String getSourceType() { return sourceType; }
+    public void setSourceType(String sourceType) { this.sourceType = sourceType; }
+    public String getWrapperConfigJson() { return wrapperConfigJson; }
+    public void setWrapperConfigJson(String wrapperConfigJson) { this.wrapperConfigJson = wrapperConfigJson; }
+    public String getVersion() { return version; }
+    public void setVersion(String version) { this.version = version; }
+    public String getActiveVersion() { return activeVersion; }
+    public void setActiveVersion(String activeVersion) { this.activeVersion = activeVersion; }
+    public String getDraftVersion() { return draftVersion; }
+    public void setDraftVersion(String draftVersion) { this.draftVersion = draftVersion; }
+    public String getCreatedAt() { return createdAt; }
+    public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
     public String getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+    public String getPublishedAt() { return publishedAt; }
+    public void setPublishedAt(String publishedAt) { this.publishedAt = publishedAt; }
 }

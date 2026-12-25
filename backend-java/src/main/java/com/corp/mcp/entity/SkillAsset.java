@@ -14,6 +14,8 @@ public class SkillAsset {
     private String categoryId;
     private String categoryName;
     private String version;
+    private String activeVersion;
+    private String draftVersion;
     private String license;
     private Boolean official;
     private Boolean featured;
@@ -32,7 +34,11 @@ public class SkillAsset {
     private String securityScanJson;
     private String versionsJson;
     private String filesJson;
+    private String createdAt;
     private String updatedAt;
+    private String createdBy;
+    private String updatedBy;
+    private String publishedAt;
 
     public String getSkillCode() { return skillCode; }
     public void setSkillCode(String skillCode) { this.skillCode = skillCode; }
@@ -50,6 +56,10 @@ public class SkillAsset {
     public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
     public String getVersion() { return version; }
     public void setVersion(String version) { this.version = version; }
+    public String getActiveVersion() { return activeVersion; }
+    public void setActiveVersion(String activeVersion) { this.activeVersion = activeVersion; }
+    public String getDraftVersion() { return draftVersion; }
+    public void setDraftVersion(String draftVersion) { this.draftVersion = draftVersion; }
     public String getLicense() { return license; }
     public void setLicense(String license) { this.license = license; }
     public Boolean getOfficial() { return official; }
@@ -86,6 +96,14 @@ public class SkillAsset {
     public void setVersionsJson(String versionsJson) { this.versionsJson = versionsJson; }
     public String getFilesJson() { return filesJson; }
     public void setFilesJson(String filesJson) { this.filesJson = filesJson; }
+    public String getCreatedAt() { return createdAt; }
+    public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
     public String getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+    public String getPublishedAt() { return publishedAt; }
+    public void setPublishedAt(String publishedAt) { this.publishedAt = publishedAt; }
 }

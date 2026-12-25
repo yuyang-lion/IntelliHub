@@ -4,6 +4,7 @@ import com.corp.mcp.entity.McpOrder;
 import com.corp.mcp.entity.SkillAsset;
 import com.corp.mcp.entity.WfProcessDef;
 import com.corp.mcp.mapper.McpOrderMapper;
+import com.corp.mcp.service.AssetVersionService;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.UserSessionContext;
@@ -23,15 +24,18 @@ public class SkillsController {
     private final UserSessionContext sessionContext;
     private final McpOrderMapper orderMapper;
     private final BpmnWorkflowEngine workflowEngine;
+    private final AssetVersionService assetVersionService;
 
     public SkillsController(IamMemoryStore iam,
                             UserSessionContext sessionContext,
                             McpOrderMapper orderMapper,
-                            BpmnWorkflowEngine workflowEngine) {
+                            BpmnWorkflowEngine workflowEngine,
+                            AssetVersionService assetVersionService) {
         this.iam = iam;
         this.sessionContext = sessionContext;
         this.orderMapper = orderMapper;
         this.workflowEngine = workflowEngine;
+        this.assetVersionService = assetVersionService;
     }
 
     @GetMapping("/api/v1/market/skills")
@@ -111,7 +115,12 @@ public class SkillsController {
 
     @GetMapping("/api/v1/console/skills")
     public Map<String, Object> consoleSkills() {
-        return Map.of("items", iam.listSkills());
+        List<Map<String, Object>> list = iam.listSkills().stream().map(s -> {
+            Map<String, Object> copy = new LinkedHashMap<>(s);
+            copy.putAll(assetVersionService.getVersionSummary("SKILL", String.valueOf(s.get("skillCode"))));
+            return copy;
+        }).toList();
+        return Map.of("items", list);
     }
 
     @PostMapping("/api/v1/console/skills")
@@ -125,7 +134,9 @@ public class SkillsController {
             return ResponseEntity.badRequest().body(Map.of("message", "Skill 名称与 Slug 不能为空"));
         }
         boolean isDraft = Boolean.TRUE.equals(body.get("saveAsDraft"));
-        Map<String, Object> sk = iam.createSkill(body);
+        Map<String, Object> payload = new LinkedHashMap<>(body);
+        payload.put("_actorName", sessionContext.getCurrentUserName(iam));
+        Map<String, Object> sk = iam.createSkill(payload);
         String skillCode = String.valueOf(sk.get("skillCode"));
         if (isDraft) {
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
@@ -167,15 +178,20 @@ public class SkillsController {
         }
         SkillAsset s = iam.findSkillEntity(code);
         if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
+        String nowStr = LocalDateTime.now().format(DT_MIN);
+        String actorName = sessionContext.getCurrentUserName(iam);
         if ("list".equals(action)) {
             if (!"PUBLISHED".equals(s.getStatus())) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                         .body(Map.of("message", "审批拦截：仅审批通过（PUBLISHED）的 Skill 允许上架至广场"));
             }
             s.setMarketStatus("LISTED");
+            if (s.getPublishedAt() == null || s.getPublishedAt().isBlank()) s.setPublishedAt(nowStr);
         }
         else if ("unlist".equals(action)) s.setMarketStatus("UNLISTED");
         else if ("toggle-featured".equals(action)) s.setFeatured(!Boolean.TRUE.equals(s.getFeatured()));
+        s.setUpdatedAt(nowStr);
+        s.setUpdatedBy(actorName);
         iam.updateSkill(s);
         return ResponseEntity.ok(Map.of("skill", iam.findSkillMap(code), "message", "Skill 状态已更新"));
     }
@@ -191,7 +207,7 @@ public class SkillsController {
         }
         String notes = body.get("notes") != null ? String.valueOf(body.get("notes")) : "";
         String skillMd = body.get("skillMd") != null ? String.valueOf(body.get("skillMd")) : "";
-        Map<String, Object> updated = iam.publishSkillVersion(code, version, notes, skillMd);
+        Map<String, Object> updated = iam.publishSkillVersion(code, version, notes, skillMd, sessionContext.getCurrentUserName(iam));
         if (updated == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
         return ResponseEntity.ok(Map.of("skill", updated, "message", "已发布新版本 " + updated.get("version")));
     }

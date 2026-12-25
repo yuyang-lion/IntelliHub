@@ -58,8 +58,9 @@
           </div>
           <div class="form-group"><label class="form-label">* MCP 英文名</label><input v-model="form.nameEn" class="form-input" placeholder="如：crm-insight-mcp" /></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px">
+        <div style="display:grid;grid-template-columns:1fr 120px 2fr;gap:12px">
           <div class="form-group"><label class="form-label">* MCP 中文名</label><input v-model="form.nameCn" class="form-input" placeholder="如：客户洞察分析 MCP" /></div>
+          <div class="form-group"><label class="form-label">* 版本号</label><input v-model="form.version" class="form-input" placeholder="v1.0.0" /></div>
           <div class="form-group"><label class="form-label">能力简介</label><input v-model="form.summary" class="form-input" placeholder="简述服务能力、适用场景与安全边界..." /></div>
         </div>
         <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#374151;cursor:pointer;margin-top:4px">
@@ -181,27 +182,62 @@
       </div>
     </div>
 
-    <div class="card" style="padding:0;overflow:hidden">
+    <div class="card" style="padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="pill" :class="{ active: verFilter === 'ALL' }" @click="verFilter = 'ALL'">全部 ({{ mcps.length }})</button>
+        <button class="pill" :class="{ active: verFilter === 'DRAFT' }" @click="verFilter = 'DRAFT'">有设计中版本 ({{ mcps.filter(x => x.draftStatus === 'DRAFT').length }})</button>
+        <button class="pill" :class="{ active: verFilter === 'PUBLISHING' }" @click="verFilter = 'PUBLISHING'">有审批中版本 ({{ mcps.filter(x => x.draftStatus === 'PUBLISHING').length }})</button>
+        <button class="pill" :class="{ active: verFilter === 'HISTORY' }" @click="verFilter = 'HISTORY'">含历史归档 ({{ mcps.filter(x => (x.historyCount || 0) > 0).length }})</button>
+      </div>
+      <span style="font-size:12px;color:#64748b">一能力一行 · 点击「版本管理 →」进入多版本工作台</span>
+    </div>
+
+    <div class="card" style="padding:0;overflow-x:auto">
       <table class="data-table">
-        <thead><tr><th>服务编码</th><th>MCP 服务名称</th><th>归属应用 / 分类</th><th>模式</th><th>状态</th><th>广场上架</th><th>操作</th></tr></thead>
+        <thead><tr><th>服务编码</th><th>MCP 服务名称</th><th>版本状态（运行中 / 在研 / 历史）</th><th>归属应用 / 分类</th><th>模式</th><th>创建 / 修改人</th><th>创建 / 更新 / 发布时间</th><th>状态</th><th>广场上架</th><th>操作</th></tr></thead>
         <tbody>
-          <tr v-for="m in mcps" :key="m.mcpCode">
+          <tr v-for="m in filteredMcps" :key="m.mcpCode">
             <td><code>{{ m.mcpCode }}</code></td>
-            <td><strong>{{ m.nameCn }}</strong><div style="font-size:11px;color:#9ca3af">{{ m.nameEn }}</div></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <strong>{{ m.nameCn }}</strong>
+                <span v-if="m.sourceType === 'API_WRAPPER'" class="badge" style="background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc">API 封装</span>
+              </div>
+              <div style="font-size:11px;color:#9ca3af">{{ m.nameEn }}</div>
+            </td>
+            <td>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+                <span class="badge badge-green">运行中 {{ m.activeVersion || m.version || 'v1.0.0' }}</span>
+                <span v-if="m.draftVersion" class="badge" :class="m.draftStatus === 'PUBLISHING' ? 'badge-violet' : 'badge-amber'">
+                  {{ m.draftStatus === 'PUBLISHING' ? '审批中' : '设计中' }} {{ m.draftVersion }}
+                </span>
+                <span v-if="(m.historyCount || 0) > 0" class="badge badge-gray">历史 ({{ m.historyCount }})</span>
+              </div>
+            </td>
             <td>
               <div style="font-size:12px">{{ findAppLabel(m.appCode) }}</div>
               <span class="badge badge-gray" style="margin-top:2px">{{ m.categoryName || m.categoryId }}</span>
             </td>
             <td><span class="badge" :class="m.invokeMode === 'LOCAL' ? 'badge-violet' : 'badge-blue'">{{ m.invokeMode }}</span></td>
+            <td style="font-size:12px;white-space:nowrap">
+              <div>创：{{ m.createdBy || '—' }}</div>
+              <div style="color:#6b7280">改：{{ m.updatedBy || '—' }}</div>
+            </td>
+            <td style="font-size:11.5px;color:#4b5563;white-space:nowrap">
+              <div>创：{{ m.createdAt || '—' }}</div>
+              <div>更：{{ m.updatedAt || '—' }}</div>
+              <div style="color:#059669">发：{{ m.publishedAt || '未发布' }}</div>
+            </td>
             <td><span class="badge" :class="m.status === 'PUBLISHED' ? 'badge-green' : m.status === 'PUBLISHING' ? 'badge-amber' : 'badge-blue'">{{ m.status }}</span></td>
             <td><span class="badge" :class="m.marketStatus === 'LISTED' ? 'badge-green' : 'badge-gray'">{{ m.marketStatus === 'LISTED' ? '已上架' : '未上架' }}</span></td>
             <td>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn-link" @click="router.push(`/portal/mcp/${m.mcpCode}`)">详情</button>
-                <button class="btn-link" @click="openMetaModal(m)">调整分类/应用</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;white-space:nowrap">
+                <button class="btn-link" @click="router.push(`/portal/mcp/${m.mcpCode}`)">查看</button>
+                <button class="btn-link" @click="openMetaModal(m)">编辑</button>
                 <button v-if="m.status === 'DRAFT' || m.status === 'CREATED'" class="btn-link" @click="act(m.mcpCode, 'publish')">提交审批</button>
                 <button v-if="m.status === 'PUBLISHED' && m.marketStatus !== 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'list')">上架</button>
-                <button v-if="m.marketStatus === 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'unlist')">下架</button>
+                <button v-if="m.marketStatus === 'LISTED'" class="btn-link danger" @click="act(m.mcpCode, 'unlist')">下架</button>
+                <button class="btn-link" style="color:#6d28d9;font-weight:600" @click="router.push(`/console/versions/MCP/${m.mcpCode}`)">版本管理 →</button>
               </div>
             </td>
           </tr>
@@ -243,7 +279,7 @@
     <!-- 调整已有 MCP 的分类与归属应用弹窗 -->
     <div v-if="metaModalMcp" class="backdrop" @click.self="metaModalMcp = null">
       <div class="modal" style="max-width:480px">
-        <h3 style="margin-bottom:12px">调整分类与归属应用 · {{ metaModalMcp.nameCn }}</h3>
+        <h3 style="margin-bottom:12px">调整分类、归属应用与版本 · {{ metaModalMcp.nameCn }}</h3>
         <div class="form-group">
           <label class="form-label">* 归属应用</label>
           <select v-model="metaDraft.appCode" class="form-select">
@@ -256,6 +292,10 @@
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
+        <div class="form-group">
+          <label class="form-label">* 版本号（SemVer，如 v1.2.0）</label>
+          <input v-model="metaDraft.version" class="form-input" placeholder="v1.0.0" />
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:10px">
           <button class="btn btn-secondary" @click="metaModalMcp = null">取消</button>
           <button class="btn btn-primary" @click="saveMcpMeta">保存修改</button>
@@ -266,20 +306,27 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
 const mcps = ref([]);
+const verFilter = ref("ALL");
+const filteredMcps = computed(() => {
+  if (verFilter.value === "DRAFT") return mcps.value.filter((x) => x.draftStatus === "DRAFT");
+  if (verFilter.value === "PUBLISHING") return mcps.value.filter((x) => x.draftStatus === "PUBLISHING");
+  if (verFilter.value === "HISTORY") return mcps.value.filter((x) => (x.historyCount || 0) > 0);
+  return mcps.value;
+});
 const apps = ref([]);
 const categories = ref([]);
 const showCreate = ref(false);
 const showCatModal = ref(false);
 const newCat = reactive({ name: "", code: "" });
 const metaModalMcp = ref(null);
-const metaDraft = reactive({ appCode: "", categoryId: "" });
+const metaDraft = reactive({ appCode: "", categoryId: "", version: "v1.0.0" });
 const step = ref(1);
 const stepLabels = ["基本信息与能力分类", "接入模式与 Remote/Local 配置", "工具探测与提交审批"];
 const previewWf = ref(null);
@@ -288,6 +335,7 @@ const form = reactive({
   categoryId: "ai",
   nameEn: "",
   nameCn: "",
+  version: "v1.0.0",
   summary: "",
   invokeMode: "REMOTE",
   trialEnabled: true,
@@ -355,6 +403,7 @@ function openMetaModal(m) {
   metaModalMcp.value = m;
   metaDraft.appCode = m.appCode || apps.value[0]?.appCode || "";
   metaDraft.categoryId = m.categoryId || categories.value[0]?.id || "";
+  metaDraft.version = m.version || "v1.0.0";
 }
 
 async function saveMcpMeta() {

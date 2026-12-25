@@ -88,7 +88,16 @@ CREATE TABLE IF NOT EXISTS `mcp_service` (
   `usage_md` TEXT,
   `tools_json` LONGTEXT,
   `artifact_json` TEXT,
+  `source_type` VARCHAR(24) DEFAULT 'NATIVE',
+  `wrapper_config_json` LONGTEXT,
+  `version` VARCHAR(32) DEFAULT 'v1.0.0',
+  `active_version` VARCHAR(32) DEFAULT 'v1.0.0',
+  `draft_version` VARCHAR(32) DEFAULT '',
+  `created_at` VARCHAR(32) DEFAULT '',
   `updated_at` VARCHAR(32) DEFAULT '',
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `published_at` VARCHAR(32) DEFAULT '',
   PRIMARY KEY (`mcp_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -269,8 +278,26 @@ CREATE TABLE IF NOT EXISTS `iam_session` (
 
 -- ===================== 存量 API 与网络治理表 =====================
 
+CREATE TABLE IF NOT EXISTS `api_data_source` (
+  `source_id` VARCHAR(64) NOT NULL,
+  `source_name` VARCHAR(160) NOT NULL,
+  `source_type` VARCHAR(32) NOT NULL DEFAULT 'OPENAPI',
+  `base_url` VARCHAR(300) NOT NULL,
+  `auth_type` VARCHAR(32) NOT NULL DEFAULT 'NONE',
+  `auth_header_name` VARCHAR(80) DEFAULT 'Authorization',
+  `auth_secret_enc` TEXT,
+  `openapi_url` VARCHAR(300) DEFAULT '',
+  `health_status` VARCHAR(32) DEFAULT 'HEALTHY',
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `created_at` VARCHAR(32) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`source_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `legacy_api` (
   `api_code` VARCHAR(64) NOT NULL,
+  `source_id` VARCHAR(64) DEFAULT 'src_amg',
   `version` VARCHAR(16) NOT NULL DEFAULT 'V1',
   `method` VARCHAR(16) NOT NULL DEFAULT 'POST',
   `path` VARCHAR(255) NOT NULL,
@@ -278,6 +305,9 @@ CREATE TABLE IF NOT EXISTS `legacy_api` (
   `description` VARCHAR(500) DEFAULT '',
   `default_tool` VARCHAR(120) NOT NULL,
   `risk` VARCHAR(32) NOT NULL DEFAULT 'READ_ONLY',
+  `input_schema_json` TEXT,
+  `timeout_ms` INT DEFAULT 8000,
+  `updated_at` VARCHAR(32) DEFAULT '',
   PRIMARY KEY (`api_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -315,6 +345,8 @@ CREATE TABLE IF NOT EXISTS `skill_asset` (
   `category_id` VARCHAR(40) DEFAULT 'dev',
   `category_name` VARCHAR(80) DEFAULT '',
   `version` VARCHAR(32) DEFAULT 'v1.0.0',
+  `active_version` VARCHAR(32) DEFAULT 'v1.0.0',
+  `draft_version` VARCHAR(32) DEFAULT '',
   `license` VARCHAR(80) DEFAULT 'Enterprise Internal',
   `official` TINYINT(1) NOT NULL DEFAULT 0,
   `featured` TINYINT(1) NOT NULL DEFAULT 0,
@@ -333,8 +365,32 @@ CREATE TABLE IF NOT EXISTS `skill_asset` (
   `security_scan_json` TEXT,
   `versions_json` TEXT,
   `files_json` LONGTEXT,
+  `created_at` VARCHAR(32) DEFAULT '',
   `updated_at` VARCHAR(32) DEFAULT '',
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `published_at` VARCHAR(32) DEFAULT '',
   PRIMARY KEY (`skill_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `asset_version` (
+  `id` VARCHAR(64) NOT NULL,
+  `asset_type` VARCHAR(16) NOT NULL,
+  `asset_code` VARCHAR(64) NOT NULL,
+  `version` VARCHAR(32) NOT NULL,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+  `changelog` TEXT,
+  `snapshot_json` LONGTEXT NOT NULL,
+  `order_no` VARCHAR(64) DEFAULT '',
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `created_at` VARCHAR(32) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  `published_at` VARCHAR(32) DEFAULT '',
+  `offline_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_asset_ver` (`asset_type`, `asset_code`, `version`),
+  INDEX `idx_asset_status` (`asset_type`, `asset_code`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `skill_install` (

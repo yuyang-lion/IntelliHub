@@ -34,12 +34,22 @@
                   </div>
                 </div>
                 <div class="pill-group">
+                  <span class="badge badge-violet">{{ s.version || 'v1.0.0' }}</span>
                   <span v-if="s.official" class="badge badge-green">{{ t('badgeOfficial') }}</span>
                   <span v-if="s.featured" class="badge badge-amber">{{ t('badgeFeatured') }}</span>
                   <span v-if="s.boundMcps?.length" class="badge badge-violet">{{ t('badgeMcpLinked') }}</span>
                   <span v-if="s.installed" class="badge badge-blue">{{ t('badgeInstalled') }}</span>
                 </div>
                 <div class="mcp-card-desc">{{ s.summary }}</div>
+                <div style="font-size:11px;color:#6b7280;display:flex;flex-wrap:wrap;gap:4px 10px;padding-top:4px">
+                  <span>创建人：{{ s.createdBy || s.author || '—' }}</span>
+                  <span>修改人：{{ s.updatedBy || s.author || '—' }}</span>
+                  <span>发布：{{ s.publishedAt || '—' }}</span>
+                </div>
+                <div style="font-size:11px;color:#9ca3af;display:flex;flex-wrap:wrap;gap:4px 10px">
+                  <span>创建：{{ s.createdAt || '—' }}</span>
+                  <span>更新：{{ s.updatedAt || '—' }}</span>
+                </div>
                 <div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7280;padding-top:8px;border-top:1px solid #f3f4f6">
                   <span class="badge badge-gray">{{ s.categoryName }}</span>
                   <span>⬇ {{ s.installs }} &nbsp; <strong style="color:#d97706">★ {{ s.stars }}</strong></span>
@@ -68,6 +78,14 @@
               </div>
               <div style="font-size:12px;color:#6b7280;margin-top:4px">
                 <code>{{ activeSkill.slug }}</code> · {{ activeSkill.orgName }} · ⬇ {{ activeSkill.installs }} 次安装 · ★ {{ activeSkill.stars }}
+              </div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 14px">
+                <span>版本号：<code>{{ activeSkill.version || 'v1.0.0' }}</code></span>
+                <span>创建人：<strong>{{ activeSkill.createdBy || activeSkill.author || '—' }}</strong></span>
+                <span>修改人：<strong>{{ activeSkill.updatedBy || activeSkill.author || '—' }}</strong></span>
+                <span>创建时间：{{ activeSkill.createdAt || '—' }}</span>
+                <span>更新时间：{{ activeSkill.updatedAt || '—' }}</span>
+                <span>发布时间：<strong style="color:#059669">{{ activeSkill.publishedAt || '未发布' }}</strong></span>
               </div>
             </div>
           </div>

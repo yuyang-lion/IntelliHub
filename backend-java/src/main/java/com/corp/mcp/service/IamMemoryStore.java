@@ -915,7 +915,11 @@ public class IamMemoryStore {
         m.put("securityScan", fromJsonMap(s.getSecurityScanJson()));
         m.put("versions", fromJsonMapList(s.getVersionsJson()));
         m.put("files", fromJsonMapList(s.getFilesJson()));
-        m.put("updatedAt", s.getUpdatedAt());
+        m.put("createdAt", s.getCreatedAt() != null ? s.getCreatedAt() : "");
+        m.put("updatedAt", s.getUpdatedAt() != null ? s.getUpdatedAt() : "");
+        m.put("createdBy", s.getCreatedBy() != null && !s.getCreatedBy().isBlank() ? s.getCreatedBy() : (s.getAuthor() != null ? s.getAuthor() : ""));
+        m.put("updatedBy", s.getUpdatedBy() != null && !s.getUpdatedBy().isBlank() ? s.getUpdatedBy() : (s.getAuthor() != null ? s.getAuthor() : ""));
+        m.put("publishedAt", s.getPublishedAt() != null ? s.getPublishedAt() : "");
         m.put("installed", inst != null);
         m.put("installRecord", inst != null ? skillInstallToMap(inst) : null);
         m.put("starred", starred);
@@ -938,7 +942,14 @@ public class IamMemoryStore {
         sk.setSlug(String.valueOf(body.getOrDefault("slug", "@corp/custom-skill-" + (maxNum + 1))));
         sk.setNameCn(String.valueOf(body.getOrDefault("nameCn", "新发布企业 Skill")));
         sk.setOrgName("信息技术中心 · 能力运营");
-        sk.setAuthor(String.valueOf(currentUser.get("name")));
+        String actorName = body.get("_actorName") != null ? String.valueOf(body.get("_actorName")) : String.valueOf(currentUser.get("name"));
+        String nowStr = LocalDateTime.now().format(DT_MIN);
+        sk.setAuthor(actorName);
+        sk.setCreatedBy(actorName);
+        sk.setUpdatedBy(actorName);
+        sk.setCreatedAt(nowStr);
+        sk.setUpdatedAt(nowStr);
+        sk.setPublishedAt("");
         String catId = String.valueOf(body.getOrDefault("categoryId", "dev"));
         sk.setCategoryId(catId);
         String catName = skillCategories.stream().filter(c -> catId.equals(c.get("id")))
@@ -968,7 +979,6 @@ public class IamMemoryStore {
                 "size", "1.1 KB",
                 "content", String.valueOf(body.getOrDefault("skillMd", "---\nname: custom-skill\n---\n# 技能说明"))
         ))));
-        sk.setUpdatedAt(LocalDate.now().toString());
         skillAssetMapper.insert(sk);
         return findSkillMap(code);
     }
@@ -1048,7 +1058,7 @@ public class IamMemoryStore {
         skillAssetMapper.updateById(s);
     }
 
-    public Map<String, Object> publishSkillVersion(String code, String version, String notes, String skillMd) {
+    public Map<String, Object> publishSkillVersion(String code, String version, String notes, String skillMd, String actorName) {
         SkillAsset s = skillAssetMapper.selectById(code);
         if (s == null) return null;
         String ver = version.startsWith("v") ? version : ("v" + version);
@@ -1076,7 +1086,10 @@ public class IamMemoryStore {
             }
             s.setFilesJson(toJson(files));
         }
-        s.setUpdatedAt(LocalDate.now().toString());
+        String nowStr = LocalDateTime.now().format(DT_MIN);
+        s.setUpdatedAt(nowStr);
+        s.setUpdatedBy(actorName != null && !actorName.isBlank() ? actorName : String.valueOf(currentUser.get("name")));
+        if ("PUBLISHED".equals(s.getStatus())) s.setPublishedAt(nowStr);
         skillAssetMapper.updateById(s);
         return findSkillMap(code);
     }

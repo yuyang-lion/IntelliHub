@@ -7,33 +7,63 @@
         <button class="btn btn-violet" @click="openAdd">+ 发布新 Skill</button>
       </div>
     </div>
-    <div class="card">
+    <div class="card" style="padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="pill" :class="{ active: verFilter === 'ALL' }" @click="verFilter = 'ALL'">全部 ({{ items.length }})</button>
+        <button class="pill" :class="{ active: verFilter === 'DRAFT' }" @click="verFilter = 'DRAFT'">有设计中版本 ({{ items.filter(x => x.draftStatus === 'DRAFT').length }})</button>
+        <button class="pill" :class="{ active: verFilter === 'PUBLISHING' }" @click="verFilter = 'PUBLISHING'">有审批中版本 ({{ items.filter(x => x.draftStatus === 'PUBLISHING').length }})</button>
+        <button class="pill" :class="{ active: verFilter === 'HISTORY' }" @click="verFilter = 'HISTORY'">含历史归档 ({{ items.filter(x => (x.historyCount || 0) > 0).length }})</button>
+      </div>
+      <span style="font-size:12px;color:#64748b">一能力一行 · 点击「版本管理 →」进入多版本工作台</span>
+    </div>
+
+    <div class="card" style="overflow-x:auto">
       <table class="data-table">
-        <thead><tr><th>Skill 编码</th><th>名称与 Slug</th><th>分类</th><th>版本</th><th>安装 / 收藏</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>Skill 编码</th><th>名称与 Slug</th><th>分类</th><th>版本状态（运行中 / 在研 / 历史）</th><th>安装 / 收藏</th><th>创建 / 修改人</th><th>创建 / 更新 / 发布时间</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
-          <tr v-for="s in items" :key="s.skillCode">
+          <tr v-for="s in filteredItems" :key="s.skillCode">
             <td><code>{{ s.skillCode }}</code></td>
             <td><strong>{{ s.nameCn }}</strong><div style="font-size:11px;color:#6d28d9"><code>{{ s.slug }}</code></div></td>
             <td>{{ s.categoryName }}</td>
-            <td><code>{{ s.version }}</code></td>
-            <td>⬇ {{ s.installs }} / ★ {{ s.stars }}</td>
+            <td>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+                <span class="badge badge-green">运行中 {{ s.activeVersion || s.version || 'v1.0.0' }}</span>
+                <span v-if="s.draftVersion" class="badge" :class="s.draftStatus === 'PUBLISHING' ? 'badge-violet' : 'badge-amber'">
+                  {{ s.draftStatus === 'PUBLISHING' ? '审批中' : '设计中' }} {{ s.draftVersion }}
+                </span>
+                <span v-if="(s.historyCount || 0) > 0" class="badge badge-gray">历史 ({{ s.historyCount }})</span>
+              </div>
+            </td>
+            <td style="white-space:nowrap">⬇ {{ s.installs }} / ★ {{ s.stars }}</td>
+            <td style="font-size:12px;white-space:nowrap">
+              <div>创：{{ s.createdBy || s.author || '—' }}</div>
+              <div style="color:#6b7280">改：{{ s.updatedBy || s.author || '—' }}</div>
+            </td>
+            <td style="font-size:11.5px;color:#4b5563;white-space:nowrap">
+              <div>创：{{ s.createdAt || '—' }}</div>
+              <div>更：{{ s.updatedAt || '—' }}</div>
+              <div style="color:#059669">发：{{ s.publishedAt || '未发布' }}</div>
+            </td>
             <td>
               <span v-if="s.status === 'PUBLISHING'" class="badge badge-amber">审批中</span>
               <span v-else-if="s.status === 'DRAFT'" class="badge badge-gray">草稿</span>
               <span v-else class="badge" :class="s.marketStatus === 'LISTED' ? 'badge-green' : 'badge-gray'">{{ s.marketStatus === 'LISTED' ? '已上架' : '已下架' }}</span>
             </td>
             <td>
-              <button class="btn-link" @click="openVersionModal(s)">版本管理</button>
-              <template v-if="s.status === 'DRAFT'">
-                <button class="btn-link" @click="act(s.skillCode, 'publish')">提交审批</button>
-              </template>
-              <template v-else-if="s.status === 'PUBLISHING'">
-                <span style="font-size:12px;color:#b45309;margin-left:6px">待 BPMN 审批</span>
-              </template>
-              <template v-else>
-                <button class="btn-link" @click="act(s.skillCode, 'toggle-featured')">{{ s.featured ? '取消精选' : '设为精选' }}</button>
-                <button class="btn-link" @click="act(s.skillCode, s.marketStatus === 'LISTED' ? 'unlist' : 'list')">{{ s.marketStatus === 'LISTED' ? '下架' : '上架' }}</button>
-              </template>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;white-space:nowrap">
+                <button class="btn-link" @click="router.push('/portal/skills')">查看</button>
+                <button class="btn-link" @click="router.push(`/console/versions/SKILL/${s.skillCode}`)">编辑</button>
+                <template v-if="s.status === 'DRAFT'">
+                  <button class="btn-link" @click="act(s.skillCode, 'publish')">提交审批</button>
+                </template>
+                <template v-else-if="s.status === 'PUBLISHING'">
+                  <span style="font-size:12px;color:#b45309">待审批</span>
+                </template>
+                <template v-else>
+                  <button class="btn-link" :class="s.marketStatus === 'LISTED' ? 'danger' : ''" @click="act(s.skillCode, s.marketStatus === 'LISTED' ? 'unlist' : 'list')">{{ s.marketStatus === 'LISTED' ? '下架' : '上架' }}</button>
+                </template>
+                <button class="btn-link" style="color:#6d28d9;font-weight:600" @click="router.push(`/console/versions/SKILL/${s.skillCode}`)">版本管理 →</button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -138,10 +168,19 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import { api, toast } from "../api.js";
 
+const router = useRouter();
 const items = ref([]);
+const verFilter = ref("ALL");
+const filteredItems = computed(() => {
+  if (verFilter.value === "DRAFT") return items.value.filter((x) => x.draftStatus === "DRAFT");
+  if (verFilter.value === "PUBLISHING") return items.value.filter((x) => x.draftStatus === "PUBLISHING");
+  if (verFilter.value === "HISTORY") return items.value.filter((x) => (x.historyCount || 0) > 0);
+  return items.value;
+});
 const skillCategories = ref([]);
 const mcpCategories = ref([]);
 const showAdd = ref(false);

@@ -10,6 +10,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <h1 style="font-size:20px">{{ m.nameCn }}</h1>
+            <span class="badge badge-violet">{{ m.version || 'v1.0.0' }}</span>
             <span class="badge badge-blue">{{ m.invokeMode }}</span>
             <span class="badge badge-green">{{ (m.transport || []).join(' / ') }}</span>
             <span v-if="m.featured" class="badge badge-amber">★ 精选推荐</span>
@@ -17,6 +18,14 @@
           <div style="font-size:12px;color:#6b7280;margin-top:4px">
             服务编码：<code>{{ m.mcpCode }}</code> &nbsp;|&nbsp; 英文名：<code>{{ m.nameEn }}</code> &nbsp;|&nbsp; 提供方：{{ m.orgName }}
             <template v-if="m.appCode"> &nbsp;|&nbsp; 归属应用：<span class="badge badge-blue">{{ m.appCode }} · {{ m.appName || m.appCode }}</span></template>
+          </div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 14px">
+            <span>版本号：<code>{{ m.version || 'v1.0.0' }}</code></span>
+            <span>创建人：<strong>{{ m.createdBy || '—' }}</strong></span>
+            <span>修改人：<strong>{{ m.updatedBy || '—' }}</strong></span>
+            <span>创建时间：{{ m.createdAt || '—' }}</span>
+            <span>更新时间：{{ m.updatedAt || '—' }}</span>
+            <span>发布时间：<strong style="color:#059669">{{ m.publishedAt || '未发布' }}</strong></span>
           </div>
         </div>
       </div>

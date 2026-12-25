@@ -31,6 +31,7 @@ const router = createRouter({
     { path: "/console/c07/:id", component: () => import("./views/WorkflowDesignerView.vue") },
     { path: "/console/c08", component: () => import("./views/ConsoleC08Skills.vue") },
     { path: "/console/c09", component: () => import("./views/ConsoleC09Models.vue") },
+    { path: "/console/versions/:type/:code", component: () => import("./views/AssetVersionWorkbench.vue") },
   ],
 });
 

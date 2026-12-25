@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 public class LegacyApi {
     @TableId
     private String apiCode;
+    private String sourceId;
     private String version;
     private String method;
     private String path;
@@ -14,6 +15,9 @@ public class LegacyApi {
     private String description;
     private String defaultTool;
     private String risk;
+    private String inputSchemaJson;
+    private Integer timeoutMs;
+    private String updatedAt;
 
     public String getApiCode() { return apiCode; }
     public void setApiCode(String apiCode) { this.apiCode = apiCode; }
@@ -31,4 +35,12 @@ public class LegacyApi {
     public void setDefaultTool(String defaultTool) { this.defaultTool = defaultTool; }
     public String getRisk() { return risk; }
     public void setRisk(String risk) { this.risk = risk; }
+    public String getSourceId() { return sourceId; }
+    public void setSourceId(String sourceId) { this.sourceId = sourceId; }
+    public String getInputSchemaJson() { return inputSchemaJson; }
+    public void setInputSchemaJson(String inputSchemaJson) { this.inputSchemaJson = inputSchemaJson; }
+    public Integer getTimeoutMs() { return timeoutMs; }
+    public void setTimeoutMs(Integer timeoutMs) { this.timeoutMs = timeoutMs; }
+    public String getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
 }

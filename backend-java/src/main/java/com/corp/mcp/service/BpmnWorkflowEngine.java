@@ -6,6 +6,7 @@ import com.corp.mcp.mapper.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.*;
 
@@ -28,6 +29,9 @@ public class BpmnWorkflowEngine {
     private final McpOrderMapper orderMapper;
     private final McpAuditLogMapper auditMapper;
     private final ObjectMapper objectMapper;
+    @Autowired(required = false)
+    @Lazy
+    private AssetVersionService assetVersionService;
 
     @Autowired
     public BpmnWorkflowEngine(WfProcessDefMapper defMapper,
@@ -522,6 +526,9 @@ public class BpmnWorkflowEngine {
                     sk.setMarketStatus("UNLISTED");
                     skillAssetMapper.updateById(sk);
                 }
+            } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
+                    && assetVersionService != null) {
+                assetVersionService.rejectVersionByOrder(order, actorName);
             }
             return Map.of("finished", true, "message", "节点「" + tl.getNodeName() + "」已驳回");
         }
@@ -542,24 +549,37 @@ public class BpmnWorkflowEngine {
             order.setComment(tl.getComment());
             orderMapper.updateById(order);
             if (mcp != null && "PUBLISH_VERIFY".equals(order.getOrderType())) {
+                String pubNow = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
                 mcp.setStatus("PUBLISHED");
                 mcp.setMarketStatus("LISTED");
+                mcp.setPublishedAt(pubNow);
+                mcp.setUpdatedAt(pubNow);
+                mcp.setUpdatedBy(actorName);
                 if (setFeatured) mcp.setFeatured(true);
                 mcpMapper.updateById(mcp);
             } else if ("SKILL_PUBLISH".equals(order.getOrderType())) {
                 SkillAsset sk = skillAssetMapper.selectById(order.getMcpCode());
                 if (sk != null) {
+                    String pubNow = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
                     sk.setStatus("PUBLISHED");
                     sk.setMarketStatus("LISTED");
+                    sk.setPublishedAt(pubNow);
+                    sk.setUpdatedAt(pubNow);
+                    sk.setUpdatedBy(actorName);
                     if (setFeatured) sk.setFeatured(true);
                     skillAssetMapper.updateById(sk);
                 }
+            } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
+                    && assetVersionService != null) {
+                assetVersionService.activateVersionByOrder(order, actorName);
             }
             String doneMsg = "SUBSCRIBE".equals(order.getOrderType())
                     ? "节点「" + tl.getNodeName() + "」通过，正式访问凭证已自动签发并同步至「我的服务与凭证」"
-                    : ("SKILL_PUBLISH".equals(order.getOrderType())
-                            ? "节点「" + tl.getNodeName() + "」通过，Skill 已自动发布并上架至 Skill 广场"
-                            : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场");
+                    : (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
+                            ? "节点「" + tl.getNodeName() + "」通过，新版本已原子切换上线，原运行版本已自动下线归档"
+                            : ("SKILL_PUBLISH".equals(order.getOrderType())
+                                    ? "节点「" + tl.getNodeName() + "」通过，Skill 已自动发布并上架至 Skill 广场"
+                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场"));
             return Map.of("finished", true, "message", doneMsg);
         }
 
@@ -616,15 +636,20 @@ public class BpmnWorkflowEngine {
                     inst.setEndedAt(LocalDateTime.now());
                     order.setStatus("APPROVED");
                     orderMapper.updateById(order);
+                    String endNow = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
                     if (mcp != null) {
                         mcp.setStatus("PUBLISHED");
                         mcp.setMarketStatus("LISTED");
+                        if (mcp.getPublishedAt() == null || mcp.getPublishedAt().isBlank()) mcp.setPublishedAt(endNow);
+                        mcp.setUpdatedAt(endNow);
                         mcpMapper.updateById(mcp);
                     } else if ("SKILL_PUBLISH".equals(order.getOrderType())) {
                         SkillAsset sk = skillAssetMapper.selectById(order.getMcpCode());
                         if (sk != null) {
                             sk.setStatus("PUBLISHED");
                             sk.setMarketStatus("LISTED");
+                            if (sk.getPublishedAt() == null || sk.getPublishedAt().isBlank()) sk.setPublishedAt(endNow);
+                            sk.setUpdatedAt(endNow);
                             skillAssetMapper.updateById(sk);
                         }
                     }

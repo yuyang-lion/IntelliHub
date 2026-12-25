@@ -3,6 +3,7 @@ package com.corp.mcp.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
+import com.corp.mcp.service.ApiProxyService;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
@@ -35,6 +36,8 @@ public class PortalController {
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
     private final CryptoService crypto;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ApiProxyService apiProxyService;
     private final ObjectMapper jsonMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -87,7 +90,12 @@ public class PortalController {
         map.put("iconColor", m.getIconColor());
         map.put("summary", m.getSummary());
         map.put("usageMd", m.getUsageMd());
-        map.put("updatedAt", m.getUpdatedAt());
+        map.put("version", m.getVersion() != null && !m.getVersion().isBlank() ? m.getVersion() : "v1.0.0");
+        map.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt() : "");
+        map.put("updatedAt", m.getUpdatedAt() != null ? m.getUpdatedAt() : "");
+        map.put("createdBy", m.getCreatedBy() != null ? m.getCreatedBy() : "");
+        map.put("updatedBy", m.getUpdatedBy() != null ? m.getUpdatedBy() : "");
+        map.put("publishedAt", m.getPublishedAt() != null ? m.getPublishedAt() : "");
         if (m.getArtifactJson() != null && !m.getArtifactJson().isBlank()) {
             map.put("artifact", iam.fromJsonMap(m.getArtifactJson()));
         }
@@ -803,8 +811,62 @@ public class PortalController {
         if ("initialize".equals(method)) {
             return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of(
                     "protocolVersion", "2025-03-26",
-                    "serverInfo", Map.of("name", m != null ? m.getNameEn() : mcpCode, "version", "4.0.0-java")
+                    "serverInfo", Map.of("name", m != null ? m.getNameEn() : mcpCode, "version", m != null && m.getVersion() != null ? m.getVersion() : "4.1.0")
             )));
+        }
+        if ("tools/list".equals(method) && m != null) {
+            try {
+                List<?> tools = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                        m.getToolsJson() != null ? m.getToolsJson() : "[]", List.class);
+                return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("tools", tools)));
+            } catch (Exception ignored) {}
+        }
+        if ("tools/call".equals(method) && m != null && "API_WRAPPER".equalsIgnoreCase(m.getSourceType()) && apiProxyService != null) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> params = rpc.get("params") instanceof Map<?, ?> pm ? (Map<String, Object>) pm : Map.of();
+            String toolName = String.valueOf(params.getOrDefault("name", ""));
+            @SuppressWarnings("unchecked")
+            Map<String, Object> args = params.get("arguments") instanceof Map<?, ?> am ? (Map<String, Object>) am : Map.of();
+            Map<String, Object> wcfg = apiProxyService.parseJsonMap(m.getWrapperConfigJson());
+            String defaultSrcId = String.valueOf(wcfg.getOrDefault("sourceId", ""));
+            if (wcfg.get("mappings") instanceof List<?> mappings) {
+                for (Object item : mappings) {
+                    if (item instanceof Map<?, ?> mm && toolName.equals(String.valueOf(mm.get("toolName")))) {
+                        String srcId = mm.get("sourceId") != null && !String.valueOf(mm.get("sourceId")).isBlank()
+                                ? String.valueOf(mm.get("sourceId")) : defaultSrcId;
+                        String httpMethod = mm.get("method") != null ? String.valueOf(mm.get("method")) : "GET";
+                        String httpPath = mm.get("path") != null ? String.valueOf(mm.get("path")) : "";
+                        Map<String, Object> up = apiProxyService.invokeUpstream(srcId, httpMethod, httpPath, args, m.getTimeoutMs());
+
+                        McpAuditLog log = new McpAuditLog();
+                        log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
+                        log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                        log.setTime(LocalDateTime.now().format(FMT));
+                        log.setMcpCode(mcpCode);
+                        log.setMcpName(m.getNameCn());
+                        log.setToolName(toolName);
+                        log.setCaller("Gateway API Proxy");
+                        log.setAgent("API-to-MCP 真实代理 (" + httpMethod + " " + httpPath + ")");
+                        log.setLatencyMs(up.get("latencyMs") instanceof Number n ? n.intValue() : 0);
+                        log.setStatus(Boolean.TRUE.equals(up.get("ok")) ? "200 OK" : ("HTTP " + up.get("status")));
+                        log.setReqSummary(engine.toJson(args));
+                        String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("error", "")));
+                        log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
+                        auditMapper.insert(log);
+
+                        return ResponseEntity.ok(Map.of(
+                                "jsonrpc", "2.0", "id", id,
+                                "result", Map.of(
+                                        "isError", !Boolean.TRUE.equals(up.get("ok")),
+                                        "proxied", true,
+                                        "upstreamStatus", up.getOrDefault("status", 0),
+                                        "latencyMs", up.getOrDefault("latencyMs", 0),
+                                        "content", List.of(Map.of("type", "text", "text", respTxt))
+                                )
+                        ));
+                    }
+                }
+            }
         }
         return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("status", "ok", "mcpCode", mcpCode, "gateway", "IntelliHub MCP Gateway")));
     }

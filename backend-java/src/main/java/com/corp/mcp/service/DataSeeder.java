@@ -78,6 +78,8 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         ensureMcpArtifactColumn();
+        ensureAssetAuditMetadataColumns();
+        ensureApiWrapperSchemaAndSeed();
         ensureOrderProcessCenterColumns();
         ensureIamUserPasswordColumn();
         seedMcps();
@@ -103,6 +105,107 @@ public class DataSeeder implements CommandLineRunner {
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
+    }
+
+    private void ensureAssetAuditMetadataColumns() {
+        String[] alters = {
+                "ALTER TABLE mcp_service ADD COLUMN version VARCHAR(32) DEFAULT 'v1.0.0'",
+                "ALTER TABLE mcp_service ADD COLUMN active_version VARCHAR(32) DEFAULT 'v1.0.0'",
+                "ALTER TABLE mcp_service ADD COLUMN draft_version VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE mcp_service ADD COLUMN created_at VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE mcp_service ADD COLUMN created_by VARCHAR(80) DEFAULT ''",
+                "ALTER TABLE mcp_service ADD COLUMN updated_by VARCHAR(80) DEFAULT ''",
+                "ALTER TABLE mcp_service ADD COLUMN published_at VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE skill_asset ADD COLUMN active_version VARCHAR(32) DEFAULT 'v1.0.0'",
+                "ALTER TABLE skill_asset ADD COLUMN draft_version VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE skill_asset ADD COLUMN created_at VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE skill_asset ADD COLUMN created_by VARCHAR(80) DEFAULT ''",
+                "ALTER TABLE skill_asset ADD COLUMN updated_by VARCHAR(80) DEFAULT ''",
+                "ALTER TABLE skill_asset ADD COLUMN published_at VARCHAR(32) DEFAULT ''",
+                """
+                CREATE TABLE IF NOT EXISTS `asset_version` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `asset_type` VARCHAR(16) NOT NULL,
+                  `asset_code` VARCHAR(64) NOT NULL,
+                  `version` VARCHAR(32) NOT NULL,
+                  `status` VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+                  `changelog` TEXT,
+                  `snapshot_json` LONGTEXT NOT NULL,
+                  `order_no` VARCHAR(64) DEFAULT '',
+                  `created_by` VARCHAR(80) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `created_at` VARCHAR(32) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  `published_at` VARCHAR(32) DEFAULT '',
+                  `offline_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_asset_ver` (`asset_type`, `asset_code`, `version`),
+                  INDEX `idx_asset_status` (`asset_type`, `asset_code`, `status`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """
+        };
+        for (String sql : alters) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+        try {
+            jdbcTemplate.execute("UPDATE mcp_service SET version = 'v1.0.0' WHERE version IS NULL OR TRIM(version) = ''");
+            jdbcTemplate.execute("UPDATE mcp_service SET active_version = version WHERE active_version IS NULL OR TRIM(active_version) = ''");
+            jdbcTemplate.execute("UPDATE mcp_service SET created_at = CASE WHEN updated_at IS NOT NULL AND TRIM(updated_at) <> '' THEN updated_at ELSE '2026-12-01 09:30' END WHERE created_at IS NULL OR TRIM(created_at) = ''");
+            jdbcTemplate.execute("UPDATE mcp_service SET created_by = '李娜' WHERE created_by IS NULL OR TRIM(created_by) = ''");
+            jdbcTemplate.execute("UPDATE mcp_service SET updated_by = '张伟' WHERE updated_by IS NULL OR TRIM(updated_by) = ''");
+            jdbcTemplate.execute("UPDATE mcp_service SET published_at = updated_at WHERE status = 'PUBLISHED' AND (published_at IS NULL OR TRIM(published_at) = '')");
+            jdbcTemplate.execute("UPDATE skill_asset SET version = 'v1.0.0' WHERE version IS NULL OR TRIM(version) = ''");
+            jdbcTemplate.execute("UPDATE skill_asset SET active_version = version WHERE active_version IS NULL OR TRIM(active_version) = ''");
+            jdbcTemplate.execute("UPDATE skill_asset SET created_at = CASE WHEN updated_at IS NOT NULL AND TRIM(updated_at) <> '' THEN updated_at ELSE '2026-12-01 10:00' END WHERE created_at IS NULL OR TRIM(created_at) = ''");
+            jdbcTemplate.execute("UPDATE skill_asset SET created_by = CASE WHEN author IS NOT NULL AND TRIM(author) <> '' THEN author ELSE '李娜' END WHERE created_by IS NULL OR TRIM(created_by) = ''");
+            jdbcTemplate.execute("UPDATE skill_asset SET updated_by = CASE WHEN author IS NOT NULL AND TRIM(author) <> '' THEN author ELSE '张伟' END WHERE updated_by IS NULL OR TRIM(updated_by) = ''");
+            jdbcTemplate.execute("UPDATE skill_asset SET published_at = updated_at WHERE status = 'PUBLISHED' AND (published_at IS NULL OR TRIM(published_at) = '')");
+        } catch (Exception ignored) {}
+    }
+
+    private void ensureApiWrapperSchemaAndSeed() {
+        String[] ddls = {
+                """
+                CREATE TABLE IF NOT EXISTS `api_data_source` (
+                  `source_id` VARCHAR(64) NOT NULL,
+                  `source_name` VARCHAR(160) NOT NULL,
+                  `source_type` VARCHAR(32) NOT NULL DEFAULT 'OPENAPI',
+                  `base_url` VARCHAR(300) NOT NULL,
+                  `auth_type` VARCHAR(32) NOT NULL DEFAULT 'NONE',
+                  `auth_header_name` VARCHAR(80) DEFAULT 'Authorization',
+                  `auth_secret_enc` TEXT,
+                  `openapi_url` VARCHAR(300) DEFAULT '',
+                  `health_status` VARCHAR(32) DEFAULT 'HEALTHY',
+                  `created_by` VARCHAR(80) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `created_at` VARCHAR(32) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`source_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                "ALTER TABLE legacy_api ADD COLUMN source_id VARCHAR(64) DEFAULT 'src_amg'",
+                "ALTER TABLE legacy_api ADD COLUMN input_schema_json TEXT",
+                "ALTER TABLE legacy_api ADD COLUMN timeout_ms INT DEFAULT 8000",
+                "ALTER TABLE legacy_api ADD COLUMN updated_at VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE mcp_service ADD COLUMN source_type VARCHAR(24) DEFAULT 'NATIVE'",
+                "ALTER TABLE mcp_service ADD COLUMN wrapper_config_json LONGTEXT"
+        };
+        for (String sql : ddls) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+        try {
+            jdbcTemplate.execute("UPDATE mcp_service SET source_type = 'NATIVE' WHERE source_type IS NULL OR TRIM(source_type) = ''");
+            Integer cnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM api_data_source", Integer.class);
+            if (cnt == null || cnt == 0) {
+                jdbcTemplate.execute("INSERT INTO api_data_source (source_id, source_name, source_type, base_url, auth_type, auth_header_name, auth_secret_enc, openapi_url, health_status, created_by, updated_by, created_at, updated_at) VALUES " +
+                        "('src_crm', 'CRM 客户中心', 'OPENAPI', 'https://crm.corp.internal', 'BEARER', 'Authorization', '', 'https://crm.corp.internal/v3/api-docs', 'HEALTHY', '李娜', '张伟', '2026-12-01 09:30', '2026-12-01 09:30')," +
+                        "('src_oa', 'OA 智慧办公系统', 'MANUAL', 'https://oa.corp.internal', 'API_KEY', 'X-API-Key', '', '', 'HEALTHY', '李娜', '张伟', '2026-12-01 10:00', '2026-12-01 10:00')," +
+                        "('src_amg', '集团 AMG 核心网关', 'GATEWAY_SYNC', 'https://amg.corp.internal:8443', 'NONE', 'Authorization', '', '', 'HEALTHY', '张伟', '张伟', '2026-12-01 10:30', '2026-12-01 10:30')");
+            }
+            jdbcTemplate.execute("UPDATE legacy_api SET source_id = 'src_crm' WHERE path LIKE '/api/crm/%' AND (source_id IS NULL OR source_id = '' OR source_id = 'src_amg')");
+            jdbcTemplate.execute("UPDATE legacy_api SET source_id = 'src_oa' WHERE path LIKE '/api/oa/%' AND (source_id IS NULL OR source_id = '' OR source_id = 'src_amg')");
+            jdbcTemplate.execute("UPDATE legacy_api SET source_id = 'src_amg' WHERE source_id IS NULL OR TRIM(source_id) = ''");
+        } catch (Exception ignored) {}
     }
 
     private void backfillAppKeysAndUserPats() {

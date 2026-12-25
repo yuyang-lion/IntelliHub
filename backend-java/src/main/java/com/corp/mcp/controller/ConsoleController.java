@@ -3,10 +3,12 @@ package com.corp.mcp.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
+import com.corp.mcp.service.AssetVersionService;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.SysAuditLogService;
 import com.corp.mcp.service.UserSessionContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,12 +30,15 @@ public class ConsoleController {
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
     private final SysAuditLogService sysAuditLogService;
+    private final AssetVersionService assetVersionService;
 
+    @Autowired
     public ConsoleController(McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
                              McpSubscriptionMapper subMapper, McpAuditLogMapper auditMapper,
                              BpmnWorkflowEngine workflowEngine, IamMemoryStore iam,
                              UserSessionContext sessionContext,
-                             SysAuditLogService sysAuditLogService) {
+                             SysAuditLogService sysAuditLogService,
+                             AssetVersionService assetVersionService) {
         this.mcpMapper = mcpMapper;
         this.orderMapper = orderMapper;
         this.subMapper = subMapper;
@@ -42,6 +47,15 @@ public class ConsoleController {
         this.iam = iam;
         this.sessionContext = sessionContext;
         this.sysAuditLogService = sysAuditLogService;
+        this.assetVersionService = assetVersionService;
+    }
+
+    public ConsoleController(McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
+                             McpSubscriptionMapper subMapper, McpAuditLogMapper auditMapper,
+                             BpmnWorkflowEngine workflowEngine, IamMemoryStore iam,
+                             UserSessionContext sessionContext,
+                             SysAuditLogService sysAuditLogService) {
+        this(mcpMapper, orderMapper, subMapper, auditMapper, workflowEngine, iam, sessionContext, sysAuditLogService, null);
     }
 
     private Map<String, Object> mcpToMap(McpService m) {
@@ -71,7 +85,16 @@ public class ConsoleController {
         map.put("iconColor", m.getIconColor());
         map.put("summary", m.getSummary());
         map.put("usageMd", m.getUsageMd());
-        map.put("updatedAt", m.getUpdatedAt());
+        map.put("sourceType", m.getSourceType() != null && !m.getSourceType().isBlank() ? m.getSourceType() : "NATIVE");
+        map.put("version", m.getVersion() != null && !m.getVersion().isBlank() ? m.getVersion() : "v1.0.0");
+        map.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt() : "");
+        map.put("updatedAt", m.getUpdatedAt() != null ? m.getUpdatedAt() : "");
+        map.put("createdBy", m.getCreatedBy() != null ? m.getCreatedBy() : "");
+        map.put("updatedBy", m.getUpdatedBy() != null ? m.getUpdatedBy() : "");
+        map.put("publishedAt", m.getPublishedAt() != null ? m.getPublishedAt() : "");
+        if (assetVersionService != null) {
+            map.putAll(assetVersionService.getVersionSummary("MCP", m.getMcpCode()));
+        }
         if (m.getArtifactJson() != null && !m.getArtifactJson().isBlank()) {
             map.put("artifact", iam.fromJsonMap(m.getArtifactJson()));
         }
@@ -268,7 +291,17 @@ public class ConsoleController {
                 )));
             }
         }
-        m.setUpdatedAt(LocalDate.now().toString());
+        String nowStr = LocalDateTime.now().format(DT_MIN);
+        String actorName = sessionContext.getCurrentUserName(iam);
+        String verRaw = body.get("version") != null ? String.valueOf(body.get("version")).trim() : "v1.0.0";
+        if (verRaw.isBlank()) verRaw = "v1.0.0";
+        if (!verRaw.startsWith("v")) verRaw = "v" + verRaw;
+        m.setVersion(verRaw);
+        m.setCreatedAt(nowStr);
+        m.setUpdatedAt(nowStr);
+        m.setCreatedBy(actorName);
+        m.setUpdatedBy(actorName);
+        m.setPublishedAt("");
         mcpMapper.insert(m);
 
         if (!isDraft) {
@@ -330,11 +363,27 @@ public class ConsoleController {
                             .body(Map.of("message", "审批拦截：仅审批通过（PUBLISHED）的 MCP 服务允许上架至广场"));
                 }
                 m.setMarketStatus("LISTED");
+                String nowTs = LocalDateTime.now().format(DT_MIN);
+                m.setUpdatedAt(nowTs);
+                m.setUpdatedBy(sessionContext.getCurrentUserName(iam));
+                if (m.getPublishedAt() == null || m.getPublishedAt().isBlank()) m.setPublishedAt(nowTs);
                 mcpMapper.updateById(m);
                 return ResponseEntity.ok(Map.of("message", "已上架至 MCP 广场"));
             }
-            case "unlist" -> { m.setMarketStatus("UNLISTED"); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", "已从 MCP 广场下架")); }
-            case "toggle-featured" -> { m.setFeatured(!Boolean.TRUE.equals(m.getFeatured())); mcpMapper.updateById(m); return ResponseEntity.ok(Map.of("message", m.getFeatured() ? "已标记为精选" : "已取消精选")); }
+            case "unlist" -> {
+                m.setMarketStatus("UNLISTED");
+                m.setUpdatedAt(LocalDateTime.now().format(DT_MIN));
+                m.setUpdatedBy(sessionContext.getCurrentUserName(iam));
+                mcpMapper.updateById(m);
+                return ResponseEntity.ok(Map.of("message", "已从 MCP 广场下架"));
+            }
+            case "toggle-featured" -> {
+                m.setFeatured(!Boolean.TRUE.equals(m.getFeatured()));
+                m.setUpdatedAt(LocalDateTime.now().format(DT_MIN));
+                m.setUpdatedBy(sessionContext.getCurrentUserName(iam));
+                mcpMapper.updateById(m);
+                return ResponseEntity.ok(Map.of("message", m.getFeatured() ? "已标记为精选" : "已取消精选"));
+            }
             default -> { return ResponseEntity.badRequest().body(Map.of("message", "未知操作")); }
         }
     }
@@ -342,43 +391,6 @@ public class ConsoleController {
     @GetMapping("/legacy-apis")
     public Map<String, Object> legacyApis() {
         return Map.of("items", iam.listLegacyApis());
-    }
-
-    @PostMapping("/wrappers")
-    public ResponseEntity<?> wrapApis(@RequestBody Map<String, Object> body) {
-        if (!canProvide()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权执行 API 零代码封装托管"));
-        }
-        String mcpCode = "M00601" + String.format("%05d", mcpMapper.selectCount(null) + 201);
-        McpService m = new McpService();
-        m.setMcpCode(mcpCode);
-        m.setAppCode("00601001");
-        m.setOrgName("信息技术中心 · 网关零代码托管");
-        m.setNameEn(String.valueOf(body.getOrDefault("nameEn", "wrapped-api-mcp")));
-        m.setNameCn(String.valueOf(body.getOrDefault("nameCn", "零代码封装托管 MCP")));
-        m.setInvokeMode("REMOTE");
-        m.setTransportJson("[\"STREAMABLE_HTTP\"]");
-        m.setCategoryId("marketing");
-        m.setCategoryName("业务与营销支撑");
-        m.setTagsJson("[\"网关零代码托管\"]");
-        m.setFeatured(false);
-        m.setHealth("HEALTHY");
-        m.setStatus("PUBLISHED");
-        m.setMarketStatus("LISTED");
-        m.setTrialEnabled(true);
-        m.setTrialHours(2);
-        m.setTrialQuota(25);
-        m.setEndpoint("https://mcp-proxy.corp.internal/v1/" + mcpCode + "/mcp");
-        m.setTimeoutMs(15000);
-        m.setMaxQps(500);
-        m.setIconText("封");
-        m.setIconBg("#E0E7FF");
-        m.setIconColor("#4338CA");
-        m.setSummary("通过零代码封装引擎将存量网关 API 直接转为标准 Streamable HTTP MCP 服务。");
-        m.setToolsJson("[{\"toolName\":\"query_customer_orders\",\"toolCnName\":\"客户订单查询\",\"riskLevel\":\"READ_ONLY\",\"desc\":\"网关零代码协议转换\"}]");
-        m.setUpdatedAt(LocalDate.now().toString());
-        mcpMapper.insert(m);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("mcp", mcpToMap(m), "message", "封装成功！已自动生成托管 MCP " + mcpCode));
     }
 
     @GetMapping("/orders")
@@ -421,7 +433,7 @@ public class ConsoleController {
         McpOrder o = orderMapper.selectById(orderNo);
         if (o == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "工单不存在"));
         McpService mcp = mcpMapper.selectById(o.getMcpCode());
-        boolean isSkill = "SKILL_PUBLISH".equals(o.getOrderType());
+        boolean isSkill = "SKILL_PUBLISH".equals(o.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(o.getOrderType());
         boolean isLocal = mcp != null && "LOCAL".equalsIgnoreCase(mcp.getInvokeMode());
         Map<String, Object> report = isSkill
                 ? Map.of(
@@ -492,21 +504,29 @@ public class ConsoleController {
         o.setComment(comment.isBlank() ? ("APPROVE".equals(decision) ? "审核通过" : "驳回") : comment);
         orderMapper.updateById(o);
         if ("APPROVE".equals(decision) && mcp != null && "PUBLISH_VERIFY".equals(o.getOrderType())) {
+            String pubNow = LocalDateTime.now().format(DT_MIN);
             mcp.setStatus("PUBLISHED");
             mcp.setMarketStatus("LISTED");
+            mcp.setPublishedAt(pubNow);
+            mcp.setUpdatedAt(pubNow);
+            mcp.setUpdatedBy(actorName);
             if (setFeatured) mcp.setFeatured(true);
             mcpMapper.updateById(mcp);
         } else if ("SKILL_PUBLISH".equals(o.getOrderType())) {
             SkillAsset sk = iam.findSkillEntity(o.getMcpCode());
             if (sk != null) {
+                String pubNow = LocalDateTime.now().format(DT_MIN);
                 if ("APPROVE".equals(decision)) {
                     sk.setStatus("PUBLISHED");
                     sk.setMarketStatus("LISTED");
+                    sk.setPublishedAt(pubNow);
                     if (setFeatured) sk.setFeatured(true);
                 } else {
                     sk.setStatus("DRAFT");
                     sk.setMarketStatus("UNLISTED");
                 }
+                sk.setUpdatedAt(pubNow);
+                sk.setUpdatedBy(actorName);
                 iam.updateSkill(sk);
             }
         } else if ("APPROVE".equals(decision) && "SUBSCRIBE".equals(o.getOrderType())) {
@@ -640,7 +660,16 @@ public class ConsoleController {
         if (body.get("appCode") != null && !String.valueOf(body.get("appCode")).isBlank()) {
             m.setAppCode(String.valueOf(body.get("appCode")).trim());
         }
+        if (body.get("version") != null && !String.valueOf(body.get("version")).isBlank()) {
+            String v = String.valueOf(body.get("version")).trim();
+            if (!v.matches("^v?\\d+\\.\\d+\\.\\d+$")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "版本号须符合语义化版本规范（如 v1.2.0）"));
+            }
+            m.setVersion(v.startsWith("v") ? v : "v" + v);
+        }
+        m.setUpdatedAt(LocalDateTime.now().format(DT_MIN));
+        m.setUpdatedBy(sessionContext.getCurrentUserName(iam));
         mcpMapper.updateById(m);
-        return ResponseEntity.ok(Map.of("mcp", mcpToMap(m), "message", "已更新「" + m.getNameCn() + "」的归属应用与能力分类"));
+        return ResponseEntity.ok(Map.of("mcp", mcpToMap(m), "message", "已更新「" + m.getNameCn() + "」的归属应用、分类与版本"));
     }
 }

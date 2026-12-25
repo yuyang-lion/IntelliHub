@@ -175,8 +175,10 @@ public class ProcessCenterController {
         return switch (String.valueOf(orderType)) {
             case "SUBSCRIBE" -> "MCP 正式授权申请";
             case "PUBLISH_VERIFY" -> "MCP 发布与连通性验证";
+            case "MCP_VERSION_PUBLISH" -> "MCP 新版本发布审批";
             case "CHANGE" -> "MCP 服务变更审核";
             case "SKILL_PUBLISH" -> "Skill 上架审批";
+            case "SKILL_VERSION_PUBLISH" -> "Skill 新版本发布审批";
             default -> "企业能力审批流程";
         };
     }
