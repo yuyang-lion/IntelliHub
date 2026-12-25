@@ -443,7 +443,6 @@
           <div class="form-group"><label class="form-label">* 姓名</label><input v-model="editUserForm.name" class="form-input" /></div>
           <div class="form-group"><label class="form-label">* 工号</label><input v-model="editUserForm.empNo" class="form-input" /></div>
           <div class="form-group"><label class="form-label">* 4A 主账号</label><input v-model="editUserForm.master4aId" class="form-input" /></div>
-          <div class="form-group"><label class="form-label">4A 从账号</label><input v-model="editUserForm.subAccount" class="form-input" /></div>
           <div class="form-group"><label class="form-label">手机号</label><input v-model="editUserForm.phoneMasked" class="form-input" placeholder="如：138****8001" /></div>
           <div class="form-group"><label class="form-label">企业邮箱</label><input v-model="editUserForm.email" class="form-input" placeholder="user@corp.internal" /></div>
           <div class="form-group">
@@ -455,18 +454,6 @@
               </option>
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">账号状态</label>
-            <select v-model="editUserForm.status" class="form-select">
-              <option value="ACTIVE">ACTIVE (正常)</option>
-              <option value="EXPIRING">EXPIRING (即将过期)</option>
-              <option value="LOCKED">LOCKED (冻结)</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">有效期至</label>
-          <input v-model="editUserForm.expireAt" type="date" class="form-input" />
         </div>
         <div class="form-group">
           <label class="form-label">角色授权（含 SoD-003 校验）</label>
@@ -511,7 +498,7 @@ const roleDraft = ref([]);
 const orgModalUser = ref(null);
 const orgDraftId = ref("");
 const editUserModal = ref(null);
-const editUserForm = reactive({ name: "", empNo: "", master4aId: "", subAccount: "", phoneMasked: "", email: "", orgId: "", status: "ACTIVE", expireAt: "", roles: [] });
+const editUserForm = reactive({ name: "", empNo: "", master4aId: "", phoneMasked: "", email: "", orgId: "", roles: [] });
 const editSodConflict = computed(() =>
   editUserForm.roles.includes("SECURITY_AUDITOR") &&
   (editUserForm.roles.includes("PROVIDER") || editUserForm.roles.includes("PLATFORM_ADMIN"))
@@ -522,12 +509,9 @@ function openEditUserModal(u) {
   editUserForm.name = u.name || "";
   editUserForm.empNo = u.empNo || "";
   editUserForm.master4aId = u.master4aId || "";
-  editUserForm.subAccount = u.subAccount || "";
   editUserForm.phoneMasked = u.phoneMasked || "";
   editUserForm.email = u.email || "";
   editUserForm.orgId = u.orgId || "";
-  editUserForm.status = u.status || "ACTIVE";
-  editUserForm.expireAt = u.expireAt || "";
   editUserForm.roles = [...(u.roles || [])];
 }
 

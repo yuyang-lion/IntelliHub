@@ -1,6 +1,10 @@
 package com.corp.mcp.controller;
 
+import com.corp.mcp.entity.McpOrder;
 import com.corp.mcp.entity.SkillAsset;
+import com.corp.mcp.entity.WfProcessDef;
+import com.corp.mcp.mapper.McpOrderMapper;
+import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.UserSessionContext;
 import org.springframework.http.HttpStatus;
@@ -8,16 +12,26 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
 public class SkillsController {
+    private static final DateTimeFormatter DT_MIN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
+    private final McpOrderMapper orderMapper;
+    private final BpmnWorkflowEngine workflowEngine;
 
-    public SkillsController(IamMemoryStore iam, UserSessionContext sessionContext) {
+    public SkillsController(IamMemoryStore iam,
+                            UserSessionContext sessionContext,
+                            McpOrderMapper orderMapper,
+                            BpmnWorkflowEngine workflowEngine) {
         this.iam = iam;
         this.sessionContext = sessionContext;
+        this.orderMapper = orderMapper;
+        this.workflowEngine = workflowEngine;
     }
 
     @GetMapping("/api/v1/market/skills")
@@ -105,12 +119,44 @@ public class SkillsController {
         if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权发布 Skill（需服务提供者或管理员角色）"));
         }
+        boolean isDraft = Boolean.TRUE.equals(body.get("saveAsDraft"));
         Map<String, Object> sk = iam.createSkill(body);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("skill", sk, "message", "Skill " + sk.get("skillCode") + " 已创建并上架至 Skill 广场"));
+        String skillCode = String.valueOf(sk.get("skillCode"));
+        if (isDraft) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                    "skill", sk,
+                    "message", "Skill " + skillCode + " 已保存为草稿"
+            ));
+        }
+        McpOrder order = submitSkillApproval(iam.findSkillEntity(skillCode));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "skill", iam.findSkillMap(skillCode),
+                "order", order,
+                "message", "Skill " + skillCode + " 已创建并触发 BPMN 2.0 审批流，生成审批单 " + order.getOrderNo() + "（审批通过后自动上架）"
+        ));
     }
 
     @PostMapping("/api/v1/console/skills/{code}/{action}")
     public ResponseEntity<?> skillAction(@PathVariable String code, @PathVariable String action) {
+        if ("publish".equals(action)) {
+            if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权提交 Skill 发布审批"));
+            }
+            SkillAsset s = iam.findSkillEntity(code);
+            if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
+            if ("PUBLISHING".equals(s.getStatus())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "该 Skill 已在审批流程中，请勿重复提交"));
+            }
+            s.setStatus("PUBLISHING");
+            s.setMarketStatus("UNLISTED");
+            iam.updateSkill(s);
+            McpOrder order = submitSkillApproval(s);
+            return ResponseEntity.ok(Map.of(
+                    "skill", iam.findSkillMap(code),
+                    "order", order,
+                    "message", "已提交 Skill 发布 BPMN 审批，工单号：" + order.getOrderNo()
+            ));
+        }
         if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "OPS_VERIFIER")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台/机构管理员或运维验证员可执行 Skill 上下架与精选操作"));
         }
@@ -127,5 +173,22 @@ public class SkillsController {
         else if ("toggle-featured".equals(action)) s.setFeatured(!Boolean.TRUE.equals(s.getFeatured()));
         iam.updateSkill(s);
         return ResponseEntity.ok(Map.of("skill", iam.findSkillMap(code), "message", "Skill 状态已更新"));
+    }
+
+    private McpOrder submitSkillApproval(SkillAsset skill) {
+        McpOrder order = new McpOrder();
+        order.setOrderNo("SKB" + System.currentTimeMillis() % 100000000);
+        order.setOrderType("SKILL_PUBLISH");
+        order.setTitle("Skill 发布审批 · " + skill.getNameCn());
+        order.setMcpCode(skill.getSkillCode());
+        order.setApplicantId(sessionContext.getCurrentUserId(iam));
+        order.setApplicantName(sessionContext.getCurrentUserName(iam));
+        order.setOrgCode("00601");
+        order.setStatus("PENDING");
+        order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
+        orderMapper.insert(order);
+        workflowEngine.startSkillWorkflowForOrder(
+                skill, order, sessionContext.getCurrentUserId(iam), sessionContext.getCurrentUserName(iam));
+        return order;
     }
 }

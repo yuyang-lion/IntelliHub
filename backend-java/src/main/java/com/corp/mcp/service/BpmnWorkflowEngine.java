@@ -5,6 +5,7 @@ import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.*;
 
@@ -23,9 +24,29 @@ public class BpmnWorkflowEngine {
     private final WfProcessInstanceMapper instanceMapper;
     private final WfTaskLogMapper taskLogMapper;
     private final McpServiceMapper mcpMapper;
+    private final SkillAssetMapper skillAssetMapper;
     private final McpOrderMapper orderMapper;
     private final McpAuditLogMapper auditMapper;
     private final ObjectMapper objectMapper;
+
+    @Autowired
+    public BpmnWorkflowEngine(WfProcessDefMapper defMapper,
+                              WfProcessInstanceMapper instanceMapper,
+                              WfTaskLogMapper taskLogMapper,
+                              McpServiceMapper mcpMapper,
+                              SkillAssetMapper skillAssetMapper,
+                              McpOrderMapper orderMapper,
+                              McpAuditLogMapper auditMapper,
+                              ObjectMapper objectMapper) {
+        this.defMapper = defMapper;
+        this.instanceMapper = instanceMapper;
+        this.taskLogMapper = taskLogMapper;
+        this.mcpMapper = mcpMapper;
+        this.skillAssetMapper = skillAssetMapper;
+        this.orderMapper = orderMapper;
+        this.auditMapper = auditMapper;
+        this.objectMapper = objectMapper;
+    }
 
     public BpmnWorkflowEngine(WfProcessDefMapper defMapper,
                               WfProcessInstanceMapper instanceMapper,
@@ -34,13 +55,7 @@ public class BpmnWorkflowEngine {
                               McpOrderMapper orderMapper,
                               McpAuditLogMapper auditMapper,
                               ObjectMapper objectMapper) {
-        this.defMapper = defMapper;
-        this.instanceMapper = instanceMapper;
-        this.taskLogMapper = taskLogMapper;
-        this.mcpMapper = mcpMapper;
-        this.orderMapper = orderMapper;
-        this.auditMapper = auditMapper;
-        this.objectMapper = objectMapper;
+        this(defMapper, instanceMapper, taskLogMapper, mcpMapper, null, orderMapper, auditMapper, objectMapper);
     }
 
     public static class BpmnNode {
@@ -318,6 +333,63 @@ public class BpmnWorkflowEngine {
         return Map.of("instance", inst, "workflow", wf, "matchedBy", match.get("matchedBy"));
     }
 
+    public Map<String, Object> startSkillWorkflowForOrder(SkillAsset skill, McpOrder order, String userId, String userName) {
+        Map<String, Object> match = matchWorkflow(order.getOrgCode() + "001", skill.getCategoryId(), userId, "SKILL_CREATE_PUBLISH");
+        WfProcessDef wf = (WfProcessDef) match.get("workflow");
+        if (wf == null) {
+            match = matchWorkflow(order.getOrgCode() + "001", skill.getCategoryId(), userId, "MCP_CREATE_PUBLISH");
+            wf = (WfProcessDef) match.get("workflow");
+        }
+        if (wf == null) return null;
+
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        ctx.put("assetType", "SKILL");
+        ctx.put("invokeMode", "LOCAL");
+        ctx.put("hasHighRiskTool", false);
+        ctx.put("orgCode", order.getOrgCode());
+        ctx.put("categoryId", skill.getCategoryId());
+
+        BpmnGraph graph = parseXml(wf.getBpmnXml());
+        BpmnNode start = graph.nodes.values().stream().filter(n -> "StartEvent".equals(n.type)).findFirst().orElse(null);
+
+        WfProcessInstance inst = new WfProcessInstance();
+        inst.setInstanceId("WFI" + System.currentTimeMillis() % 100000000);
+        inst.setOrderNo(order.getOrderNo());
+        inst.setMcpCode(skill.getSkillCode());
+        inst.setProcessDefId(wf.getId());
+        inst.setProcessName(wf.getName());
+        inst.setProcessVersion(wf.getVersion());
+        inst.setBpmnXmlSnapshot(wf.getBpmnXml());
+        inst.setCurrentNodeIds("[]");
+        inst.setCompletedNodeIds("[]");
+        inst.setRejectedNodeIds("[]");
+        inst.setContextJson(toJson(ctx));
+        inst.setStatus("RUNNING");
+        inst.setStartedAt(LocalDateTime.now());
+        instanceMapper.insert(inst);
+
+        if (start != null) {
+            advanceFromNodes(List.of(start.id), graph, inst, order, null, ctx);
+        }
+
+        McpAuditLog log = new McpAuditLog();
+        log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
+        log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+        log.setTime(LocalDateTime.now().format(FMT));
+        log.setMcpCode(skill.getSkillCode());
+        log.setMcpName(skill.getNameCn());
+        log.setToolName("bpmn:startSkillProcess");
+        log.setCaller(userName);
+        log.setAgent("Java BPMN 2.0 引擎 (" + wf.getProcessKey() + " v" + wf.getVersion() + ")");
+        log.setLatencyMs(8);
+        log.setStatus("200 OK");
+        log.setReqSummary("{\"orderNo\":\"" + order.getOrderNo() + "\",\"skillCode\":\"" + skill.getSkillCode() + "\"}");
+        log.setRespSummary("{\"instanceId\":\"" + inst.getInstanceId() + "\"}");
+        auditMapper.insert(log);
+
+        return Map.of("instance", inst, "workflow", wf, "matchedBy", match.get("matchedBy"));
+    }
+
     public static final String STANDARD_SUBSCRIBE_BPMN_XML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -443,6 +515,13 @@ public class BpmnWorkflowEngine {
             if (mcp != null && "PUBLISH_VERIFY".equals(order.getOrderType())) {
                 mcp.setStatus("CREATED");
                 mcpMapper.updateById(mcp);
+            } else if ("SKILL_PUBLISH".equals(order.getOrderType())) {
+                SkillAsset sk = skillAssetMapper.selectById(order.getMcpCode());
+                if (sk != null) {
+                    sk.setStatus("DRAFT");
+                    sk.setMarketStatus("UNLISTED");
+                    skillAssetMapper.updateById(sk);
+                }
             }
             return Map.of("finished", true, "message", "节点「" + tl.getNodeName() + "」已驳回");
         }
@@ -467,10 +546,20 @@ public class BpmnWorkflowEngine {
                 mcp.setMarketStatus("LISTED");
                 if (setFeatured) mcp.setFeatured(true);
                 mcpMapper.updateById(mcp);
+            } else if ("SKILL_PUBLISH".equals(order.getOrderType())) {
+                SkillAsset sk = skillAssetMapper.selectById(order.getMcpCode());
+                if (sk != null) {
+                    sk.setStatus("PUBLISHED");
+                    sk.setMarketStatus("LISTED");
+                    if (setFeatured) sk.setFeatured(true);
+                    skillAssetMapper.updateById(sk);
+                }
             }
             String doneMsg = "SUBSCRIBE".equals(order.getOrderType())
                     ? "节点「" + tl.getNodeName() + "」通过，正式访问凭证已自动签发并同步至「我的服务与凭证」"
-                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场";
+                    : ("SKILL_PUBLISH".equals(order.getOrderType())
+                            ? "节点「" + tl.getNodeName() + "」通过，Skill 已自动发布并上架至 Skill 广场"
+                            : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场");
             return Map.of("finished", true, "message", doneMsg);
         }
 
@@ -531,6 +620,13 @@ public class BpmnWorkflowEngine {
                         mcp.setStatus("PUBLISHED");
                         mcp.setMarketStatus("LISTED");
                         mcpMapper.updateById(mcp);
+                    } else if ("SKILL_PUBLISH".equals(order.getOrderType())) {
+                        SkillAsset sk = skillAssetMapper.selectById(order.getMcpCode());
+                        if (sk != null) {
+                            sk.setStatus("PUBLISHED");
+                            sk.setMarketStatus("LISTED");
+                            skillAssetMapper.updateById(sk);
+                        }
                     }
                 }
             }

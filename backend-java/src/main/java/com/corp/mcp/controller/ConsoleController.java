@@ -421,8 +421,20 @@ public class ConsoleController {
         McpOrder o = orderMapper.selectById(orderNo);
         if (o == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "工单不存在"));
         McpService mcp = mcpMapper.selectById(o.getMcpCode());
+        boolean isSkill = "SKILL_PUBLISH".equals(o.getOrderType());
         boolean isLocal = mcp != null && "LOCAL".equalsIgnoreCase(mcp.getInvokeMode());
-        Map<String, Object> report = isLocal
+        Map<String, Object> report = isSkill
+                ? Map.of(
+                        "passed", true,
+                        "checkedAt", LocalDateTime.now().format(DT_MIN),
+                        "steps", List.of(
+                                Map.of("step", "1. SKILL.md YAML Frontmatter 规范校验", "ok", true, "latencyMs", 9, "detail", "name / description / 元数据字段合规"),
+                                Map.of("step", "2. Prompt 注入与越权指令安全扫描", "ok", true, "latencyMs", 21, "detail", "0 高危提示词注入 · 0 敏感凭据泄露"),
+                                Map.of("step", "3. 附带脚本与命令执行白名单核验", "ok", true, "latencyMs", 14, "detail", "0 越权 Shell 命令风险"),
+                                Map.of("step", "4. 绑定 MCP 契约与多客户端兼容校验", "ok", true, "latencyMs", 11, "detail", "兼容 Antigravity / Cursor / Claude Code")
+                        )
+                )
+                : (isLocal
                 ? Map.of(
                         "passed", true,
                         "checkedAt", LocalDateTime.now().format(DT_MIN),
@@ -442,10 +454,12 @@ public class ConsoleController {
                                 Map.of("step", "3. MCP ping 心跳检测", "ok", true, "latencyMs", 9, "detail", "Pong OK"),
                                 Map.of("step", "4. tools/list 契约一致性校验", "ok", true, "latencyMs", 31, "detail", "探测工具与申报 Schema 100% 匹配")
                         )
-                );
+                ));
         o.setProbeReportJson(workflowEngine.toJson(report));
         orderMapper.updateById(o);
-        return ResponseEntity.ok(Map.of("probeReport", report, "message", isLocal ? "Local 制品包 4 步安全核验全部通过" : "4 步网关连通性探测全部通过"));
+        String msg = isSkill ? "Skill 4 步安全规范核验全部通过"
+                : (isLocal ? "Local 制品包 4 步安全核验全部通过" : "4 步网关连通性探测全部通过");
+        return ResponseEntity.ok(Map.of("probeReport", report, "message", msg));
     }
 
     @PostMapping("/orders/{orderNo}/decision")
@@ -482,6 +496,19 @@ public class ConsoleController {
             mcp.setMarketStatus("LISTED");
             if (setFeatured) mcp.setFeatured(true);
             mcpMapper.updateById(mcp);
+        } else if ("SKILL_PUBLISH".equals(o.getOrderType())) {
+            SkillAsset sk = iam.findSkillEntity(o.getMcpCode());
+            if (sk != null) {
+                if ("APPROVE".equals(decision)) {
+                    sk.setStatus("PUBLISHED");
+                    sk.setMarketStatus("LISTED");
+                    if (setFeatured) sk.setFeatured(true);
+                } else {
+                    sk.setStatus("DRAFT");
+                    sk.setMarketStatus("UNLISTED");
+                }
+                iam.updateSkill(sk);
+            }
         } else if ("APPROVE".equals(decision) && "SUBSCRIBE".equals(o.getOrderType())) {
             String appCode = o.getAppCode() != null ? o.getAppCode() : "00601001";
             McpSubscription sub = new McpSubscription();

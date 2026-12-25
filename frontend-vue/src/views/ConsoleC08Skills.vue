@@ -17,10 +17,22 @@
             <td>{{ s.categoryName }}</td>
             <td><code>{{ s.version }}</code></td>
             <td>⬇ {{ s.installs }} / ★ {{ s.stars }}</td>
-            <td><span class="badge" :class="s.marketStatus === 'LISTED' ? 'badge-green' : 'badge-gray'">{{ s.marketStatus === 'LISTED' ? '已上架' : '未上架' }}</span></td>
             <td>
-              <button class="btn-link" @click="act(s.skillCode, 'toggle-featured')">{{ s.featured ? '取消精选' : '设为精选' }}</button>
-              <button class="btn-link" @click="act(s.skillCode, s.marketStatus === 'LISTED' ? 'unlist' : 'list')">{{ s.marketStatus === 'LISTED' ? '下架' : '上架' }}</button>
+              <span v-if="s.status === 'PUBLISHING'" class="badge badge-amber">审批中</span>
+              <span v-else-if="s.status === 'DRAFT'" class="badge badge-gray">草稿</span>
+              <span v-else class="badge" :class="s.marketStatus === 'LISTED' ? 'badge-green' : 'badge-gray'">{{ s.marketStatus === 'LISTED' ? '已上架' : '已下架' }}</span>
+            </td>
+            <td>
+              <template v-if="s.status === 'DRAFT'">
+                <button class="btn-link" @click="act(s.skillCode, 'publish')">提交审批</button>
+              </template>
+              <template v-else-if="s.status === 'PUBLISHING'">
+                <span style="font-size:12px;color:#b45309">待 BPMN 审批</span>
+              </template>
+              <template v-else>
+                <button class="btn-link" @click="act(s.skillCode, 'toggle-featured')">{{ s.featured ? '取消精选' : '设为精选' }}</button>
+                <button class="btn-link" @click="act(s.skillCode, s.marketStatus === 'LISTED' ? 'unlist' : 'list')">{{ s.marketStatus === 'LISTED' ? '下架' : '上架' }}</button>
+              </template>
             </td>
           </tr>
         </tbody>
@@ -45,7 +57,8 @@
         <div class="form-group"><label class="form-label">SKILL.md 正文</label><textarea v-model="form.skillMd" class="form-textarea" rows="4"></textarea></div>
         <div style="display:flex;justify-content:flex-end;gap:10px">
           <button class="btn btn-secondary" @click="showAdd = false">取消</button>
-          <button class="btn btn-violet" @click="submitSkill">发布并上架</button>
+          <button class="btn btn-outline" @click="submitSkill(true)">保存草稿</button>
+          <button class="btn btn-violet" @click="submitSkill(false)">提交审批发布</button>
         </div>
       </div>
     </div>
@@ -169,9 +182,9 @@ async function removeCategory(c) {
   } catch (e) { toast(e.message); }
 }
 
-async function submitSkill() {
+async function submitSkill(saveAsDraft = false) {
   try {
-    const r = await api("/api/v1/console/skills", { method: "POST", body: { ...form } });
+    const r = await api("/api/v1/console/skills", { method: "POST", body: { ...form, saveAsDraft } });
     showAdd.value = false;
     toast(r.message);
     await load();

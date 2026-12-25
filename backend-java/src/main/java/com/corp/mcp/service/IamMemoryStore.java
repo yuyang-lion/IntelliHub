@@ -912,11 +912,19 @@ public class IamMemoryStore {
     }
 
     public Map<String, Object> createSkill(Map<String, Object> body) {
-        long cnt = skillAssetMapper.selectCount(null);
-        String code = "SK" + (100000 + cnt + 1);
+        int maxNum = 100000;
+        for (SkillAsset existing : skillAssetMapper.selectList(null)) {
+            if (existing.getSkillCode() != null && existing.getSkillCode().startsWith("SK")) {
+                try {
+                    maxNum = Math.max(maxNum, Integer.parseInt(existing.getSkillCode().substring(2)));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        String code = "SK" + (maxNum + 1);
+        boolean isDraft = Boolean.TRUE.equals(body.get("saveAsDraft"));
         SkillAsset sk = new SkillAsset();
         sk.setSkillCode(code);
-        sk.setSlug(String.valueOf(body.getOrDefault("slug", "@corp/custom-skill-" + (cnt + 1))));
+        sk.setSlug(String.valueOf(body.getOrDefault("slug", "@corp/custom-skill-" + (maxNum + 1))));
         sk.setNameCn(String.valueOf(body.getOrDefault("nameCn", "新发布企业 Skill")));
         sk.setOrgName("信息技术中心 · 能力运营");
         sk.setAuthor(String.valueOf(currentUser.get("name")));
@@ -929,9 +937,9 @@ public class IamMemoryStore {
         sk.setLicense("Enterprise Internal");
         sk.setOfficial(false);
         sk.setFeatured(false);
-        sk.setStatus("PUBLISHED");
-        sk.setMarketStatus("LISTED");
-        sk.setInstalls(1);
+        sk.setStatus(isDraft ? "DRAFT" : "PUBLISHING");
+        sk.setMarketStatus("UNLISTED");
+        sk.setInstalls(0);
         sk.setStars(0);
         sk.setIconText("技");
         sk.setIconBg("#EDE9FE");
