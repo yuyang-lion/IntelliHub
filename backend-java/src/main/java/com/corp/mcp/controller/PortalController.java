@@ -848,22 +848,26 @@ public class PortalController {
                         log.setCaller("Gateway API Proxy");
                         log.setAgent("API-to-MCP 真实代理 (" + httpMethod + " " + httpPath + ")");
                         log.setLatencyMs(up.get("latencyMs") instanceof Number n ? n.intValue() : 0);
-                        log.setStatus(Boolean.TRUE.equals(up.get("ok")) ? "200 OK" : ("HTTP " + up.get("status")));
+                        boolean ssrfBlocked = com.corp.mcp.service.OutboundUrlGuard.ERROR_CODE.equals(up.get("errorCode"));
+                        log.setStatus(Boolean.TRUE.equals(up.get("ok")) ? "200 OK"
+                                : (ssrfBlocked ? "403 SSRF_BLOCKED" : ("HTTP " + up.get("status"))));
                         log.setReqSummary(engine.toJson(args));
-                        String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("error", "")));
+                        String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("message", up.getOrDefault("error", ""))));
                         log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
                         auditMapper.insert(log);
 
-                        return ResponseEntity.ok(Map.of(
-                                "jsonrpc", "2.0", "id", id,
-                                "result", Map.of(
-                                        "isError", !Boolean.TRUE.equals(up.get("ok")),
-                                        "proxied", true,
-                                        "upstreamStatus", up.getOrDefault("status", 0),
-                                        "latencyMs", up.getOrDefault("latencyMs", 0),
-                                        "content", List.of(Map.of("type", "text", "text", respTxt))
-                                )
-                        ));
+                        Map<String, Object> rpcResult = new LinkedHashMap<>();
+                        rpcResult.put("isError", !Boolean.TRUE.equals(up.get("ok")));
+                        rpcResult.put("proxied", true);
+                        rpcResult.put("upstreamStatus", up.getOrDefault("status", 0));
+                        rpcResult.put("latencyMs", up.getOrDefault("latencyMs", 0));
+                        if (ssrfBlocked) {
+                            rpcResult.put("errorCode", up.get("errorCode"));
+                            rpcResult.put("blockCategory", up.getOrDefault("blockCategory", ""));
+                            rpcResult.put("traceId", up.getOrDefault("traceId", ""));
+                        }
+                        rpcResult.put("content", List.of(Map.of("type", "text", "text", respTxt)));
+                        return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", rpcResult));
                     }
                 }
             }

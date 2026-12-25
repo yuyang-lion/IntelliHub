@@ -122,6 +122,53 @@
         <button class="btn btn-primary" @click="showNewSourceModal = true">+ 新增三方数据源</button>
       </div>
 
+      <!-- C03 出网安全态势条（联动 C05 SSRF 白名单） -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="badge" style="background:#1677ff;color:#fff;border:none">🛡 出网防线已开启</span>
+          <span style="color:#1e3a8a">
+            当前模式：<strong>{{ egressInfo.mode === 'STRICT_WHITELIST_ONLY' ? '模式 B · 严格零信任白名单' : '模式 A · 标准安全（拦回环/云元数据/未加白私网）' }}</strong>
+            · 已生效 C05 白名单 <strong>{{ egressInfo.enabledRuleCount }}</strong> 条 · 禁用 3xx 自动重定向
+          </span>
+        </div>
+        <button class="btn btn-outline btn-sm" style="color:#6d28d9;border-color:#ddd6fe;background:#fff" @click="router.push('/console/c05')">
+          前往 C05 配置出网白名单 →
+        </button>
+      </div>
+
+      <!-- SSRF_EGRESS_BLOCKED 结构化安全拦截卡片 -->
+      <div v-if="ssrfAlert" style="background:#fef2f2;border:2px solid #ef4444;border-radius:12px;padding:14px 16px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <strong style="color:#991b1b;font-size:14px">⛔ 安全拦截（HTTP 403 · {{ ssrfAlert.errorCode || 'SSRF_EGRESS_BLOCKED' }}）</strong>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="badge badge-red">{{ ssrfAlert.blockCategory || 'EGRESS_DENIED' }}</span>
+            <button class="btn-link" style="color:#64748b" @click="ssrfAlert = null">✕ 关闭</button>
+          </div>
+        </div>
+        <div style="font-size:12.5px;color:#7f1d1d;margin-bottom:10px">{{ ssrfAlert.message }}</div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;font-size:11.5px">
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:7px 10px">
+            <div style="color:#64748b">拦截目标 URL</div>
+            <div style="color:#991b1b;font-weight:700;word-break:break-all"><code>{{ ssrfAlert.targetUrl || '—' }}</code></div>
+          </div>
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:7px 10px">
+            <div style="color:#64748b">DNS 解析 IP</div>
+            <div style="color:#991b1b;font-weight:700"><code>{{ (ssrfAlert.resolvedIps || []).join(', ') || '未解析' }}</code></div>
+          </div>
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:7px 10px">
+            <div style="color:#64748b">C06 安全审计追踪 ID</div>
+            <div style="color:#991b1b;font-weight:700"><code>{{ ssrfAlert.traceId || '已写入 C06 HIGH 审计' }}</code></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#64748b">
+          <span>OutboundUrlGuard 已在建立连接前中止请求，托管的 AES-256 后端凭据未注入、未外发。</span>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" style="color:#b91c1c;border-color:#fca5a5;background:#fff" @click="router.push('/console/c06')">查看 C06 安全拦截日志 →</button>
+            <button class="btn btn-primary btn-sm" @click="router.push('/console/c05')">前往 C05 申请白名单 →</button>
+          </div>
+        </div>
+      </div>
+
       <div style="display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start">
         <!-- 左侧数据源列表 -->
         <div class="card" style="padding:14px">
@@ -143,7 +190,7 @@
               </div>
               <div style="font-size:11px;color:#475569;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><code>{{ s.baseUrl }}</code></div>
               <div style="font-size:11px;margin-top:3px" :style="{ color: s.healthStatus === 'HEALTHY' ? '#059669' : '#dc2626' }">
-                ● {{ s.healthStatus === 'HEALTHY' ? '连通正常' : '连接异常' }} · 已纳管 {{ s.apiCount }} 个 API · {{ s.authType }}
+                {{ s.healthStatus === 'BLOCKED' ? '⛔ 出网策略拦截 (BLOCKED)' : (s.healthStatus === 'HEALTHY' ? '● 连通正常' : '● 连接异常') }} · 已纳管 {{ s.apiCount }} 个 API · {{ s.authType }}
               </div>
             </div>
           </div>
@@ -162,7 +209,13 @@
             </div>
             <div style="display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;margin-bottom:10px">
               <div class="form-group" style="margin:0"><label class="form-label">* 数据源名称</label><input v-model="srcForm.sourceName" class="form-input" /></div>
-              <div class="form-group" style="margin:0"><label class="form-label">* Base URL</label><input v-model="srcForm.baseUrl" class="form-input" /></div>
+              <div class="form-group" style="margin:0">
+                <label class="form-label">* Base URL</label>
+                <div style="display:flex;gap:6px">
+                  <input v-model="srcForm.baseUrl" class="form-input" style="flex:1" />
+                  <button type="button" class="btn btn-outline btn-sm" @click="precheckUrl(srcForm.baseUrl)">🛡 预检</button>
+                </div>
+              </div>
               <div class="form-group" style="margin:0">
                 <label class="form-label">* 后端认证方式</label>
                 <select v-model="srcForm.authType" class="form-select" @change="onAuthTypeChange(srcForm)">
@@ -224,6 +277,10 @@
                 </div>
               </div>
               <div style="font-size:11px;color:#92400e;margin-top:4px">网关转发时自动 Base64 编码注入：<code>Authorization: Basic Base64({{ srcForm.basicUser || 'user' }}:***)</code></div>
+            </div>
+
+            <div v-if="precheckOk" style="margin-top:10px;padding:8px 12px;border-radius:8px;background:#ecfdf5;border:1px solid #86efac;color:#166534;font-size:12px">
+              ✓ <strong>出网预检通过</strong>：{{ precheckOk.message }}（DNS：<code>{{ (precheckOk.resolvedIps || []).join(', ') || '待运行时解析' }}</code>）
             </div>
           </div>
 
@@ -303,7 +360,7 @@
               <select v-model="newSrc.authType" class="form-select"><option value="NONE">无认证</option><option value="BEARER">Bearer Token</option><option value="API_KEY">API Key</option><option value="BASIC">Basic Auth</option></select>
             </div>
           </div>
-          <div class="form-group"><label class="form-label">* Base URL</label><input v-model="newSrc.baseUrl" class="form-input" placeholder="如：http://127.0.0.1:8080 或 https://crm.corp.internal" /></div>
+          <div class="form-group"><label class="form-label">* Base URL</label><input v-model="newSrc.baseUrl" class="form-input" placeholder="如：https://crm.corp.internal 或 https://api.partner.com（私网须在 C05 加白）" /></div>
           <div v-if="newSrc.authType === 'BEARER'" class="form-group">
             <label class="form-label">* Bearer Token（AES-256 加密）</label>
             <input v-model="newSrc.authSecret" class="form-input" type="password" placeholder="输入 Bearer Token" />
@@ -506,6 +563,9 @@ const selectedApiCodes = ref([]);
 const manualApi = reactive({ apiCode: "", method: "GET", path: "", cnName: "", description: "", defaultTool: "", risk: "READ_ONLY" });
 const showNewSourceModal = ref(false);
 const newSrc = reactive({ sourceName: "", sourceType: "OPENAPI", baseUrl: "", authType: "NONE", authHeaderName: "X-API-Key", authSecret: "", basicUser: "", basicPass: "" });
+const egressInfo = reactive({ mode: "BLOCK_PRIVATE_ALLOW_WHITELIST", enabledRuleCount: 0 });
+const ssrfAlert = ref(null);
+const precheckOk = ref(null);
 
 // Wizard state
 const editingCode = ref("");
@@ -527,22 +587,49 @@ const filteredWrappers = computed(() => {
 const hasSelectedHighRisk = computed(() => wizRows.value.some((r) => r.checked && r.riskLevel === "HIGH_RISK"));
 
 async function loadAll() {
-  const [wRes, sRes, aRes, cRes] = await Promise.all([
+  const [wRes, sRes, aRes, cRes, eRes] = await Promise.all([
     api("/api/v1/console/wrappers"),
     api("/api/v1/console/api-sources"),
     api("/api/v1/console/orgs-apps"),
     api("/api/v1/console/categories?scope=MCP"),
+    api("/api/v1/console/network/egress").catch(() => ({ mode: "BLOCK_PRIVATE_ALLOW_WHITELIST", enabledRuleCount: 0 })),
   ]);
   wrappers.value = wRes.items || [];
   sources.value = sRes.items || [];
   apps.value = aRes.apps || [];
   categories.value = cRes.items || [];
+  egressInfo.mode = eRes.mode || "BLOCK_PRIVATE_ALLOW_WHITELIST";
+  egressInfo.enabledRuleCount = eRes.enabledRuleCount || 0;
   if (activeSource.value) {
     const refreshed = sources.value.find((x) => x.sourceId === activeSource.value.sourceId);
     if (refreshed) selectSource(refreshed);
   } else if (sources.value.length) {
     selectSource(sources.value[0]);
   }
+}
+
+function handleEgressErr(e) {
+  if (e?.data?.errorCode === "SSRF_EGRESS_BLOCKED") {
+    precheckOk.value = null;
+    ssrfAlert.value = e.data;
+  }
+  toast(e.message);
+}
+
+async function precheckUrl(url) {
+  if (!url || !url.trim()) { toast("请先填写 Base URL"); return; }
+  ssrfAlert.value = null;
+  precheckOk.value = null;
+  try {
+    const r = await api("/api/v1/console/network/egress/check", { method: "POST", body: { url: url.trim() } });
+    if (r.allowed) {
+      precheckOk.value = r;
+      toast("✓ " + r.message);
+    } else {
+      ssrfAlert.value = r;
+      toast(r.message);
+    }
+  } catch (e) { handleEgressErr(e); }
 }
 
 function selectSource(s) {
@@ -601,7 +688,10 @@ async function createNewSource() {
     await loadAll();
     const created = sources.value.find((x) => x.sourceId === r.source.sourceId);
     if (created) selectSource(created);
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    if (e?.data?.errorCode === "SSRF_EGRESS_BLOCKED") showNewSourceModal.value = false;
+    handleEgressErr(e);
+  }
 }
 
 async function saveActiveSource() {
@@ -613,10 +703,11 @@ async function saveActiveSource() {
     payload.authSecret = "";
   }
   try {
+    ssrfAlert.value = null;
     const r = await api(`/api/v1/console/api-sources/${activeSource.value.sourceId}`, { method: "PUT", body: payload });
     toast("✓ " + r.message);
     await loadAll();
-  } catch (e) { toast(e.message); }
+  } catch (e) { handleEgressErr(e); }
 }
 
 async function deleteActiveSource() {
@@ -680,10 +771,14 @@ async function batchDeleteApis() {
 
 async function testActiveSource() {
   try {
+    ssrfAlert.value = null;
     const r = await api(`/api/v1/console/api-sources/${activeSource.value.sourceId}/test`, { method: "POST" });
     toast(r.message);
     await loadAll();
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    handleEgressErr(e);
+    await loadAll();
+  }
 }
 
 async function handleOpenApiFile(e) {
@@ -695,6 +790,7 @@ async function handleOpenApiFile(e) {
 
 async function runImportOpenApi() {
   try {
+    ssrfAlert.value = null;
     const r = await api(`/api/v1/console/api-sources/${activeSource.value.sourceId}/import-openapi`, {
       method: "POST",
       body: { openapiUrl: openapiForm.url.trim(), openapiJson: openapiForm.jsonText.trim() },
@@ -702,7 +798,7 @@ async function runImportOpenApi() {
     toast("✓ " + r.message);
     openapiForm.jsonText = "";
     await loadAll();
-  } catch (e) { toast(e.message); }
+  } catch (e) { handleEgressErr(e); }
 }
 
 async function addManualApi() {
@@ -732,8 +828,9 @@ async function runSyncGateway() {
 
 async function testApiCall(sourceId, method, path) {
   try {
+    ssrfAlert.value = null;
     testResult.value = await api(`/api/v1/console/api-sources/${sourceId}/test-api`, { method: "POST", body: { method, path, arguments: {} } });
-  } catch (e) { toast(e.message); }
+  } catch (e) { handleEgressErr(e); }
 }
 
 function loadSourceMappings(existingMappings = []) {

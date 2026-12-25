@@ -334,6 +334,25 @@ CREATE TABLE IF NOT EXISTS `net_policy` (
   PRIMARY KEY (`policy_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `net_egress_rule` (
+  `id` VARCHAR(64) NOT NULL,
+  `rule_name` VARCHAR(120) NOT NULL,
+  `match_type` VARCHAR(24) NOT NULL DEFAULT 'EXACT_HOST',
+  `target_pattern` VARCHAR(255) NOT NULL,
+  `protocol` VARCHAR(24) NOT NULL DEFAULT 'HTTPS_ONLY',
+  `allowed_ports` VARCHAR(128) NOT NULL DEFAULT '443,8443',
+  `scope_app` VARCHAR(120) DEFAULT '',
+  `source_ref` VARCHAR(64) DEFAULT 'MANUAL',
+  `status` VARCHAR(24) NOT NULL DEFAULT 'ENABLED',
+  `remark` VARCHAR(500) DEFAULT '',
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `created_at` VARCHAR(32) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_egress_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ===================== Skill 连接器资产表 =====================
 
 CREATE TABLE IF NOT EXISTS `skill_asset` (

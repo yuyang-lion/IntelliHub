@@ -89,11 +89,31 @@ public class SysAuditLogService {
                 riskLevel, result, errorMsg);
     }
 
+    public String recordAndReturnTraceId(String category, String module, String action,
+                                         String targetType, String targetId, String targetName,
+                                         String summary, Object beforeObj, Object afterObj,
+                                         String riskLevel, String result, String errorMsg) {
+        return recordWithOperatorAndReturnTraceId(category, module, action, null, null, null,
+                targetType, targetId, targetName, summary, beforeObj, afterObj,
+                riskLevel, result, errorMsg);
+    }
+
     public void recordWithOperator(String category, String module, String action,
                                    String opId, String opName, String op4a,
                                    String targetType, String targetId, String targetName,
                                    String summary, Object beforeObj, Object afterObj,
                                    String riskLevel, String result, String errorMsg) {
+        recordWithOperatorAndReturnTraceId(category, module, action, opId, opName, op4a,
+                targetType, targetId, targetName, summary, beforeObj, afterObj,
+                riskLevel, result, errorMsg);
+    }
+
+    public String recordWithOperatorAndReturnTraceId(String category, String module, String action,
+                                                     String opId, String opName, String op4a,
+                                                     String targetType, String targetId, String targetName,
+                                                     String summary, Object beforeObj, Object afterObj,
+                                                     String riskLevel, String result, String errorMsg) {
+        String traceId = "tr-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         try {
             HttpServletRequest req = currentRequest();
             if (req != null) {
@@ -114,7 +134,7 @@ public class SysAuditLogService {
             }
 
             SysAuditLog log = new SysAuditLog();
-            log.setTraceId("tr-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8));
+            log.setTraceId(traceId);
             log.setCategory(category != null ? category : "OPERATION");
             log.setModule(module != null ? module : "SYSTEM");
             log.setAction(action != null ? action : "UNKNOWN");
@@ -140,6 +160,7 @@ public class SysAuditLogService {
             // Audit logging must never break primary business transactions, but log errors to stderr
             System.err.println("[SysAuditLogService] Failed to persist audit log: " + e.getMessage());
         }
+        return traceId;
     }
 
     public Map<String, Object> computeRealKpi(List<McpAuditLog> mcpLogs) {

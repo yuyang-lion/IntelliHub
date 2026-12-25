@@ -343,6 +343,14 @@ const DICT = {
   "停用": ["Disable", "Отключить", "無効化", "비활성화", "Deaktivieren"],
   "+ 新建例外 / 审批流程": ["+ New Exception / Workflow", "+ Новый процесс", "+ 例外・フロー作成", "+ 예외/워크플로 추가", "+ Neuer Workflow"],
   "两层极简路由 · 分类红线 > 机构特例 > 全局默认": ["2-Layer Routing · Category > Org > Global", "2-уровневая маршрутизация", "2層シンプルルーティング", "2계층 단순 라우팅", "2-Stufen-Routing"],
+  "+ 新增出网白名单规则": ["+ Add Egress Whitelist Rule", "+ Добавить правило белого списка", "+ 許可ルールを追加", "+ 아웃바운드 허용 규칙 추가", "+ Egress-Regel hinzufügen"],
+  "⟳ 从 C05 域名/策略一键同步白名单": ["⟳ Sync from C05 Domains/Policies", "⟳ Синхр. из доменов/политик C05", "⟳ C05ドメイン・ポリシーから同期", "⟳ C05 도메인/정책에서 동기화", "⟳ Aus C05-Domains/Regeln syncen"],
+  "⚡ 执行实时预检": ["⚡ Run Pre-check", "⚡ Проверить URL", "⚡ 事前チェック実行", "⚡ 실시간 사전 검사", "⚡ URL vorprüfen"],
+  "前往 C05 配置出网白名单 →": ["Configure Egress Whitelist in C05 →", "Настроить белый список в C05 →", "C05で出力ホワイトリスト設定 →", "C05에서 허용 목록 설정 →", "Egress-Whitelist in C05 öffnen →"],
+  "前往 C05 申请白名单 →": ["Request Whitelist in C05 →", "Запросить в C05 →", "C05でホワイトリスト申請 →", "C05에서 허용 목록 신청 →", "Whitelist in C05 beantragen →"],
+  "查看 C06 安全拦截日志 →": ["View C06 Security Block Logs →", "Логи блокировок в C06 →", "C06セキュリティログを見る →", "C06 보안 차단 로그 보기 →", "C06-Sicherheitslogs ansehen →"],
+  "🛡 预检": ["🛡 Check", "🛡 Проверка", "🛡 事前検査", "🛡 사전검사", "🛡 Prüfen"],
+  "保存规则": ["Save Rule", "Сохранить правило", "ルールを保存", "규칙 저장", "Regel speichern"],
 };
 
 const LANG_INDEX = { en: 0, ru: 1, ja: 2, ko: 3, de: 4 };

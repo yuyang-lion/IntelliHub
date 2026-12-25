@@ -24,6 +24,7 @@ public class ApiWrapperController {
     private final BpmnWorkflowEngine workflowEngine;
     private final AssetVersionService versionService;
     private final ApiProxyService proxyService;
+    private final OutboundUrlGuard urlGuard;
     private final CryptoService crypto;
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
@@ -35,6 +36,7 @@ public class ApiWrapperController {
                                 BpmnWorkflowEngine workflowEngine,
                                 AssetVersionService versionService,
                                 ApiProxyService proxyService,
+                                OutboundUrlGuard urlGuard,
                                 CryptoService crypto,
                                 IamMemoryStore iam,
                                 UserSessionContext sessionContext) {
@@ -45,6 +47,7 @@ public class ApiWrapperController {
         this.workflowEngine = workflowEngine;
         this.versionService = versionService;
         this.proxyService = proxyService;
+        this.urlGuard = urlGuard;
         this.crypto = crypto;
         this.iam = iam;
         this.sessionContext = sessionContext;
@@ -79,6 +82,19 @@ public class ApiWrapperController {
         if (name.isBlank() || baseUrl.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "数据源名称与 Base URL 不能为空"));
         }
+        String openapiUrl = String.valueOf(body.getOrDefault("openapiUrl", "")).trim();
+        if (urlGuard != null) {
+            OutboundUrlGuard.GuardResult baseCheck = urlGuard.checkForConfigSave(baseUrl, name, "SOURCE_CREATE");
+            if (!baseCheck.isAllowed()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(baseCheck.toCheckResponse());
+            }
+            if (!openapiUrl.isBlank()) {
+                OutboundUrlGuard.GuardResult oapiCheck = urlGuard.checkForConfigSave(openapiUrl, name, "SOURCE_CREATE_OPENAPI");
+                if (!oapiCheck.isAllowed()) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(oapiCheck.toCheckResponse());
+                }
+            }
+        }
         String now = LocalDateTime.now().format(DT_MIN);
         String actor = sessionContext.getCurrentUserName(iam);
         ApiDataSource s = new ApiDataSource();
@@ -90,7 +106,7 @@ public class ApiWrapperController {
         s.setAuthHeaderName(String.valueOf(body.getOrDefault("authHeaderName", "Authorization")).trim());
         String rawSecret = String.valueOf(body.getOrDefault("authSecret", "")).trim();
         s.setAuthSecretEnc(rawSecret.isBlank() ? "" : crypto.encryptSecret(rawSecret));
-        s.setOpenapiUrl(String.valueOf(body.getOrDefault("openapiUrl", "")).trim());
+        s.setOpenapiUrl(openapiUrl);
         s.setHealthStatus("HEALTHY");
         s.setCreatedBy(actor);
         s.setUpdatedBy(actor);
@@ -107,7 +123,16 @@ public class ApiWrapperController {
         if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "数据源不存在"));
         if (body.get("sourceName") != null && !String.valueOf(body.get("sourceName")).isBlank()) s.setSourceName(String.valueOf(body.get("sourceName")).trim());
         if (body.get("sourceType") != null) s.setSourceType(String.valueOf(body.get("sourceType")).toUpperCase());
-        if (body.get("baseUrl") != null && !String.valueOf(body.get("baseUrl")).isBlank()) s.setBaseUrl(String.valueOf(body.get("baseUrl")).trim());
+        if (body.get("baseUrl") != null && !String.valueOf(body.get("baseUrl")).isBlank()) {
+            String nextBase = String.valueOf(body.get("baseUrl")).trim();
+            if (urlGuard != null) {
+                OutboundUrlGuard.GuardResult baseCheck = urlGuard.checkForConfigSave(nextBase, sourceId, "SOURCE_UPDATE");
+                if (!baseCheck.isAllowed()) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(baseCheck.toCheckResponse());
+                }
+            }
+            s.setBaseUrl(nextBase);
+        }
         if (body.get("authType") != null) s.setAuthType(String.valueOf(body.get("authType")).toUpperCase());
         if (body.get("authHeaderName") != null) s.setAuthHeaderName(String.valueOf(body.get("authHeaderName")).trim());
         if (body.containsKey("authSecret")) {
@@ -116,7 +141,16 @@ public class ApiWrapperController {
                 s.setAuthSecretEnc(rawSecret.isBlank() ? "" : crypto.encryptSecret(rawSecret));
             }
         }
-        if (body.get("openapiUrl") != null) s.setOpenapiUrl(String.valueOf(body.get("openapiUrl")).trim());
+        if (body.get("openapiUrl") != null) {
+            String nextOapi = String.valueOf(body.get("openapiUrl")).trim();
+            if (!nextOapi.isBlank() && urlGuard != null) {
+                OutboundUrlGuard.GuardResult oapiCheck = urlGuard.checkForConfigSave(nextOapi, sourceId, "SOURCE_UPDATE_OPENAPI");
+                if (!oapiCheck.isAllowed()) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(oapiCheck.toCheckResponse());
+                }
+            }
+            s.setOpenapiUrl(nextOapi);
+        }
         s.setUpdatedBy(sessionContext.getCurrentUserName(iam));
         s.setUpdatedAt(LocalDateTime.now().format(DT_MIN));
         sourceMapper.updateById(s);
@@ -138,6 +172,14 @@ public class ApiWrapperController {
         ApiDataSource s = sourceMapper.selectById(sourceId);
         if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "数据源不存在"));
         Map<String, Object> res = proxyService.testSourceConnectivity(s);
+        if (OutboundUrlGuard.ERROR_CODE.equals(res.get("errorCode"))) {
+            s.setHealthStatus("BLOCKED");
+            sourceMapper.updateById(s);
+            Map<String, Object> out = new LinkedHashMap<>(res);
+            out.put("result", res);
+            out.put("healthStatus", "BLOCKED");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(out);
+        }
         boolean ok = Boolean.TRUE.equals(res.get("ok")) || (res.get("status") instanceof Number n && n.intValue() < 500);
         s.setHealthStatus(ok ? "HEALTHY" : "UNREACHABLE");
         sourceMapper.updateById(s);
@@ -156,9 +198,11 @@ public class ApiWrapperController {
         String url = body.get("openapiUrl") != null ? String.valueOf(body.get("openapiUrl")).trim() : "";
         if (rawJson.isBlank() && !url.isBlank()) {
             try {
-                rawJson = proxyService.fetchTextUrl(url);
+                rawJson = proxyService.fetchTextUrl(url, sourceId);
                 s.setOpenapiUrl(url);
                 sourceMapper.updateById(s);
+            } catch (ApiProxyService.EgressBlockedException ex) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ex.getGuardResult().toCheckResponse());
             } catch (Exception ex) {
                 return ResponseEntity.badRequest().body(Map.of("message", "拉取 OpenAPI URL 失败：" + ex.getMessage()));
             }
@@ -280,6 +324,9 @@ public class ApiWrapperController {
         String path = String.valueOf(body.getOrDefault("path", ""));
         Map<String, Object> args = body.get("arguments") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
         Map<String, Object> res = proxyService.invokeUpstream(sourceId, method, path, args, 8000);
+        if (OutboundUrlGuard.ERROR_CODE.equals(res.get("errorCode"))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(res);
+        }
         return ResponseEntity.ok(res);
     }
 

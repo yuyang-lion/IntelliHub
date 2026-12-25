@@ -80,6 +80,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureMcpArtifactColumn();
         ensureAssetAuditMetadataColumns();
         ensureApiWrapperSchemaAndSeed();
+        ensureEgressGuardSchemaAndSeed();
         ensureOrderProcessCenterColumns();
         ensureIamUserPasswordColumn();
         seedMcps();
@@ -205,6 +206,39 @@ public class DataSeeder implements CommandLineRunner {
             jdbcTemplate.execute("UPDATE legacy_api SET source_id = 'src_crm' WHERE path LIKE '/api/crm/%' AND (source_id IS NULL OR source_id = '' OR source_id = 'src_amg')");
             jdbcTemplate.execute("UPDATE legacy_api SET source_id = 'src_oa' WHERE path LIKE '/api/oa/%' AND (source_id IS NULL OR source_id = '' OR source_id = 'src_amg')");
             jdbcTemplate.execute("UPDATE legacy_api SET source_id = 'src_amg' WHERE source_id IS NULL OR TRIM(source_id) = ''");
+        } catch (Exception ignored) {}
+    }
+
+    private void ensureEgressGuardSchemaAndSeed() {
+        try {
+            jdbcTemplate.execute("""
+                    CREATE TABLE IF NOT EXISTS `net_egress_rule` (
+                      `id` VARCHAR(64) NOT NULL,
+                      `rule_name` VARCHAR(120) NOT NULL,
+                      `match_type` VARCHAR(24) NOT NULL DEFAULT 'EXACT_HOST',
+                      `target_pattern` VARCHAR(255) NOT NULL,
+                      `protocol` VARCHAR(24) NOT NULL DEFAULT 'HTTPS_ONLY',
+                      `allowed_ports` VARCHAR(128) NOT NULL DEFAULT '443,8443',
+                      `scope_app` VARCHAR(120) DEFAULT '',
+                      `source_ref` VARCHAR(64) DEFAULT 'MANUAL',
+                      `status` VARCHAR(24) NOT NULL DEFAULT 'ENABLED',
+                      `remark` VARCHAR(500) DEFAULT '',
+                      `created_by` VARCHAR(80) DEFAULT '',
+                      `updated_by` VARCHAR(80) DEFAULT '',
+                      `created_at` VARCHAR(32) DEFAULT '',
+                      `updated_at` VARCHAR(32) DEFAULT '',
+                      PRIMARY KEY (`id`),
+                      INDEX `idx_egress_status` (`status`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """);
+            Integer cnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM net_egress_rule", Integer.class);
+            if (cnt == null || cnt == 0) {
+                jdbcTemplate.execute("INSERT INTO net_egress_rule (id, rule_name, match_type, target_pattern, protocol, allowed_ports, scope_app, source_ref, status, remark, created_by, updated_by, created_at, updated_at) VALUES " +
+                        "('ER-001', '集团内网标准业务域名', 'WILDCARD_HOST', '*.corp.internal', 'HTTPS_ONLY', '443,8443', '能力交付中心 / CRM / OA', 'NET_DOMAIN', 'ENABLED', '放行集团标准内网 HTTPS 业务域名', '张伟', '张伟', '2026-12-25 10:00', '2026-12-25 10:00')," +
+                        "('ER-002', '能力交付中心后端网段', 'CIDR', '10.248.51.0/24', 'HTTPS_ONLY', '443,8443', '00601001 能力交付中心', 'NET_POLICY', 'ENABLED', '来自 C05 已审批网络策略网段', '张伟', '张伟', '2026-12-25 10:05', '2026-12-25 10:05')," +
+                        "('ER-003', '合作伙伴开放平台 API', 'EXACT_HOST', 'api.partner.com', 'HTTPS_ONLY', '443', '外部生态合作', 'MANUAL', 'ENABLED', '允许 C03 代理访问指定外部合作方 HTTPS API', '张伟', '张伟', '2026-12-25 10:10', '2026-12-25 10:10')," +
+                        "('ER-004', '浙江中台电子签章后端', 'EXACT_HOST', 'zj-seal.internal.cmcc.cn', 'HTTPS_ONLY', '443', '57101004 数字化内容运营平台', 'NET_DOMAIN', 'DISABLED', '默认停用，按需开启放行', '张伟', '张伟', '2026-12-25 10:15', '2026-12-25 10:15')");
+            }
         } catch (Exception ignored) {}
     }
 

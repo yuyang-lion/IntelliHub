@@ -44,6 +44,11 @@ export async function api(url, opts = {}) {
     }
     throw new Error(data.message || t("apiSessionExpired"));
   }
-  if (!res.ok) throw new Error(data.message || data.error || t("apiRequestFailed"));
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || t("apiRequestFailed"));
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
   return data;
 }
