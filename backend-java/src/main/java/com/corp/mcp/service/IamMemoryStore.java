@@ -847,15 +847,24 @@ public class IamMemoryStore {
 
     public List<Map<String, Object>> listSkills() {
         Map<String, SkillInstall> installMap = new HashMap<>();
+        Map<String, Integer> installCounts = new HashMap<>();
         for (SkillInstall si : skillInstallMapper.selectList(null)) {
             installMap.put(si.getSkillCode(), si);
+            installCounts.merge(si.getSkillCode(), 1, Integer::sum);
         }
         Set<String> stars = new HashSet<>();
+        Map<String, Integer> starCounts = new HashMap<>();
         for (SkillStar st : skillStarMapper.selectList(null)) {
             stars.add(st.getSkillCode());
+            starCounts.merge(st.getSkillCode(), 1, Integer::sum);
         }
         return skillAssetMapper.selectList(null).stream()
-                .map(s -> skillToMap(s, installMap.get(s.getSkillCode()), stars.contains(s.getSkillCode())))
+                .map(s -> skillToMap(
+                        s,
+                        installMap.get(s.getSkillCode()),
+                        stars.contains(s.getSkillCode()),
+                        installCounts.getOrDefault(s.getSkillCode(), 0),
+                        starCounts.getOrDefault(s.getSkillCode(), 0)))
                 .toList();
     }
 
@@ -863,9 +872,11 @@ public class IamMemoryStore {
         SkillAsset s = skillAssetMapper.selectById(code);
         if (s == null) return null;
         SkillInstall inst = skillInstallMapper.selectById(code);
-        boolean starred = skillStarMapper.selectCount(new LambdaQueryWrapper<SkillStar>()
-                .eq(SkillStar::getSkillCode, code)) > 0;
-        return skillToMap(s, inst, starred);
+        int installCnt = Math.toIntExact(skillInstallMapper.selectCount(
+                new LambdaQueryWrapper<SkillInstall>().eq(SkillInstall::getSkillCode, code)));
+        int starCnt = Math.toIntExact(skillStarMapper.selectCount(
+                new LambdaQueryWrapper<SkillStar>().eq(SkillStar::getSkillCode, code)));
+        return skillToMap(s, inst, starCnt > 0, installCnt, starCnt);
     }
 
     public SkillAsset findSkillEntity(String code) {
@@ -876,7 +887,7 @@ public class IamMemoryStore {
         skillAssetMapper.updateById(s);
     }
 
-    public Map<String, Object> skillToMap(SkillAsset s, SkillInstall inst, boolean starred) {
+    public Map<String, Object> skillToMap(SkillAsset s, SkillInstall inst, boolean starred, int realInstalls, int realStars) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("skillCode", s.getSkillCode());
         m.put("slug", s.getSlug());
@@ -891,8 +902,8 @@ public class IamMemoryStore {
         m.put("featured", Boolean.TRUE.equals(s.getFeatured()));
         m.put("status", s.getStatus());
         m.put("marketStatus", s.getMarketStatus());
-        m.put("installs", s.getInstalls());
-        m.put("stars", s.getStars());
+        m.put("installs", realInstalls);
+        m.put("stars", realStars);
         m.put("iconText", s.getIconText());
         m.put("iconBg", s.getIconBg());
         m.put("iconColor", s.getIconColor());
@@ -996,13 +1007,14 @@ public class IamMemoryStore {
         } else {
             skillInstallMapper.insert(rec);
         }
-        s.setInstalls((s.getInstalls() != null ? s.getInstalls() : 0) + 1);
-        skillAssetMapper.updateById(s);
+        syncSkillRealCounts(s);
         return skillInstallToMap(rec);
     }
 
     public void uninstallSkill(String code) {
         skillInstallMapper.deleteById(code);
+        SkillAsset s = skillAssetMapper.selectById(code);
+        if (s != null) syncSkillRealCounts(s);
     }
 
     public Map<String, Object> toggleSkillStar(String code) {
@@ -1013,7 +1025,6 @@ public class IamMemoryStore {
         boolean starred;
         if (exists) {
             skillStarMapper.delete(qw);
-            s.setStars(Math.max(0, (s.getStars() != null ? s.getStars() : 1) - 1));
             starred = false;
         } else {
             SkillStar st = new SkillStar();
@@ -1021,10 +1032,52 @@ public class IamMemoryStore {
             st.setUserId(String.valueOf(currentUser.get("userId")));
             st.setCreatedAt(LocalDateTime.now().format(DT_MIN));
             skillStarMapper.insert(st);
-            s.setStars((s.getStars() != null ? s.getStars() : 0) + 1);
             starred = true;
         }
-        skillAssetMapper.updateById(s);
+        syncSkillRealCounts(s);
         return Map.of("starred", starred, "stars", s.getStars(), "message", starred ? "已收藏该 Skill" : "已取消收藏");
+    }
+
+    private void syncSkillRealCounts(SkillAsset s) {
+        int installCnt = Math.toIntExact(skillInstallMapper.selectCount(
+                new LambdaQueryWrapper<SkillInstall>().eq(SkillInstall::getSkillCode, s.getSkillCode())));
+        int starCnt = Math.toIntExact(skillStarMapper.selectCount(
+                new LambdaQueryWrapper<SkillStar>().eq(SkillStar::getSkillCode, s.getSkillCode())));
+        s.setInstalls(installCnt);
+        s.setStars(starCnt);
+        skillAssetMapper.updateById(s);
+    }
+
+    public Map<String, Object> publishSkillVersion(String code, String version, String notes, String skillMd) {
+        SkillAsset s = skillAssetMapper.selectById(code);
+        if (s == null) return null;
+        String ver = version.startsWith("v") ? version : ("v" + version);
+        List<Map<String, Object>> versions = new ArrayList<>(fromJsonMapList(s.getVersionsJson()));
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("version", ver);
+        entry.put("date", LocalDate.now().toString());
+        entry.put("notes", notes != null && !notes.isBlank() ? notes.trim() : "版本迭代更新");
+        versions.add(0, entry);
+        s.setVersion(ver);
+        s.setVersionsJson(toJson(versions));
+        if (skillMd != null && !skillMd.isBlank()) {
+            List<Map<String, Object>> files = new ArrayList<>(fromJsonMapList(s.getFilesJson()));
+            boolean updated = false;
+            for (Map<String, Object> f : files) {
+                if ("SKILL.md".equals(f.get("path"))) {
+                    f.put("content", skillMd);
+                    f.put("size", String.format("%.1f KB", Math.max(0.1, skillMd.getBytes().length / 1024.0)));
+                    updated = true;
+                    break;
+                }
+            }
+            if (!updated) {
+                files.add(0, Map.of("path", "SKILL.md", "type", "markdown", "size", String.format("%.1f KB", Math.max(0.1, skillMd.getBytes().length / 1024.0)), "content", skillMd));
+            }
+            s.setFilesJson(toJson(files));
+        }
+        s.setUpdatedAt(LocalDate.now().toString());
+        skillAssetMapper.updateById(s);
+        return findSkillMap(code);
     }
 }

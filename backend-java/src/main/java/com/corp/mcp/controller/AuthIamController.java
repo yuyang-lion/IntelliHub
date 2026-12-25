@@ -193,15 +193,15 @@ public class AuthIamController {
                 }
             }
             String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
-            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status) || "RESIGNED".equalsIgnoreCase(status)) {
                 if (auditLog != null) {
                     auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_LOGIN_FAIL",
                             String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), String.valueOf(matched.get("master4aId")),
                             "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
-                            "冻结/销户账号尝试登录被拦截", null, null, "HIGH", "DENIED", "该账户已被冻结或销户");
+                            "离职/停用账号尝试登录被拦截", null, null, "HIGH", "DENIED", "该账户已离职或停用");
                 }
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("message", "该账户已被冻结或销户，无法登录"));
+                        .body(Map.of("message", "该账户已离职或停用，无法登录"));
             }
 
             IamUser entity = iam.findUserEntity(String.valueOf(matched.get("userId")));
@@ -381,6 +381,9 @@ public class AuthIamController {
         }
         IamUser u = iam.findUserEntity(uid);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        if ("RESIGNED".equalsIgnoreCase(u.getStatus()) || "CLOSED".equalsIgnoreCase(u.getStatus())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "已离职员工不可编辑，请先激活账户"));
+        }
         Map<String, Object> beforeSnap = iam.userToMap(u);
 
         if (body.get("name") != null) {
@@ -450,13 +453,31 @@ public class AuthIamController {
         }
         IamUser u = iam.findUserEntity(uid);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        boolean isResigned = "RESIGNED".equalsIgnoreCase(u.getStatus()) || "CLOSED".equalsIgnoreCase(u.getStatus());
+        if (isResigned && !"status".equals(act)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "已离职员工不可编辑或操作，请先激活账户"));
+        }
         switch (act) {
             case "status" -> {
                 String st = body != null ? String.valueOf(body.getOrDefault("status", "ACTIVE")) : "ACTIVE";
+                if (("RESIGNED".equalsIgnoreCase(st) || "LOCKED".equalsIgnoreCase(st))
+                        && uid.equals(sessionContext.getCurrentUserId(iam))) {
+                    return ResponseEntity.badRequest().body(Map.of("message", "不可将当前登录账号设为离职，请使用其他管理员账号操作"));
+                }
+                String prevSt = u.getStatus();
                 u.setStatus(st);
                 iam.updateUser(u);
-                if ("LOCKED".equals(st)) iam.revokeSessionsByUser(uid);
-                return ResponseEntity.ok(Map.of("user", iam.userToMap(u), "message", "LOCKED".equals(st) ? "账户已冻结并强制下线" : "账户已解锁恢复正常"));
+                if ("RESIGNED".equalsIgnoreCase(st) || "LOCKED".equalsIgnoreCase(st)) {
+                    iam.revokeSessionsByUser(uid);
+                    sessionContext.revokeUserTokens(uid);
+                }
+                String actionCode = "RESIGNED".equalsIgnoreCase(st) ? "USER_RESIGN" : "USER_ACTIVATE";
+                String msg = "RESIGNED".equalsIgnoreCase(st)
+                        ? "账户「" + u.getName() + "」已设为离职（已禁用编辑并强制下线）"
+                        : ("LOCKED".equalsIgnoreCase(st) ? "账户已冻结并强制下线" : "账户「" + u.getName() + "」已激活，恢复可编辑与可用状态");
+                recordAudit("OPERATION", "IAM", actionCode, "USER", u.getUserId(), u.getName(),
+                        msg, Map.of("status", prevSt != null ? prevSt : ""), Map.of("status", st), "HIGH", "SUCCESS", "");
+                return ResponseEntity.ok(Map.of("user", iam.userToMap(u), "message", msg));
             }
             case "renew" -> {
                 u.setStatus("ACTIVE");

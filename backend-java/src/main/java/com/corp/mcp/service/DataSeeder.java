@@ -930,8 +930,8 @@ public class DataSeeder implements CommandLineRunner {
         s1.setFeatured(true);
         s1.setStatus("PUBLISHED");
         s1.setMarketStatus("LISTED");
-        s1.setInstalls(3842);
-        s1.setStars(412);
+        s1.setInstalls(1);
+        s1.setStars(0);
         s1.setIconText("数");
         s1.setIconBg("#EDE9FE");
         s1.setIconColor("#6D28D9");
@@ -968,8 +968,8 @@ public class DataSeeder implements CommandLineRunner {
         s2.setFeatured(true);
         s2.setStatus("PUBLISHED");
         s2.setMarketStatus("LISTED");
-        s2.setInstalls(2619);
-        s2.setStars(328);
+        s2.setInstalls(0);
+        s2.setStars(0);
         s2.setIconText("法");
         s2.setIconBg("#FCE7F3");
         s2.setIconColor("#BE185D");
@@ -1004,8 +1004,8 @@ public class DataSeeder implements CommandLineRunner {
         s3.setFeatured(true);
         s3.setStatus("PUBLISHED");
         s3.setMarketStatus("LISTED");
-        s3.setInstalls(1290);
-        s3.setStars(214);
+        s3.setInstalls(0);
+        s3.setStars(0);
         s3.setIconText("障");
         s3.setIconBg("#E0F2FE");
         s3.setIconColor("#0369A1");
@@ -1039,8 +1039,8 @@ public class DataSeeder implements CommandLineRunner {
         s4.setFeatured(false);
         s4.setStatus("PUBLISHED");
         s4.setMarketStatus("LISTED");
-        s4.setInstalls(1842);
-        s4.setStars(326);
+        s4.setInstalls(0);
+        s4.setStars(0);
         s4.setIconText("审");
         s4.setIconBg("#DBEAFE");
         s4.setIconColor("#1D4ED8");

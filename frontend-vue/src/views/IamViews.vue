@@ -54,16 +54,16 @@
             <table class="data-table">
               <thead><tr><th>姓名 / 工号</th><th>4A 主从账号</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
               <tbody>
-                <tr v-for="u in curOrgMembers" :key="u.userId">
+                <tr v-for="u in curOrgMembers" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
                   <td><strong>{{ u.name }}</strong> <span style="font-size:11px;color:#9ca3af">{{ u.empNo }}</span></td>
                   <td><code>{{ u.master4aId }}</code> / <code>{{ u.subAccount }}</code></td>
-                  <td><span v-for="r in u.roles" :key="r" class="badge badge-blue" style="margin-right:4px">{{ r }}</span></td>
-                  <td><span class="badge" :class="u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-red' : 'badge-amber'">{{ u.status }}</span></td>
+                  <td><span v-for="r in u.roles" :key="r" class="badge" :class="isResigned(u) ? 'badge-gray' : 'badge-blue'" style="margin-right:4px">{{ r }}</span></td>
+                  <td><span class="badge" :class="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span></td>
                   <td>
                     <div style="display:flex;gap:10px;white-space:nowrap">
-                      <button class="btn-link" style="font-weight:600" @click="openEditUserModal(u)">编辑</button>
-                      <button class="btn-link" @click="openOrgModal(u)">变更组织</button>
-                      <button class="btn-link danger" @click="removeUserFromOrg(u)">移出</button>
+                      <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : { fontWeight: 600 }" @click="!isResigned(u) && openEditUserModal(u)">编辑</button>
+                      <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && openOrgModal(u)">变更组织</button>
+                      <button class="btn-link" :class="isResigned(u) ? '' : 'danger'" :style="isResigned(u) ? { color: '#059669', fontWeight: 600 } : null" @click="toggleResign(u)">{{ isResigned(u) ? '激活' : '离职' }}</button>
                     </div>
                   </td>
                 </tr>
@@ -113,23 +113,22 @@
         <table class="data-table">
           <thead><tr><th>员工 / 工号</th><th>4A 主从账号</th><th>所属组织</th><th>角色</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
-            <tr v-for="u in filteredUsers" :key="u.userId">
+            <tr v-for="u in filteredUsers" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
               <td><strong>{{ u.name }}</strong><div style="font-size:11px;color:#9ca3af">{{ u.empNo }} · {{ u.phoneMasked }}</div></td>
               <td><code>{{ u.master4aId }}</code> / <code>{{ u.subAccount }}</code></td>
               <td><span class="badge badge-gray">{{ u.orgName || '未关联组织' }}</span></td>
-              <td><span v-for="r in u.roles" :key="r" class="badge badge-blue" style="margin-right:4px">{{ r }}</span></td>
+              <td><span v-for="r in u.roles" :key="r" class="badge" :class="isResigned(u) ? 'badge-gray' : 'badge-blue'" style="margin-right:4px">{{ r }}</span></td>
               <td>{{ u.expireAt }}</td>
-              <td><span class="badge" :class="u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-red' : 'badge-amber'">{{ u.status }}</span></td>
+              <td><span class="badge" :class="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span></td>
               <td>
                 <div style="display:flex;flex-wrap:wrap;gap:4px 8px;min-width:170px">
-                  <button class="btn-link" style="font-weight:600" @click="openEditUserModal(u)">编辑</button>
-                  <button class="btn-link" style="font-weight:600" @click="openOrgModal(u)">关联组织</button>
-                  <button class="btn-link" @click="openRoleModal(u)">分配角色</button>
-                  <button class="btn-link" @click="openResetPwdModal(u)">重置密码</button>
-                  <button class="btn-link" @click="userAct(u.userId, 'renew')">续期1年</button>
-                  <button class="btn-link" @click="userAct(u.userId, 'status', { status: u.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED' })">{{ u.status === 'LOCKED' ? '解锁' : '冻结' }}</button>
-                  <button class="btn-link" @click="userAct(u.userId, 'kick')">踢下线</button>
-                  <button class="btn-link danger" @click="openOffboardModal(u)">离职销户</button>
+                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : { fontWeight: 600 }" @click="!isResigned(u) && openEditUserModal(u)">编辑</button>
+                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : { fontWeight: 600 }" @click="!isResigned(u) && openOrgModal(u)">关联组织</button>
+                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && openRoleModal(u)">分配角色</button>
+                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && openResetPwdModal(u)">重置密码</button>
+                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && userAct(u.userId, 'renew')">续期1年</button>
+                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && userAct(u.userId, 'kick')">踢下线</button>
+                  <button class="btn-link" :class="isResigned(u) ? '' : 'danger'" :style="isResigned(u) ? { color: '#059669', fontWeight: 600 } : null" @click="toggleResign(u)">{{ isResigned(u) ? '激活' : '离职' }}</button>
                 </div>
               </td>
             </tr>
@@ -738,9 +737,26 @@ async function saveUserOrg() {
   }
 }
 
-async function removeUserFromOrg(u) {
+function isResigned(u) {
+  return u?.status === "RESIGNED" || u?.status === "CLOSED";
+}
+
+function statusBadgeClass(st) {
+  if (st === "RESIGNED" || st === "CLOSED") return "badge-gray";
+  if (st === "ACTIVE") return "badge-green";
+  if (st === "LOCKED") return "badge-red";
+  return "badge-amber";
+}
+
+function statusLabel(st) {
+  if (st === "RESIGNED" || st === "CLOSED") return "已离职";
+  return st || "ACTIVE";
+}
+
+async function toggleResign(u) {
   try {
-    const r = await api(`/api/v1/iam/users/${u.userId}/org`, { method: "POST", body: { orgId: "" } });
+    const nextStatus = isResigned(u) ? "ACTIVE" : "RESIGNED";
+    const r = await api(`/api/v1/iam/users/${u.userId}/status`, { method: "POST", body: { status: nextStatus } });
     toast(r.message);
     await load();
   } catch (e) {
@@ -748,7 +764,15 @@ async function removeUserFromOrg(u) {
   }
 }
 
-async function userAct(uid, act, body = {}) { const r = await api(`/api/v1/iam/users/${uid}/${act}`, { method: "POST", body }); toast(r.message); await load(); }
+async function userAct(uid, act, body = {}) {
+  try {
+    const r = await api(`/api/v1/iam/users/${uid}/${act}`, { method: "POST", body });
+    toast(r.message);
+    await load();
+  } catch (e) {
+    toast(e.message);
+  }
+}
 async function toggleSod(id, enabled) { const r = await api("/api/v1/iam/sod-rules", { method: "PUT", body: { id, enabled } }); toast(r.message); await load(); }
 async function idpAct(id, act) { const r = await api(`/api/v1/iam/providers/${id}/${act}`, { method: "POST" }); toast(r.message); await load(); }
 async function kickSession(sid) { const r = await api(`/api/v1/iam/sessions/${sid}`, { method: "DELETE" }); toast(r.message); await load(); }

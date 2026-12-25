@@ -119,6 +119,11 @@ public class SkillsController {
         if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权发布 Skill（需服务提供者或管理员角色）"));
         }
+        String nameCn = body.get("nameCn") != null ? String.valueOf(body.get("nameCn")).trim() : "";
+        String slug = body.get("slug") != null ? String.valueOf(body.get("slug")).trim() : "";
+        if (nameCn.isBlank() || slug.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Skill 名称与 Slug 不能为空"));
+        }
         boolean isDraft = Boolean.TRUE.equals(body.get("saveAsDraft"));
         Map<String, Object> sk = iam.createSkill(body);
         String skillCode = String.valueOf(sk.get("skillCode"));
@@ -173,6 +178,22 @@ public class SkillsController {
         else if ("toggle-featured".equals(action)) s.setFeatured(!Boolean.TRUE.equals(s.getFeatured()));
         iam.updateSkill(s);
         return ResponseEntity.ok(Map.of("skill", iam.findSkillMap(code), "message", "Skill 状态已更新"));
+    }
+
+    @PostMapping("/api/v1/console/skills/{code}/versions")
+    public ResponseEntity<?> publishSkillVersion(@PathVariable String code, @RequestBody Map<String, Object> body) {
+        if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权维护 Skill 版本"));
+        }
+        String version = body.get("version") != null ? String.valueOf(body.get("version")).trim() : "";
+        if (!version.matches("^v?\\d+\\.\\d+\\.\\d+$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "版本号须符合语义化版本规范（如 v1.5.0）"));
+        }
+        String notes = body.get("notes") != null ? String.valueOf(body.get("notes")) : "";
+        String skillMd = body.get("skillMd") != null ? String.valueOf(body.get("skillMd")) : "";
+        Map<String, Object> updated = iam.publishSkillVersion(code, version, notes, skillMd);
+        if (updated == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
+        return ResponseEntity.ok(Map.of("skill", updated, "message", "已发布新版本 " + updated.get("version")));
     }
 
     private McpOrder submitSkillApproval(SkillAsset skill) {
