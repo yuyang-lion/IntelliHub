@@ -61,6 +61,7 @@
                   <td><span class="badge" :class="u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-red' : 'badge-amber'">{{ u.status }}</span></td>
                   <td>
                     <div style="display:flex;gap:10px;white-space:nowrap">
+                      <button class="btn-link" style="font-weight:600" @click="openEditUserModal(u)">编辑</button>
                       <button class="btn-link" @click="openOrgModal(u)">变更组织</button>
                       <button class="btn-link danger" @click="removeUserFromOrg(u)">移出</button>
                     </div>
@@ -121,6 +122,7 @@
               <td><span class="badge" :class="u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-red' : 'badge-amber'">{{ u.status }}</span></td>
               <td>
                 <div style="display:flex;flex-wrap:wrap;gap:4px 8px;min-width:170px">
+                  <button class="btn-link" style="font-weight:600" @click="openEditUserModal(u)">编辑</button>
                   <button class="btn-link" style="font-weight:600" @click="openOrgModal(u)">关联组织</button>
                   <button class="btn-link" @click="openRoleModal(u)">分配角色</button>
                   <button class="btn-link" @click="openResetPwdModal(u)">重置密码</button>
@@ -426,6 +428,61 @@
         </div>
       </div>
     </div>
+
+    <!-- 共享弹窗 3：编辑账户信息（I01 & I02 共用） -->
+    <div v-if="editUserModal" class="backdrop" @click.self="editUserModal = null">
+      <div class="modal" style="max-width:580px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="margin:0">编辑账户信息 · {{ editUserModal.name }} ({{ editUserModal.empNo }})</h3>
+          <button class="btn-link" @click="editUserModal = null">✕ 关闭</button>
+        </div>
+        <div v-if="editSodConflict" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:8px 10px;border-radius:6px;font-size:12px;margin-bottom:10px">
+          ⚠ 触发 SOD-003 互斥策略：安全审计员严禁兼任平台超级管理员或服务提供者！
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="form-group"><label class="form-label">* 姓名</label><input v-model="editUserForm.name" class="form-input" /></div>
+          <div class="form-group"><label class="form-label">* 工号</label><input v-model="editUserForm.empNo" class="form-input" /></div>
+          <div class="form-group"><label class="form-label">* 4A 主账号</label><input v-model="editUserForm.master4aId" class="form-input" /></div>
+          <div class="form-group"><label class="form-label">4A 从账号</label><input v-model="editUserForm.subAccount" class="form-input" /></div>
+          <div class="form-group"><label class="form-label">手机号</label><input v-model="editUserForm.phoneMasked" class="form-input" placeholder="如：138****8001" /></div>
+          <div class="form-group"><label class="form-label">企业邮箱</label><input v-model="editUserForm.email" class="form-input" placeholder="user@corp.internal" /></div>
+          <div class="form-group">
+            <label class="form-label">所属组织</label>
+            <select v-model="editUserForm.orgId" class="form-select">
+              <option value="">未关联组织</option>
+              <option v-for="o in orgUnits" :key="o.orgId" :value="o.orgId">
+                {{ '　'.repeat(orgDepth(o)) }}{{ o.orgCode }} · {{ o.orgName }}
+              </option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">账号状态</label>
+            <select v-model="editUserForm.status" class="form-select">
+              <option value="ACTIVE">ACTIVE (正常)</option>
+              <option value="EXPIRING">EXPIRING (即将过期)</option>
+              <option value="LOCKED">LOCKED (冻结)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">有效期至</label>
+          <input v-model="editUserForm.expireAt" type="date" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">角色授权（含 SoD-003 校验）</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <label v-for="r in roles" :key="r.roleCode" style="display:flex;align-items:center;gap:6px;padding:6px 8px;background:#f8fafc;border-radius:6px;cursor:pointer;font-size:12px">
+              <input type="checkbox" :value="r.roleCode" v-model="editUserForm.roles" />
+              <span><strong>{{ r.roleName }}</strong> <code style="font-size:11px">{{ r.roleCode }}</code></span>
+            </label>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button class="btn btn-secondary" @click="editUserModal = null">取消</button>
+          <button class="btn btn-primary" :disabled="editSodConflict" @click="saveEditUser">保存修改</button>
+        </div>
+      </div>
+    </div>
   </ConsoleShell>
 </template>
 
@@ -453,6 +510,41 @@ const roleModalUser = ref(null);
 const roleDraft = ref([]);
 const orgModalUser = ref(null);
 const orgDraftId = ref("");
+const editUserModal = ref(null);
+const editUserForm = reactive({ name: "", empNo: "", master4aId: "", subAccount: "", phoneMasked: "", email: "", orgId: "", status: "ACTIVE", expireAt: "", roles: [] });
+const editSodConflict = computed(() =>
+  editUserForm.roles.includes("SECURITY_AUDITOR") &&
+  (editUserForm.roles.includes("PROVIDER") || editUserForm.roles.includes("PLATFORM_ADMIN"))
+);
+
+function openEditUserModal(u) {
+  editUserModal.value = u;
+  editUserForm.name = u.name || "";
+  editUserForm.empNo = u.empNo || "";
+  editUserForm.master4aId = u.master4aId || "";
+  editUserForm.subAccount = u.subAccount || "";
+  editUserForm.phoneMasked = u.phoneMasked || "";
+  editUserForm.email = u.email || "";
+  editUserForm.orgId = u.orgId || "";
+  editUserForm.status = u.status || "ACTIVE";
+  editUserForm.expireAt = u.expireAt || "";
+  editUserForm.roles = [...(u.roles || [])];
+}
+
+async function saveEditUser() {
+  if (!editUserModal.value) return;
+  try {
+    const r = await api(`/api/v1/iam/users/${editUserModal.value.userId}`, {
+      method: "PUT",
+      body: { ...editUserForm },
+    });
+    editUserModal.value = null;
+    toast("✓ " + r.message);
+    await load();
+  } catch (e) {
+    toast(e.message);
+  }
+}
 const filterOrgId = ref("");
 const userKeyword = ref("");
 const resetPwdUser = ref(null);

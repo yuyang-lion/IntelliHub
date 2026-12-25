@@ -374,6 +374,74 @@ public class AuthIamController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("user", u, "message", "账户「" + u.get("name") + "」及 4A 从账号开户成功"));
     }
 
+    @PutMapping("/iam/users/{uid}")
+    public ResponseEntity<?> updateUser(@PathVariable String uid, @RequestBody Map<String, Object> body) {
+        if (!isIamAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可编辑账户信息"));
+        }
+        IamUser u = iam.findUserEntity(uid);
+        if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        Map<String, Object> beforeSnap = iam.userToMap(u);
+
+        if (body.get("name") != null) {
+            String name = String.valueOf(body.get("name")).trim();
+            if (name.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "姓名不能为空"));
+            u.setName(name);
+        }
+        if (body.get("empNo") != null) {
+            String empNo = String.valueOf(body.get("empNo")).trim();
+            if (!empNo.isBlank()) u.setEmpNo(empNo);
+        }
+        if (body.get("phoneMasked") != null) u.setPhoneMasked(String.valueOf(body.get("phoneMasked")).trim());
+        if (body.get("email") != null) u.setEmail(String.valueOf(body.get("email")).trim());
+        if (body.get("master4aId") != null) {
+            String m4a = String.valueOf(body.get("master4aId")).trim();
+            if (m4a.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "4A 主账号不能为空"));
+            u.setMaster4aId(m4a);
+        }
+        if (body.get("subAccount") != null) {
+            String sub = String.valueOf(body.get("subAccount")).trim();
+            if (!sub.isBlank()) u.setSubAccount(sub);
+        }
+        if (body.containsKey("orgId")) {
+            String targetOrgId = body.get("orgId") != null ? String.valueOf(body.get("orgId")).trim() : "";
+            if (targetOrgId.isBlank()) {
+                u.setOrgId("");
+                u.setOrgName("未关联组织");
+            } else {
+                var targetOrg = iam.findOrgUnitEntity(targetOrgId);
+                if (targetOrg == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标组织不存在：" + targetOrgId));
+                u.setOrgId(targetOrg.getOrgId());
+                u.setOrgName(targetOrg.getOrgCode() + " · " + targetOrg.getOrgName());
+            }
+        }
+        if (body.get("roles") instanceof List<?> rawRoles) {
+            List<String> nextRoles = rawRoles.stream().map(String::valueOf).toList();
+            if (nextRoles.contains("SECURITY_AUDITOR") && (nextRoles.contains("PROVIDER") || nextRoles.contains("PLATFORM_ADMIN"))) {
+                recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", u.getUserId(), u.getName(),
+                        "编辑账户触发 SOD-003 互斥拦截：" + u.getName() + " 尝试分配 " + nextRoles,
+                        beforeSnap, Map.of("roles", nextRoles), "HIGH", "BLOCKED", "SOD-003 互斥拦截");
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_003", "message", "触发 SOD-003 互斥拦截：安全审计员严禁兼任服务提供者或平台管理员"));
+            }
+            u.setRolesJson(iam.toJson(nextRoles));
+        }
+        if (body.get("expireAt") != null) {
+            String exp = String.valueOf(body.get("expireAt")).trim();
+            if (!exp.isBlank()) u.setExpireAt(exp);
+        }
+        if (body.get("status") != null) {
+            String st = String.valueOf(body.get("status")).trim();
+            if (List.of("ACTIVE", "EXPIRING", "LOCKED").contains(st)) u.setStatus(st);
+        }
+
+        iam.updateUser(u);
+        Map<String, Object> afterSnap = iam.userToMap(u);
+        recordAudit("OPERATION", "IAM", "USER_UPDATE", "USER", u.getUserId(), u.getName(),
+                "编辑账户「" + u.getName() + "」（" + u.getMaster4aId() + "）",
+                beforeSnap, afterSnap, "MEDIUM", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("user", afterSnap, "message", "账户「" + u.getName() + "」信息已更新"));
+    }
+
     @PostMapping("/iam/users/{uid}/{act}")
     public ResponseEntity<?> userAction(@PathVariable String uid, @PathVariable String act,
                                         @RequestBody(required = false) Map<String, Object> body) {
