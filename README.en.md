@@ -30,7 +30,7 @@
 - **Zero-Code API-to-MCP Engine & Multi-Version Workbench**: Import OpenAPI / manual HTTP / gateway APIs with AES-256 encrypted upstream credentials and real HTTP proxy forwarding under `/mcp/v1/{mcpCode}`; unified `asset_version` workbench for atomic BPMN upgrades and 1-click rollback across MCPs & Skills.
 - **Dynamic RBAC, Structured SoD & Org-Tree Member Picker**: DB-driven dynamic permission menus (`iam_permission_menu`), redesigned Roles & Permissions workspace with a dual-pane org-tree multi-select picker (live SoD conflict blocking & department select-all), structured SoD rules (`BLOCK` / `WARN`), and Active/Resigned lifecycle governance.
 - **Enterprise Table UX & 3-Tab Full-Stack Audit**: Unified pagination across all 23 tables plus global column pinning (left/right freeze), drag-to-resize column widths, `⚙ Column Settings` persistence; append-only `sys_audit_log` with recursive secret masking, **Before/After JSON Diff drawer**, and CSV/JSON export.
-- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **40 JUnit 5 unit tests + 12 E2E suites**.
+- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **41 JUnit 5 unit tests + 15 E2E suites**.
 
 ## Full-Stack System Architecture
 
