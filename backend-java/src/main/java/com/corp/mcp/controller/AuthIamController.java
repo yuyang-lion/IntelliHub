@@ -89,7 +89,11 @@ public class AuthIamController {
 
     @GetMapping("/bootstrap")
     public Map<String, Object> bootstrap() {
-        Map<String, Object> activeUser = sessionContext.getCurrentUser(iam.currentUser);
+        Map<String, Object> activeUser = new LinkedHashMap<>(sessionContext.getCurrentUser(iam.currentUser));
+        @SuppressWarnings("unchecked")
+        List<String> roleList = activeUser.get("roles") instanceof List<?> rl
+                ? rl.stream().map(String::valueOf).toList() : List.of();
+        activeUser.put("permissions", iam.resolveUserPermissions(roleList));
         String activeUid = String.valueOf(activeUser.get("userId"));
         long listed = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>()
                 .eq(McpService::getStatus, "PUBLISHED")
@@ -131,6 +135,7 @@ public class AuthIamController {
                 "categories", iam.listCategories("MCP"),
                 "skillCategories", iam.listCategories("SKILL"),
                 "apps", iam.listApps(),
+                "consoleMenuGroups", iam.listPermissionMenuGroups("CONSOLE"),
                 "counts", counts
         );
     }
@@ -360,11 +365,17 @@ public class AuthIamController {
         }
         if (body.get("roles") instanceof List<?> rawRoles) {
             List<String> roleList = rawRoles.stream().map(String::valueOf).toList();
-            if (roleList.contains("SECURITY_AUDITOR") && (roleList.contains("PROVIDER") || roleList.contains("PLATFORM_ADMIN"))) {
+            Map<String, List<Map<String, Object>>> sodEval = iam.evaluateSodConflicts(roleList);
+            if (!sodEval.get("blocking").isEmpty()) {
+                Map<String, Object> first = sodEval.get("blocking").get(0);
                 recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", "", name,
-                        "新建账户触发 SOD-003 互斥拦截：" + name + " (" + m4a + ") 禁止同时授予 " + roleList,
-                        null, Map.of("name", name, "master4aId", m4a, "roles", roleList), "HIGH", "BLOCKED", "SOD-003 互斥拦截");
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_003", "message", "触发 SOD-003 互斥拦截：安全审计员严禁兼任服务提供者或平台管理员"));
+                        "新建账户触发权限互斥拦截：" + name + " (" + m4a + ") — " + first.get("message"),
+                        null, Map.of("name", name, "master4aId", m4a, "roles", roleList, "conflicts", sodEval.get("blocking")), "HIGH", "BLOCKED", String.valueOf(first.get("ruleName")));
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "SOD_CONFLICT",
+                        "conflicts", sodEval.get("blocking"),
+                        "message", String.valueOf(first.get("message"))
+                ));
             }
         }
         Map<String, Object> u = iam.createUser(body);
@@ -420,11 +431,17 @@ public class AuthIamController {
         }
         if (body.get("roles") instanceof List<?> rawRoles) {
             List<String> nextRoles = rawRoles.stream().map(String::valueOf).toList();
-            if (nextRoles.contains("SECURITY_AUDITOR") && (nextRoles.contains("PROVIDER") || nextRoles.contains("PLATFORM_ADMIN"))) {
+            Map<String, List<Map<String, Object>>> sodEval = iam.evaluateSodConflicts(nextRoles);
+            if (!sodEval.get("blocking").isEmpty()) {
+                Map<String, Object> first = sodEval.get("blocking").get(0);
                 recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", u.getUserId(), u.getName(),
-                        "编辑账户触发 SOD-003 互斥拦截：" + u.getName() + " 尝试分配 " + nextRoles,
-                        beforeSnap, Map.of("roles", nextRoles), "HIGH", "BLOCKED", "SOD-003 互斥拦截");
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_003", "message", "触发 SOD-003 互斥拦截：安全审计员严禁兼任服务提供者或平台管理员"));
+                        "编辑账户触发权限互斥拦截：" + u.getName() + " — " + first.get("message"),
+                        beforeSnap, Map.of("roles", nextRoles, "conflicts", sodEval.get("blocking")), "HIGH", "BLOCKED", String.valueOf(first.get("ruleName")));
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "SOD_CONFLICT",
+                        "conflicts", sodEval.get("blocking"),
+                        "message", String.valueOf(first.get("message"))
+                ));
             }
             u.setRolesJson(iam.toJson(nextRoles));
         }
@@ -490,18 +507,32 @@ public class AuthIamController {
                 @SuppressWarnings("unchecked")
                 List<String> nextRoles = body != null && body.get("roles") != null ? new ArrayList<>((List<String>) body.get("roles")) : new ArrayList<>();
                 List<String> prevRoles = iam.fromJsonStringList(u.getRolesJson());
-                if (nextRoles.contains("SECURITY_AUDITOR") && (nextRoles.contains("PROVIDER") || nextRoles.contains("PLATFORM_ADMIN"))) {
+                Map<String, List<Map<String, Object>>> sodEval = iam.evaluateSodConflicts(nextRoles);
+                if (!sodEval.get("blocking").isEmpty()) {
+                    Map<String, Object> first = sodEval.get("blocking").get(0);
                     recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", u.getUserId(), u.getName(),
-                            "角色授权触发 SOD-003 互斥拦截：" + u.getName() + " 尝试分配 " + nextRoles,
-                            Map.of("roles", prevRoles), Map.of("roles", nextRoles), "HIGH", "BLOCKED", "SOD-003 互斥拦截");
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "SOD_003", "message", "触发 SOD-003 互斥拦截：安全审计员严禁兼任服务提供者或平台管理员"));
+                            "角色授权触发权限互斥拦截：" + u.getName() + " — " + first.get("message"),
+                            Map.of("roles", prevRoles), Map.of("roles", nextRoles, "conflicts", sodEval.get("blocking")), "HIGH", "BLOCKED", String.valueOf(first.get("ruleName")));
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                            "error", "SOD_CONFLICT",
+                            "conflicts", sodEval.get("blocking"),
+                            "message", String.valueOf(first.get("message"))
+                    ));
                 }
                 u.setRolesJson(iam.toJson(nextRoles));
                 iam.updateUser(u);
+                String warnNote = !sodEval.get("warnings").isEmpty()
+                        ? ("（告警：" + sodEval.get("warnings").get(0).get("message") + "）")
+                        : "";
                 recordAudit("OPERATION", "IAM", "USER_UPDATE_ROLES", "USER", u.getUserId(), u.getName(),
-                        "更新账户「" + u.getName() + "」角色授权：" + prevRoles + " → " + nextRoles,
-                        Map.of("roles", prevRoles), Map.of("roles", nextRoles), "HIGH", "SUCCESS", "");
-                return ResponseEntity.ok(Map.of("user", iam.userToMap(u), "message", "角色授权已更新（SoD 校验通过）"));
+                        "更新账户「" + u.getName() + "」角色授权：" + prevRoles + " → " + nextRoles + warnNote,
+                        Map.of("roles", prevRoles), Map.of("roles", nextRoles, "warnings", sodEval.get("warnings")),
+                        !sodEval.get("warnings").isEmpty() ? "HIGH" : "MEDIUM", "SUCCESS", "");
+                return ResponseEntity.ok(Map.of(
+                        "user", iam.userToMap(u),
+                        "warnings", sodEval.get("warnings"),
+                        "message", warnNote.isBlank() ? "角色授权已更新（互斥校验通过）" : ("角色授权已更新" + warnNote)
+                ));
             }
             case "org" -> {
                 String targetOrgId = body != null && body.get("orgId") != null ? String.valueOf(body.get("orgId")).trim() : "";
@@ -575,44 +606,326 @@ public class AuthIamController {
         }
     }
 
-    // ===================== I03 角色与 SoD =====================
+    // ===================== I03 角色、权限菜单与 SoD =====================
+    @GetMapping("/iam/permission-menus")
+    public Map<String, Object> permissionMenus(@RequestParam(required = false) String menuType) {
+        List<Map<String, Object>> groups = iam.listPermissionMenuGroups(menuType);
+        List<Map<String, Object>> items = groups.stream()
+                .flatMap(g -> {
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> list = (List<Map<String, Object>>) g.getOrDefault("items", List.of());
+                    return list.stream();
+                })
+                .toList();
+        return Map.of(
+                "groups", groups,
+                "items", items,
+                "totalCount", items.size()
+        );
+    }
+
     @GetMapping("/iam/roles")
     public Map<String, Object> roles() {
-        return Map.of("roles", iam.listRoles(), "sodRules", iam.listSodRules());
+        List<Map<String, Object>> permissionGroups = iam.listPermissionMenuGroups(null);
+        int totalPermissions = permissionGroups.stream()
+                .mapToInt(g -> {
+                    @SuppressWarnings("unchecked")
+                    List<?> list = (List<?>) g.getOrDefault("items", List.of());
+                    return list.size();
+                })
+                .sum();
+        List<Map<String, Object>> sodRules = iam.listSodRules();
+        int totalViolations = sodRules.stream()
+                .mapToInt(s -> ((Number) s.getOrDefault("violationCount", 0)).intValue())
+                .sum();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("roles", iam.listRoles());
+        out.put("sodRules", sodRules);
+        out.put("permissionGroups", permissionGroups);
+        out.put("totalPermissions", totalPermissions);
+        out.put("totalViolations", totalViolations);
+        return out;
     }
 
     @PostMapping("/iam/roles")
     public ResponseEntity<?> addRole(@RequestBody Map<String, Object> body) {
         if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可创建角色"));
+        String roleName = body.get("roleName") != null ? String.valueOf(body.get("roleName")).trim() : "";
+        if (roleName.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "请填写角色名称"));
+        if (body.get("permissions") instanceof List<?> rawPerms) {
+            List<String> req = rawPerms.stream().map(String::valueOf).toList();
+            List<String> invalid = iam.findInvalidPermissionCodes(req);
+            if (!invalid.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "包含未注册的无效权限项：" + String.join(", ", invalid)));
+            }
+        }
         Map<String, Object> r = iam.createRole(body);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("role", r, "message", "已创建自定义角色 " + r.get("roleName")));
+        recordAudit("OPERATION", "IAM", "ROLE_CREATE", "ROLE", String.valueOf(r.get("roleCode")), String.valueOf(r.get("roleName")),
+                "新建自定义角色「" + r.get("roleName") + "」", null, r, "MEDIUM", "SUCCESS", "");
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("role", r, "message", "已创建角色「" + r.get("roleName") + "」"));
     }
 
     @PutMapping("/iam/roles/{roleCode}")
     public ResponseEntity<?> updateRole(@PathVariable String roleCode, @RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改角色权限"));
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改角色配置"));
         IamRole r = iam.findRoleEntity(roleCode);
         if (r == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
+        Map<String, Object> beforeSnap = iam.roleToMap(r);
         if ("SECURITY_AUDITOR".equals(roleCode)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "内置安全审计员强制锁定只读权限，不可修改"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "安全审计员为只读合规锁定角色，不可修改权限或属性"));
         }
-        List<String> prevPerms = iam.fromJsonStringList(r.getPermissionsJson());
-        Object nextPerms = body.getOrDefault("permissions", List.of());
-        r.setPermissionsJson(iam.toJson(nextPerms));
+        if (body.containsKey("roleName") && body.get("roleName") != null) {
+            String rn = String.valueOf(body.get("roleName")).trim();
+            if (rn.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "角色名称不能为空"));
+            r.setRoleName(rn);
+        }
+        if (body.containsKey("desc") && body.get("desc") != null) {
+            r.setDescription(String.valueOf(body.get("desc")).trim());
+        }
+        if (body.containsKey("dataScope") && body.get("dataScope") != null) {
+            String ds = String.valueOf(body.get("dataScope")).trim();
+            if (List.of("ALL", "SERVICE_ORG").contains(ds)) r.setDataScope(ds);
+        }
+        if (body.containsKey("permissions")) {
+            Object rawPerms = body.get("permissions");
+            List<String> requested = (rawPerms instanceof List<?> list)
+                    ? list.stream().map(String::valueOf).toList()
+                    : List.of();
+            List<String> invalid = iam.findInvalidPermissionCodes(requested);
+            if (!invalid.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "message", "包含未在数据库权限菜单表中注册的无效权限项：" + String.join(", ", invalid),
+                        "invalidCodes", invalid
+                ));
+            }
+            List<String> normalized = iam.normalizeRolePermissions(requested);
+            r.setPermissionsJson(iam.toJson(normalized));
+        }
         iam.updateRole(r);
-        recordAudit("OPERATION", "IAM", "ROLE_UPDATE_PERMS", "ROLE", roleCode, r.getRoleName(),
-                "更新角色「" + r.getRoleName() + "」权限矩阵",
-                Map.of("permissions", prevPerms), Map.of("permissions", nextPerms), "HIGH", "SUCCESS", "");
-        return ResponseEntity.ok(Map.of("role", iam.roleToMap(r), "message", "角色权限矩阵已保存并实时下发"));
+        Map<String, Object> afterSnap = iam.roleToMap(r);
+        recordAudit("OPERATION", "IAM", "ROLE_UPDATE", "ROLE", roleCode, r.getRoleName(),
+                "更新角色「" + r.getRoleName() + "」配置与权限",
+                beforeSnap, afterSnap, "HIGH", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("role", afterSnap, "message", "角色「" + r.getRoleName() + "」配置已保存并实时生效"));
+    }
+
+    @DeleteMapping("/iam/roles/{roleCode}")
+    public ResponseEntity<?> deleteRole(@PathVariable String roleCode) {
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可删除角色"));
+        IamRole r = iam.findRoleEntity(roleCode);
+        if (r == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
+        if (Boolean.TRUE.equals(r.getBuiltin())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置角色受保护，不可删除"));
+        }
+        Map<String, Object> beforeSnap = iam.roleToMap(r);
+        int affectedUsers = iam.deleteRole(roleCode);
+        recordAudit("OPERATION", "IAM", "ROLE_DELETE", "ROLE", roleCode, r.getRoleName(),
+                "删除自定义角色「" + r.getRoleName() + "」（已自动解除 " + affectedUsers + " 位成员关联）",
+                beforeSnap, null, "HIGH", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of(
+                "removedFromUsers", affectedUsers,
+                "message", affectedUsers > 0
+                        ? ("已删除角色「" + r.getRoleName() + "」，并解除 " + affectedUsers + " 位成员的该角色关联")
+                        : ("已删除自定义角色「" + r.getRoleName() + "」")
+        ));
+    }
+
+    @PostMapping("/iam/roles/{roleCode}/members")
+    public ResponseEntity<?> addRoleMember(@PathVariable String roleCode, @RequestBody Map<String, Object> body) {
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可管理角色成员"));
+        IamRole role = iam.findRoleEntity(roleCode);
+        if (role == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
+
+        List<String> targetIds = new ArrayList<>();
+        if (body.get("userIds") instanceof List<?> rawIds) {
+            for (Object idObj : rawIds) {
+                if (idObj != null && !String.valueOf(idObj).trim().isBlank()) {
+                    String s = String.valueOf(idObj).trim();
+                    if (!targetIds.contains(s)) targetIds.add(s);
+                }
+            }
+        }
+        if (targetIds.isEmpty() && body.get("userId") != null && !String.valueOf(body.get("userId")).trim().isBlank()) {
+            targetIds.add(String.valueOf(body.get("userId")).trim());
+        }
+        if (targetIds.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "请至少选择 1 位成员"));
+        }
+
+        List<String> addedNames = new ArrayList<>();
+        List<Map<String, Object>> blockedList = new ArrayList<>();
+        List<Map<String, Object>> allWarnings = new ArrayList<>();
+        int alreadyInCount = 0;
+
+        for (String userId : targetIds) {
+            IamUser u = iam.findUserEntity(userId);
+            if (u == null) {
+                if (targetIds.size() == 1) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标成员不存在"));
+                continue;
+            }
+            if ("RESIGNED".equalsIgnoreCase(u.getStatus()) || "CLOSED".equalsIgnoreCase(u.getStatus())) {
+                if (targetIds.size() == 1) return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "已离职员工不可添加至角色"));
+                continue;
+            }
+            List<String> prevRoles = new ArrayList<>(iam.fromJsonStringList(u.getRolesJson()));
+            if (prevRoles.contains(roleCode)) {
+                alreadyInCount++;
+                continue;
+            }
+            List<String> nextRoles = new ArrayList<>(prevRoles);
+            nextRoles.add(roleCode);
+            Map<String, List<Map<String, Object>>> sodEval = iam.evaluateSodConflicts(nextRoles);
+            if (!sodEval.get("blocking").isEmpty()) {
+                Map<String, Object> first = sodEval.get("blocking").get(0);
+                recordAudit("SECURITY", "IAM", "IAM_SOD_BLOCK", "USER", u.getUserId(), u.getName(),
+                        "角色成员添加触发权限互斥拦截：" + u.getName() + " 添加「" + role.getRoleName() + "」— " + first.get("message"),
+                        Map.of("roles", prevRoles), Map.of("roles", nextRoles, "conflicts", sodEval.get("blocking")), "HIGH", "BLOCKED", String.valueOf(first.get("ruleName")));
+                Map<String, Object> bItem = new LinkedHashMap<>();
+                bItem.put("userId", u.getUserId());
+                bItem.put("name", u.getName());
+                bItem.put("message", String.valueOf(first.get("message")));
+                bItem.put("conflicts", sodEval.get("blocking"));
+                blockedList.add(bItem);
+                continue;
+            }
+            u.setRolesJson(iam.toJson(nextRoles));
+            iam.updateUser(u);
+            addedNames.add(u.getName());
+            allWarnings.addAll(sodEval.get("warnings"));
+            recordAudit("OPERATION", "IAM", "ROLE_ADD_MEMBER", "ROLE", roleCode, role.getRoleName(),
+                    "将成员「" + u.getName() + "」加入角色「" + role.getRoleName() + "」",
+                    Map.of("roles", prevRoles), Map.of("roles", nextRoles, "warnings", sodEval.get("warnings")),
+                    !sodEval.get("warnings").isEmpty() ? "HIGH" : "MEDIUM", "SUCCESS", "");
+        }
+
+        if (addedNames.isEmpty() && !blockedList.isEmpty()) {
+            Map<String, Object> firstBlocked = blockedList.get(0);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "SOD_CONFLICT",
+                    "conflicts", firstBlocked.get("conflicts"),
+                    "blocked", blockedList,
+                    "message", String.valueOf(firstBlocked.get("message"))
+            ));
+        }
+
+        if (addedNames.isEmpty() && alreadyInCount > 0) {
+            return ResponseEntity.ok(Map.of(
+                    "addedCount", 0,
+                    "message", "所选成员均已拥有「" + role.getRoleName() + "」角色"
+            ));
+        }
+
+        StringBuilder msg = new StringBuilder();
+        if (addedNames.size() == 1) {
+            msg.append("已将「").append(addedNames.get(0)).append("」加入角色「").append(role.getRoleName()).append("」");
+        } else {
+            msg.append("已批量将 ").append(addedNames.size()).append(" 位成员（").append(String.join("、", addedNames))
+                    .append("）加入角色「").append(role.getRoleName()).append("」");
+        }
+        if (!blockedList.isEmpty()) {
+            msg.append("；另有 ").append(blockedList.size()).append(" 位因触发互斥规则被自动拦截");
+        }
+        if (!allWarnings.isEmpty()) {
+            msg.append("（含 ").append(allWarnings.size()).append(" 条安全告警已记录审计）");
+        }
+
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("addedCount", addedNames.size());
+        resp.put("addedNames", addedNames);
+        resp.put("blocked", blockedList);
+        resp.put("warnings", allWarnings);
+        resp.put("message", msg.toString());
+        return ResponseEntity.ok(resp);
+    }
+
+    @DeleteMapping("/iam/roles/{roleCode}/members/{userId}")
+    public ResponseEntity<?> removeRoleMember(@PathVariable String roleCode, @PathVariable String userId) {
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可移出角色成员"));
+        IamRole role = iam.findRoleEntity(roleCode);
+        if (role == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
+        IamUser u = iam.findUserEntity(userId);
+        if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标成员不存在"));
+        if ("PLATFORM_ADMIN".equals(roleCode) && userId.equals(sessionContext.getCurrentUserId(iam))) {
+            return ResponseEntity.badRequest().body(Map.of("message", "不可将当前登录账号移出平台超级管理员"));
+        }
+        List<String> prevRoles = new ArrayList<>(iam.fromJsonStringList(u.getRolesJson()));
+        List<String> nextRoles = new ArrayList<>(prevRoles);
+        nextRoles.remove(roleCode);
+        u.setRolesJson(iam.toJson(nextRoles));
+        iam.updateUser(u);
+        recordAudit("OPERATION", "IAM", "ROLE_REMOVE_MEMBER", "ROLE", roleCode, role.getRoleName(),
+                "将成员「" + u.getName() + "」移出角色「" + role.getRoleName() + "」",
+                Map.of("roles", prevRoles), Map.of("roles", nextRoles), "MEDIUM", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("message", "已将「" + u.getName() + "」移出角色「" + role.getRoleName() + "」"));
     }
 
     @PutMapping("/iam/sod-rules")
     public ResponseEntity<?> toggleSod(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改 SoD 规则"));
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改互斥规则"));
         String id = String.valueOf(body.get("id"));
         boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
         iam.toggleSodRule(id, enabled);
-        return ResponseEntity.ok(Map.of("message", "SoD 规则 " + id + " 已" + (enabled ? "开启" : "关闭")));
+        recordAudit("OPERATION", "IAM", "SOD_RULE_TOGGLE", "SOD_RULE", id, id,
+                (enabled ? "启用" : "停用") + "权限互斥规则 " + id,
+                Map.of("enabled", !enabled), Map.of("enabled", enabled), "HIGH", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("message", "互斥规则已" + (enabled ? "启用" : "停用")));
+    }
+
+    @PostMapping("/iam/sod-rules")
+    public ResponseEntity<?> createSodRule(@RequestBody Map<String, Object> body) {
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可新增互斥规则"));
+        String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : "";
+        if (name.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "请填写规则名称"));
+        List<String> left = body.get("leftRoles") instanceof List<?> l ? l.stream().map(String::valueOf).distinct().toList() : List.of();
+        List<String> right = body.get("rightRoles") instanceof List<?> r ? r.stream().map(String::valueOf).distinct().toList() : List.of();
+        if (left.isEmpty() || right.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "请分别为互斥角色组 A 与角色组 B 至少选择 1 个角色"));
+        }
+        boolean overlap = left.stream().anyMatch(right::contains);
+        if (overlap) {
+            return ResponseEntity.badRequest().body(Map.of("message", "同一个角色不能同时出现在互斥两侧"));
+        }
+        Map<String, Object> created = iam.createSodRule(body);
+        recordAudit("OPERATION", "IAM", "SOD_RULE_CREATE", "SOD_RULE", String.valueOf(created.get("id")), name,
+                "新增权限互斥规则「" + name + "」", null, created, "HIGH", "SUCCESS", "");
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("rule", created, "message", "已新增互斥规则「" + name + "」"));
+    }
+
+    @PutMapping("/iam/sod-rules/{id}")
+    public ResponseEntity<?> updateSodRule(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可编辑互斥规则"));
+        IamSodRule existing = iam.findSodRuleEntity(id);
+        if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "互斥规则不存在"));
+        if (body.get("leftRoles") instanceof List<?> l && body.get("rightRoles") instanceof List<?> r) {
+            List<String> left = l.stream().map(String::valueOf).distinct().toList();
+            List<String> right = r.stream().map(String::valueOf).distinct().toList();
+            if (!"WORKFLOW_SELF_APPROVAL".equalsIgnoreCase(existing.getRuleType())) {
+                if (left.isEmpty() || right.isEmpty()) {
+                    return ResponseEntity.badRequest().body(Map.of("message", "互斥两侧角色组均不可为空"));
+                }
+                if (left.stream().anyMatch(right::contains)) {
+                    return ResponseEntity.badRequest().body(Map.of("message", "同一个角色不能同时出现在互斥两侧"));
+                }
+            }
+        }
+        Map<String, Object> updated = iam.updateSodRule(id, body);
+        recordAudit("OPERATION", "IAM", "SOD_RULE_UPDATE", "SOD_RULE", id, String.valueOf(updated.get("name")),
+                "更新权限互斥规则「" + updated.get("name") + "」", null, updated, "HIGH", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("rule", updated, "message", "互斥规则「" + updated.get("name") + "」已更新"));
+    }
+
+    @DeleteMapping("/iam/sod-rules/{id}")
+    public ResponseEntity<?> deleteSodRule(@PathVariable String id) {
+        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可删除互斥规则"));
+        IamSodRule existing = iam.findSodRuleEntity(id);
+        if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "互斥规则不存在"));
+        if (Boolean.TRUE.equals(existing.getBuiltin())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置互斥底线规则不可删除，可按需停用"));
+        }
+        iam.deleteSodRule(id);
+        recordAudit("OPERATION", "IAM", "SOD_RULE_DELETE", "SOD_RULE", id, existing.getName(),
+                "删除自定义权限互斥规则「" + existing.getName() + "」", null, null, "HIGH", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("message", "已删除互斥规则「" + existing.getName() + "」"));
     }
 
     // ===================== I04 认证源与会话 =====================

@@ -179,6 +179,7 @@ public class ProcessCenterController {
             case "CHANGE" -> "MCP 服务变更审核";
             case "SKILL_PUBLISH" -> "Skill 上架审批";
             case "SKILL_VERSION_PUBLISH" -> "Skill 新版本发布审批";
+            case "NET_POLICY" -> "网络开通与外联放行申请";
             default -> "企业能力审批流程";
         };
     }
@@ -338,8 +339,12 @@ public class ProcessCenterController {
         m.put("processName", procName);
         m.put("title", displayTitle);
         m.put("rawTitle", o.getTitle());
+        NetPolicy netPolicy = "NET_POLICY".equals(o.getOrderType()) ? iam.findNetPolicy(o.getMcpCode()) : null;
         m.put("mcpCode", o.getMcpCode());
-        m.put("mcpName", mcp != null ? mcp.getNameCn() : o.getMcpCode());
+        m.put("mcpName", netPolicy != null
+                ? ((netPolicy.getSystemName() != null && !netPolicy.getSystemName().isBlank() ? netPolicy.getSystemName() : netPolicy.getPolicyNo())
+                    + " (" + netPolicy.getTargetPattern() + ")")
+                : (mcp != null ? mcp.getNameCn() : o.getMcpCode()));
         if (o.getProbeReportJson() != null) m.put("probeReport", workflowEngine.fromJsonMap(o.getProbeReportJson()));
         m.put("appCode", o.getAppCode());
         m.put("appName", o.getAppCode() != null ? iam.findAppName(o.getAppCode()) : "—");
@@ -366,8 +371,10 @@ public class ProcessCenterController {
         m.put("progressTotal", totalSteps);
         m.put("progressPct", pct);
         m.put("timeline", timeline);
-        m.put("workflowName", trace != null ? trace.get("processName") : "正式授权标准两级审批流");
-        m.put("bpmnXmlSnapshot", trace != null ? trace.get("bpmnXmlSnapshot") : BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML);
+        m.put("workflowName", trace != null ? trace.get("processName")
+                : ("NET_POLICY".equals(o.getOrderType()) ? "网络开通与外联放行审批流" : "正式授权标准两级审批流"));
+        m.put("bpmnXmlSnapshot", trace != null ? trace.get("bpmnXmlSnapshot")
+                : ("NET_POLICY".equals(o.getOrderType()) ? BpmnWorkflowEngine.STANDARD_NET_POLICY_BPMN_XML : BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML));
         m.put("completedNodeIds", trace != null ? trace.get("completedNodeIds")
                 : ("APPROVED".equals(o.getStatus()) ? List.of("StartEvent_1", "Task_OrgReview", "Task_TechReview", "EndEvent_1") : List.of("StartEvent_1")));
         m.put("currentNodeIds", trace != null ? trace.get("currentNodeIds")
@@ -385,13 +392,28 @@ public class ProcessCenterController {
             m.put("handledAt", myLog.getCreatedAt() != null ? myLog.getCreatedAt().format(DT_MIN) : o.getCreatedAt());
         }
         // Structured form sections for P06-C
-        m.put("formInfo", Map.of(
-                "invokeMode", mcp != null ? mcp.getInvokeMode() : "REMOTE",
-                "endpoint", mcp != null && mcp.getEndpoint() != null ? mcp.getEndpoint() : "—",
-                "authMode", mcp != null && mcp.getAuthMode() != null ? mcp.getAuthMode() : "OAUTH21_OR_BEARER",
-                "identityMode", mcp != null && mcp.getIdentityMode() != null ? mcp.getIdentityMode() : "OBO_TOKEN_EXCHANGE",
-                "categoryName", mcp != null && mcp.getCategoryName() != null ? mcp.getCategoryName() : "AI 智能与大模型"
-        ));
+        if (netPolicy != null) {
+            Map<String, Object> npForm = new LinkedHashMap<>();
+            npForm.put("policyNo", netPolicy.getPolicyNo());
+            npForm.put("systemName", netPolicy.getSystemName());
+            npForm.put("targetPattern", netPolicy.getTargetPattern());
+            npForm.put("matchType", netPolicy.getMatchType());
+            npForm.put("protocol", netPolicy.getProtocol());
+            npForm.put("allowedPorts", netPolicy.getAllowedPorts());
+            npForm.put("plane", netPolicy.getPlane());
+            npForm.put("route", netPolicy.getRoute());
+            npForm.put("port", netPolicy.getPort());
+            npForm.put("egressRuleId", netPolicy.getEgressRuleId() != null ? netPolicy.getEgressRuleId() : "");
+            m.put("formInfo", npForm);
+        } else {
+            m.put("formInfo", Map.of(
+                    "invokeMode", mcp != null ? mcp.getInvokeMode() : "REMOTE",
+                    "endpoint", mcp != null && mcp.getEndpoint() != null ? mcp.getEndpoint() : "—",
+                    "authMode", mcp != null && mcp.getAuthMode() != null ? mcp.getAuthMode() : "OAUTH21_OR_BEARER",
+                    "identityMode", mcp != null && mcp.getIdentityMode() != null ? mcp.getIdentityMode() : "OBO_TOKEN_EXCHANGE",
+                    "categoryName", mcp != null && mcp.getCategoryName() != null ? mcp.getCategoryName() : "AI 智能与大模型"
+            ));
+        }
         return m;
     }
 

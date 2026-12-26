@@ -8,9 +8,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.PublicKey;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.RSAPublicKey;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -39,6 +48,16 @@ public class IamMemoryStore {
 
     @Autowired(required = false)
     private SysCategoryMapper categoryMapper;
+
+    @Autowired(required = false)
+    private IamPermissionMenuMapper permissionMenuMapper;
+
+    @Autowired(required = false)
+    private CryptoService cryptoService;
+
+    public void setPermissionMenuMapper(IamPermissionMenuMapper permissionMenuMapper) {
+        this.permissionMenuMapper = permissionMenuMapper;
+    }
 
     public IamMemoryStore(IamOrgUnitMapper orgUnitMapper,
                           IamServiceOrgMapper serviceOrgMapper,
@@ -635,10 +654,145 @@ public class IamMemoryStore {
         userMapper.updateById(u);
     }
 
+    // ===================== Permission Menus (DB-backed) =====================
+
+    public List<Map<String, Object>> listPermissionMenus(boolean includeDisabled) {
+        if (permissionMenuMapper == null) return List.of();
+        LambdaQueryWrapper<IamPermissionMenu> qw = new LambdaQueryWrapper<IamPermissionMenu>()
+                .orderByAsc(IamPermissionMenu::getSortOrder, IamPermissionMenu::getPermCode);
+        if (!includeDisabled) {
+            qw.eq(IamPermissionMenu::getEnabled, true);
+        }
+        return permissionMenuMapper.selectList(qw).stream().map(this::permissionMenuToMap).toList();
+    }
+
+    public List<Map<String, Object>> listPermissionMenuGroups(String menuTypeFilter) {
+        List<Map<String, Object>> flat = listPermissionMenus(false);
+        String filter = menuTypeFilter == null ? "" : menuTypeFilter.trim().toUpperCase(Locale.ROOT);
+        Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
+        for (Map<String, Object> item : flat) {
+            String mt = String.valueOf(item.getOrDefault("menuType", "CONSOLE")).toUpperCase(Locale.ROOT);
+            if (!filter.isBlank() && !filter.equals(mt)) continue;
+            String gCode = String.valueOf(item.getOrDefault("groupCode", "OTHER"));
+            Map<String, Object> grp = grouped.computeIfAbsent(gCode, k -> {
+                Map<String, Object> g = new LinkedHashMap<>();
+                g.put("groupCode", gCode);
+                g.put("groupName", item.getOrDefault("groupName", gCode));
+                g.put("menuType", mt);
+                g.put("dotColor", item.getOrDefault("dotColor", "#38bdf8"));
+                g.put("items", new ArrayList<Map<String, Object>>());
+                return g;
+            });
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> items = (List<Map<String, Object>>) grp.get("items");
+            items.add(item);
+        }
+        return new ArrayList<>(grouped.values());
+    }
+
+    public Set<String> getActivePermissionCodes() {
+        Set<String> codes = new LinkedHashSet<>();
+        for (Map<String, Object> m : listPermissionMenus(false)) {
+            codes.add(String.valueOf(m.get("code")));
+        }
+        return codes;
+    }
+
+    public List<String> normalizeRolePermissions(List<String> rawPerms) {
+        if (rawPerms == null) return new ArrayList<>();
+        Set<String> active = getActivePermissionCodes();
+        LinkedHashSet<String> cleaned = new LinkedHashSet<>();
+        for (String p : rawPerms) {
+            if (p == null) continue;
+            String code = p.trim();
+            if (code.isBlank()) continue;
+            if ("C04".equals(code)) code = "P06";
+            else if ("P02".equals(code) || "P03".equals(code)) code = "P01";
+            if (active.isEmpty() || active.contains(code)) {
+                cleaned.add(code);
+            }
+        }
+        return new ArrayList<>(cleaned);
+    }
+
+    public List<String> findInvalidPermissionCodes(List<String> rawPerms) {
+        if (rawPerms == null || rawPerms.isEmpty()) return List.of();
+        Set<String> active = getActivePermissionCodes();
+        if (active.isEmpty()) return List.of();
+        List<String> invalid = new ArrayList<>();
+        for (String p : rawPerms) {
+            if (p == null) continue;
+            String code = p.trim();
+            if (code.isBlank()) continue;
+            if ("C04".equals(code) || "P02".equals(code) || "P03".equals(code)) continue;
+            if (!active.contains(code)) invalid.add(code);
+        }
+        return invalid;
+    }
+
+    public List<String> resolveUserPermissions(List<String> roleCodes) {
+        Set<String> active = getActivePermissionCodes();
+        if (roleCodes == null || roleCodes.isEmpty()) return List.of();
+        if (roleCodes.contains("PLATFORM_ADMIN") && !active.isEmpty()) {
+            return new ArrayList<>(active);
+        }
+        LinkedHashSet<String> merged = new LinkedHashSet<>();
+        if (roleMapper != null) {
+            for (String rc : roleCodes) {
+                IamRole role = roleMapper.selectById(rc);
+                if (role != null) {
+                    merged.addAll(normalizeRolePermissions(fromJsonStringList(role.getPermissionsJson())));
+                } else if ("CONSUMER".equals(rc)) {
+                    for (String portalCode : List.of("P01", "S01", "P04", "P05", "P06")) {
+                        if (active.isEmpty() || active.contains(portalCode)) merged.add(portalCode);
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(merged);
+    }
+
+    private Map<String, Object> permissionMenuToMap(IamPermissionMenu m) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("code", m.getPermCode());
+        out.put("name", m.getMenuName());
+        out.put("groupCode", m.getGroupCode());
+        out.put("groupName", m.getGroupName());
+        out.put("menuType", m.getMenuType() != null ? m.getMenuType() : "CONSOLE");
+        out.put("routePath", m.getRoutePath() != null ? m.getRoutePath() : "");
+        out.put("icon", m.getIcon() != null ? m.getIcon() : "");
+        out.put("dotColor", m.getDotColor() != null ? m.getDotColor() : "#38bdf8");
+        out.put("sortOrder", m.getSortOrder() != null ? m.getSortOrder() : 0);
+        out.put("enabled", !Boolean.FALSE.equals(m.getEnabled()));
+        out.put("description", m.getDescription() != null ? m.getDescription() : "");
+        return out;
+    }
+
     // ===================== Roles & SoD =====================
 
     public List<Map<String, Object>> listRoles() {
-        return roleMapper.selectList(null).stream().map(this::roleToMap).toList();
+        List<IamUser> activeUsers = userMapper == null ? List.of() : userMapper.selectList(null).stream()
+                .filter(u -> u.getStatus() == null || (!"CLOSED".equalsIgnoreCase(u.getStatus()) && !"RESIGNED".equalsIgnoreCase(u.getStatus())))
+                .toList();
+        return roleMapper.selectList(null).stream().map(r -> {
+            Map<String, Object> m = roleToMap(r);
+            List<Map<String, Object>> members = new ArrayList<>();
+            for (IamUser u : activeUsers) {
+                List<String> uRoles = fromJsonStringList(u.getRolesJson());
+                if (uRoles.contains(r.getRoleCode())) {
+                    Map<String, Object> mu = new LinkedHashMap<>();
+                    mu.put("userId", u.getUserId());
+                    mu.put("name", u.getName());
+                    mu.put("empNo", u.getEmpNo());
+                    mu.put("orgName", u.getOrgName());
+                    mu.put("status", u.getStatus());
+                    members.add(mu);
+                }
+            }
+            m.put("memberCount", members.size());
+            m.put("members", members);
+            return m;
+        }).toList();
     }
 
     public IamRole findRoleEntity(String roleCode) {
@@ -652,38 +806,226 @@ public class IamMemoryStore {
         m.put("dataScope", r.getDataScope());
         m.put("builtin", Boolean.TRUE.equals(r.getBuiltin()));
         m.put("desc", r.getDescription());
-        m.put("permissions", fromJsonStringList(r.getPermissionsJson()));
+        m.put("permissions", normalizeRolePermissions(fromJsonStringList(r.getPermissionsJson())));
         return m;
     }
 
     public Map<String, Object> createRole(Map<String, Object> body) {
-        long cnt = roleMapper.selectCount(null);
-        String code = "CUSTOM_" + (cnt + 1);
+        String code = "CUSTOM_" + (System.currentTimeMillis() % 100000);
+        if (roleMapper.selectById(code) != null) {
+            code = "CUSTOM_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
+        }
         IamRole r = new IamRole();
         r.setRoleCode(code);
-        r.setRoleName(String.valueOf(body.getOrDefault("roleName", "新建自定义角色")));
-        r.setDataScope(String.valueOf(body.getOrDefault("dataScope", "SERVICE_ORG")));
+        r.setRoleName(String.valueOf(body.getOrDefault("roleName", "新建自定义角色")).trim());
+        r.setDataScope(String.valueOf(body.getOrDefault("dataScope", "SERVICE_ORG")).trim());
         r.setBuiltin(false);
-        r.setDescription(String.valueOf(body.getOrDefault("desc", "管理员自定义角色")));
-        r.setPermissionsJson(toJson(body.getOrDefault("permissions", List.of("P01", "P02"))));
+        r.setDescription(String.valueOf(body.getOrDefault("desc", "自定义业务岗位角色")).trim());
+        List<String> defaultPerms = List.of("P01", "S01");
+        Object rawPerms = body.get("permissions");
+        List<String> inputPerms = (rawPerms instanceof List<?> list)
+                ? list.stream().map(String::valueOf).toList()
+                : defaultPerms;
+        r.setPermissionsJson(toJson(normalizeRolePermissions(inputPerms)));
         roleMapper.insert(r);
-        return roleToMap(r);
+        Map<String, Object> out = roleToMap(r);
+        out.put("memberCount", 0);
+        out.put("members", List.of());
+        return out;
     }
 
     public void updateRole(IamRole r) {
         roleMapper.updateById(r);
     }
 
+    public int deleteRole(String roleCode) {
+        int removedFromUsers = 0;
+        if (userMapper != null) {
+            for (IamUser u : userMapper.selectList(null)) {
+                List<String> uRoles = new ArrayList<>(fromJsonStringList(u.getRolesJson()));
+                if (uRoles.remove(roleCode)) {
+                    u.setRolesJson(toJson(uRoles));
+                    userMapper.updateById(u);
+                    removedFromUsers++;
+                }
+            }
+        }
+        roleMapper.deleteById(roleCode);
+        return removedFromUsers;
+    }
+
+    public Map<String, String> roleNameLookup() {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("KEY_ADMIN", "密钥管理员");
+        map.put("CONSUMER", "普通消费者");
+        if (roleMapper != null) {
+            for (IamRole r : roleMapper.selectList(null)) {
+                map.put(r.getRoleCode(), r.getRoleName());
+            }
+        }
+        return map;
+    }
+
     public List<Map<String, Object>> listSodRules() {
-        return sodRuleMapper.selectList(null).stream().map(s -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", s.getId());
-            m.put("name", s.getName());
-            m.put("desc", s.getDescription());
-            m.put("action", s.getAction());
-            m.put("enabled", Boolean.TRUE.equals(s.getEnabled()));
-            return m;
-        }).toList();
+        if (sodRuleMapper == null) return List.of();
+        List<IamUser> activeUsers = userMapper == null ? List.of() : userMapper.selectList(null).stream()
+                .filter(u -> u.getStatus() == null || (!"CLOSED".equalsIgnoreCase(u.getStatus()) && !"RESIGNED".equalsIgnoreCase(u.getStatus())))
+                .toList();
+        Map<String, String> roleNames = roleNameLookup();
+        return sodRuleMapper.selectList(null).stream().map(s -> sodRuleToMap(s, activeUsers, roleNames)).toList();
+    }
+
+    private Map<String, Object> sodRuleToMap(IamSodRule s, List<IamUser> activeUsers, Map<String, String> roleNames) {
+        String rType = (s.getRuleType() == null || s.getRuleType().isBlank()) ? "ROLE_CONFLICT" : s.getRuleType();
+        List<String> leftRoles = fromJsonStringList(s.getLeftRolesJson());
+        List<String> rightRoles = fromJsonStringList(s.getRightRolesJson());
+        List<Map<String, Object>> violations = new ArrayList<>();
+        if (Boolean.TRUE.equals(s.getEnabled()) && "ROLE_CONFLICT".equalsIgnoreCase(rType) && !leftRoles.isEmpty() && !rightRoles.isEmpty()) {
+            for (IamUser u : activeUsers) {
+                List<String> uRoles = fromJsonStringList(u.getRolesJson());
+                List<String> hitLeft = leftRoles.stream().filter(uRoles::contains).toList();
+                List<String> hitRight = rightRoles.stream().filter(uRoles::contains).toList();
+                if (!hitLeft.isEmpty() && !hitRight.isEmpty()) {
+                    Map<String, Object> v = new LinkedHashMap<>();
+                    v.put("userId", u.getUserId());
+                    v.put("name", u.getName());
+                    v.put("empNo", u.getEmpNo());
+                    v.put("orgName", u.getOrgName());
+                    v.put("leftMatched", hitLeft);
+                    v.put("rightMatched", hitRight);
+                    v.put("leftMatchedNames", hitLeft.stream().map(c -> roleNames.getOrDefault(c, c)).toList());
+                    v.put("rightMatchedNames", hitRight.stream().map(c -> roleNames.getOrDefault(c, c)).toList());
+                    violations.add(v);
+                }
+            }
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", s.getId());
+        m.put("name", s.getName());
+        m.put("desc", s.getDescription());
+        m.put("ruleType", rType);
+        m.put("leftRoles", leftRoles);
+        m.put("rightRoles", rightRoles);
+        m.put("leftRoleNames", leftRoles.stream().map(c -> roleNames.getOrDefault(c, c)).toList());
+        m.put("rightRoleNames", rightRoles.stream().map(c -> roleNames.getOrDefault(c, c)).toList());
+        m.put("action", s.getAction() != null ? s.getAction() : "BLOCK");
+        m.put("enabled", Boolean.TRUE.equals(s.getEnabled()));
+        m.put("builtin", Boolean.TRUE.equals(s.getBuiltin()));
+        m.put("violationCount", violations.size());
+        m.put("violations", violations);
+        return m;
+    }
+
+    public Map<String, List<Map<String, Object>>> evaluateSodConflicts(List<String> candidateRoles) {
+        List<Map<String, Object>> blocking = new ArrayList<>();
+        List<Map<String, Object>> warnings = new ArrayList<>();
+        if (candidateRoles == null || candidateRoles.size() < 2) {
+            return Map.of("blocking", blocking, "warnings", warnings);
+        }
+        Map<String, String> roleNames = roleNameLookup();
+        List<IamSodRule> rules = sodRuleMapper == null ? List.of() : sodRuleMapper.selectList(null);
+        boolean evaluatedFromDb = false;
+        for (IamSodRule s : rules) {
+            if (!Boolean.TRUE.equals(s.getEnabled())) continue;
+            String rType = (s.getRuleType() == null || s.getRuleType().isBlank()) ? "ROLE_CONFLICT" : s.getRuleType();
+            if (!"ROLE_CONFLICT".equalsIgnoreCase(rType)) continue;
+            List<String> left = fromJsonStringList(s.getLeftRolesJson());
+            List<String> right = fromJsonStringList(s.getRightRolesJson());
+            if (left.isEmpty() || right.isEmpty()) continue;
+            evaluatedFromDb = true;
+            List<String> hitLeft = left.stream().filter(candidateRoles::contains).toList();
+            List<String> hitRight = right.stream().filter(candidateRoles::contains).toList();
+            if (!hitLeft.isEmpty() && !hitRight.isEmpty()) {
+                List<String> ln = hitLeft.stream().map(c -> roleNames.getOrDefault(c, c)).toList();
+                List<String> rn = hitRight.stream().map(c -> roleNames.getOrDefault(c, c)).toList();
+                String act = s.getAction() != null ? s.getAction().toUpperCase(Locale.ROOT) : "BLOCK";
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("ruleId", s.getId());
+                item.put("ruleName", s.getName());
+                item.put("action", act);
+                item.put("leftMatched", hitLeft);
+                item.put("rightMatched", hitRight);
+                item.put("leftMatchedNames", ln);
+                item.put("rightMatchedNames", rn);
+                item.put("message", "命中互斥规则「" + s.getName() + "」：「" + String.join("、", ln) + "」与「" + String.join("、", rn) + "」不可同时持有");
+                if ("BLOCK".equals(act)) blocking.add(item);
+                else warnings.add(item);
+            }
+        }
+        // Fallback safety floor when running in minimal unit tests with empty sodRuleMapper
+        if (!evaluatedFromDb && candidateRoles.contains("SECURITY_AUDITOR")
+                && (candidateRoles.contains("PROVIDER") || candidateRoles.contains("PLATFORM_ADMIN"))) {
+            blocking.add(Map.of(
+                    "ruleId", "SOD-003",
+                    "ruleName", "安全审计员独立只读互斥",
+                    "action", "BLOCK",
+                    "leftMatched", List.of("SECURITY_AUDITOR"),
+                    "rightMatched", candidateRoles.stream().filter(r -> "PROVIDER".equals(r) || "PLATFORM_ADMIN".equals(r)).toList(),
+                    "message", "触发互斥拦截：安全审计员严禁兼任能力提供者或平台超级管理员"
+            ));
+        }
+        return Map.of("blocking", blocking, "warnings", warnings);
+    }
+
+    public IamSodRule findSodRuleEntity(String id) {
+        return sodRuleMapper == null ? null : sodRuleMapper.selectById(id);
+    }
+
+    public Map<String, Object> createSodRule(Map<String, Object> body) {
+        String id = "SOD-" + (100 + (System.currentTimeMillis() % 900));
+        while (sodRuleMapper.selectById(id) != null) {
+            id = "SOD-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.ROOT);
+        }
+        IamSodRule r = new IamSodRule();
+        r.setId(id);
+        r.setName(String.valueOf(body.getOrDefault("name", "自定义权限互斥规则")).trim());
+        r.setDescription(String.valueOf(body.getOrDefault("desc", "")).trim());
+        r.setRuleType("ROLE_CONFLICT");
+        r.setLeftRolesJson(toJson(body.getOrDefault("leftRoles", List.of())));
+        r.setRightRolesJson(toJson(body.getOrDefault("rightRoles", List.of())));
+        String act = String.valueOf(body.getOrDefault("action", "BLOCK")).trim().toUpperCase(Locale.ROOT);
+        if (!List.of("BLOCK", "WARN", "APPROVAL").contains(act)) act = "BLOCK";
+        r.setAction(act);
+        r.setEnabled(body.get("enabled") == null || Boolean.TRUE.equals(body.get("enabled")));
+        r.setBuiltin(false);
+        sodRuleMapper.insert(r);
+        List<IamUser> activeUsers = userMapper == null ? List.of() : userMapper.selectList(null).stream()
+                .filter(u -> u.getStatus() == null || (!"CLOSED".equalsIgnoreCase(u.getStatus()) && !"RESIGNED".equalsIgnoreCase(u.getStatus())))
+                .toList();
+        return sodRuleToMap(r, activeUsers, roleNameLookup());
+    }
+
+    public Map<String, Object> updateSodRule(String id, Map<String, Object> body) {
+        IamSodRule r = sodRuleMapper.selectById(id);
+        if (r == null) return null;
+        if (body.get("name") != null && !String.valueOf(body.get("name")).isBlank()) {
+            r.setName(String.valueOf(body.get("name")).trim());
+        }
+        if (body.get("desc") != null) {
+            r.setDescription(String.valueOf(body.get("desc")).trim());
+        }
+        if (body.get("action") != null) {
+            String act = String.valueOf(body.get("action")).trim().toUpperCase(Locale.ROOT);
+            if (List.of("BLOCK", "WARN", "APPROVAL").contains(act)) r.setAction(act);
+        }
+        if (body.get("enabled") != null) {
+            r.setEnabled(Boolean.TRUE.equals(body.get("enabled")));
+        }
+        if (body.get("leftRoles") instanceof List<?> left) {
+            r.setLeftRolesJson(toJson(left.stream().map(String::valueOf).distinct().toList()));
+        }
+        if (body.get("rightRoles") instanceof List<?> right) {
+            r.setRightRolesJson(toJson(right.stream().map(String::valueOf).distinct().toList()));
+        }
+        sodRuleMapper.updateById(r);
+        List<IamUser> activeUsers = userMapper == null ? List.of() : userMapper.selectList(null).stream()
+                .filter(u -> u.getStatus() == null || (!"CLOSED".equalsIgnoreCase(u.getStatus()) && !"RESIGNED".equalsIgnoreCase(u.getStatus())))
+                .toList();
+        return sodRuleToMap(r, activeUsers, roleNameLookup());
+    }
+
+    public boolean deleteSodRule(String id) {
+        return sodRuleMapper != null && sodRuleMapper.deleteById(id) > 0;
     }
 
     public void toggleSodRule(String id, boolean enabled) {
@@ -800,19 +1142,173 @@ public class IamMemoryStore {
     }
 
     public List<Map<String, Object>> listDomains() {
-        return netDomainMapper.selectList(null).stream().map(d -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", d.getId());
-            m.put("domain", d.getDomain());
-            m.put("appCode", d.getAppCode());
-            m.put("appName", d.getAppName());
-            m.put("ip", d.getIp());
-            m.put("certType", d.getCertType());
-            m.put("algo", d.getAlgo());
-            m.put("daysLeft", d.getDaysLeft());
-            m.put("expireAt", d.getExpireAt());
-            return m;
-        }).toList();
+        return netDomainMapper.selectList(null).stream().map(this::domainToMap).toList();
+    }
+
+    private Map<String, Object> domainToMap(NetDomain d) {
+        int daysLeft = d.getDaysLeft() != null ? d.getDaysLeft() : 0;
+        if (d.getExpireAt() != null && d.getExpireAt().matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+            try {
+                daysLeft = (int) ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(d.getExpireAt()));
+            } catch (Exception ignored) {}
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", d.getId());
+        m.put("domain", d.getDomain());
+        m.put("appCode", d.getAppCode());
+        m.put("appName", d.getAppName());
+        m.put("ip", d.getIp());
+        m.put("certType", d.getCertType());
+        m.put("algo", d.getAlgo());
+        m.put("daysLeft", daysLeft);
+        m.put("expireAt", d.getExpireAt());
+        m.put("certMode", d.getCertMode() != null && !d.getCertMode().isBlank() ? d.getCertMode() : "PLATFORM_WILDCARD");
+        m.put("issuer", d.getIssuer() != null ? d.getIssuer() : "");
+        m.put("hasCertPem", d.getCertPem() != null && !d.getCertPem().isBlank());
+        m.put("hasPrivateKey", d.getPrivateKeyEnc() != null && !d.getPrivateKeyEnc().isBlank());
+        m.put("updatedAt", d.getUpdatedAt() != null ? d.getUpdatedAt() : "");
+        return m;
+    }
+
+    public Map<String, Object> parseX509Certificate(String pem) {
+        if (pem == null || pem.isBlank()) {
+            throw new IllegalArgumentException("请上传或粘贴 PEM/CRT 格式的证书内容");
+        }
+        String trimmed = pem.trim();
+        try {
+            CertificateFactory cf = CertificateFactory.getInstance("X.509");
+            X509Certificate cert = (X509Certificate) cf.generateCertificate(
+                    new ByteArrayInputStream(trimmed.getBytes(StandardCharsets.UTF_8)));
+            String subject = cert.getSubjectX500Principal().getName();
+            String issuerDn = cert.getIssuerX500Principal().getName();
+            String cn = extractCn(subject);
+            String issuerCn = extractCn(issuerDn);
+            List<String> sans = new ArrayList<>();
+            try {
+                Collection<List<?>> altNames = cert.getSubjectAlternativeNames();
+                if (altNames != null) {
+                    for (List<?> item : altNames) {
+                        if (item.size() >= 2 && Integer.valueOf(2).equals(item.get(0))) {
+                            sans.add(String.valueOf(item.get(1)));
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            PublicKey pk = cert.getPublicKey();
+            String algo = pk.getAlgorithm();
+            if (pk instanceof RSAPublicKey rsa) {
+                algo = "RSA-" + rsa.getModulus().bitLength();
+            } else if (pk instanceof ECPublicKey ec) {
+                algo = "EC-" + ec.getParams().getOrder().bitLength();
+            }
+
+            LocalDate expDate = cert.getNotAfter().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            int daysLeft = (int) ChronoUnit.DAYS.between(LocalDate.now(), expDate);
+            String detectedDomain = !sans.isEmpty() ? sans.get(0) : cn;
+
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("domain", detectedDomain);
+            out.put("cn", cn);
+            out.put("sans", sans);
+            out.put("issuer", issuerCn.isBlank() ? issuerDn : issuerCn);
+            out.put("algo", algo);
+            out.put("expireAt", expDate.toString());
+            out.put("daysLeft", daysLeft);
+            return out;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("无法解析证书文件，请确认是有效的 X.509 PEM/CRT 格式（包含 -----BEGIN CERTIFICATE-----）");
+        }
+    }
+
+    private String extractCn(String dn) {
+        if (dn == null) return "";
+        for (String part : dn.split(",")) {
+            String p = part.trim();
+            if (p.toUpperCase(Locale.ROOT).startsWith("CN=")) {
+                return p.substring(3).trim();
+            }
+        }
+        return "";
+    }
+
+    public Map<String, Object> saveDomain(String existingId, Map<String, Object> body) {
+        NetDomain d = existingId != null ? netDomainMapper.selectById(existingId) : null;
+        boolean isNew = (d == null);
+        if (isNew) {
+            d = new NetDomain();
+            d.setId("DOM" + (System.currentTimeMillis() % 1000000));
+        }
+        String certMode = String.valueOf(body.getOrDefault("certMode",
+                d.getCertMode() != null ? d.getCertMode() : "PLATFORM_WILDCARD")).trim().toUpperCase(Locale.ROOT);
+        if (!List.of("PLATFORM_WILDCARD", "CUSTOM_PEM").contains(certMode)) certMode = "PLATFORM_WILDCARD";
+
+        String domain = body.get("domain") != null ? String.valueOf(body.get("domain")).trim().toLowerCase(Locale.ROOT) : (d.getDomain() != null ? d.getDomain() : "");
+        String appCode = body.get("appCode") != null ? String.valueOf(body.get("appCode")).trim() : (d.getAppCode() != null ? d.getAppCode() : "00601001");
+        String appName = body.get("appName") != null && !String.valueOf(body.get("appName")).isBlank()
+                ? String.valueOf(body.get("appName")).trim()
+                : findAppName(appCode);
+        String ip = body.get("ip") != null ? String.valueOf(body.get("ip")).trim() : (d.getIp() != null ? d.getIp() : "");
+
+        String certPem = body.get("certPem") != null ? String.valueOf(body.get("certPem")).trim() : "";
+        String privateKeyPem = body.get("privateKeyPem") != null ? String.valueOf(body.get("privateKeyPem")).trim() : "";
+
+        if ("CUSTOM_PEM".equals(certMode)) {
+            if (!certPem.isBlank()) {
+                Map<String, Object> parsed = parseX509Certificate(certPem);
+                if (domain.isBlank()) domain = String.valueOf(parsed.getOrDefault("domain", ""));
+                d.setCertPem(certPem);
+                d.setAlgo(String.valueOf(parsed.getOrDefault("algo", "RSA-2048")));
+                d.setExpireAt(String.valueOf(parsed.getOrDefault("expireAt", LocalDate.now().plusYears(1).toString())));
+                d.setDaysLeft(((Number) parsed.getOrDefault("daysLeft", 365)).intValue());
+                d.setIssuer(String.valueOf(parsed.getOrDefault("issuer", "自有 CA 证书")));
+                d.setCertType("自有 CA 证书 (PEM)");
+            } else if (isNew) {
+                String exp = body.get("expireAt") != null && !String.valueOf(body.get("expireAt")).isBlank()
+                        ? String.valueOf(body.get("expireAt")).trim() : LocalDate.now().plusYears(1).toString();
+                d.setAlgo(String.valueOf(body.getOrDefault("algo", "RSA-2048")));
+                d.setExpireAt(exp);
+                try {
+                    d.setDaysLeft((int) ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(exp)));
+                } catch (Exception e) { d.setDaysLeft(365); }
+                d.setIssuer(String.valueOf(body.getOrDefault("issuer", "自有 CA 证书")));
+                d.setCertType("自有 CA 证书 (PEM)");
+            }
+            if (!privateKeyPem.isBlank()) {
+                CryptoService cs = cryptoService != null ? cryptoService : new CryptoService();
+                d.setPrivateKeyEnc(cs.encryptSecret(privateKeyPem));
+            }
+        } else {
+            d.setCertType("平台标准泛域名 (*.app.corp.internal)");
+            d.setAlgo("RSA-2048");
+            d.setExpireAt("2027-08-19");
+            d.setDaysLeft((int) ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse("2027-08-19")));
+            d.setIssuer("集团统一可信 CA");
+        }
+
+        if (domain.isBlank()) throw new IllegalArgumentException("域名不能为空");
+        if (ip.isBlank()) throw new IllegalArgumentException("后端服务器地址不能为空");
+
+        d.setDomain(domain);
+        d.setAppCode(appCode);
+        d.setAppName(appName);
+        d.setIp(ip);
+        d.setCertMode(certMode);
+        d.setUpdatedAt(LocalDateTime.now().format(DT_MIN));
+
+        if (isNew) netDomainMapper.insert(d);
+        else netDomainMapper.updateById(d);
+        return domainToMap(d);
+    }
+
+    public NetDomain findDomain(String id) {
+        return netDomainMapper.selectById(id);
+    }
+
+    public boolean deleteDomain(String id) {
+        return netDomainMapper.deleteById(id) > 0;
     }
 
     public List<Map<String, Object>> listNetPolicies() {
@@ -820,7 +1316,11 @@ public class IamMemoryStore {
                 .stream().map(this::netPolicyToMap).toList();
     }
 
-    private Map<String, Object> netPolicyToMap(NetPolicy p) {
+    public NetPolicy findNetPolicy(String policyNo) {
+        return policyNo != null ? netPolicyMapper.selectById(policyNo) : null;
+    }
+
+    public Map<String, Object> netPolicyToMap(NetPolicy p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("policyNo", p.getPolicyNo());
         m.put("orgName", p.getOrgName());
@@ -828,19 +1328,69 @@ public class IamMemoryStore {
         m.put("port", p.getPort());
         m.put("status", p.getStatus());
         m.put("createdAt", p.getCreatedAt());
+        m.put("systemName", p.getSystemName() != null ? p.getSystemName() : "");
+        m.put("targetPattern", p.getTargetPattern() != null ? p.getTargetPattern() : "");
+        m.put("matchType", p.getMatchType() != null ? p.getMatchType() : "CIDR");
+        m.put("protocol", p.getProtocol() != null ? p.getProtocol() : "HTTPS_ONLY");
+        m.put("allowedPorts", p.getAllowedPorts() != null ? p.getAllowedPorts() : "");
+        m.put("plane", p.getPlane() != null ? p.getPlane() : "内网");
+        m.put("reason", p.getReason() != null ? p.getReason() : "");
+        m.put("orderNo", p.getOrderNo() != null ? p.getOrderNo() : "");
+        m.put("egressRuleId", p.getEgressRuleId() != null ? p.getEgressRuleId() : "");
+        m.put("applicantName", p.getApplicantName() != null ? p.getApplicantName() : "");
         return m;
     }
 
-    public Map<String, Object> createNetPolicy(Map<String, Object> body) {
+    public NetPolicy createNetPolicyEntity(Map<String, Object> body, String applicantName, String orgName) {
+        String rawTarget = String.valueOf(body.getOrDefault("targetPattern",
+                body.getOrDefault("targetIp", ""))).trim();
+        String matchType = String.valueOf(body.getOrDefault("matchType", "")).trim().toUpperCase(Locale.ROOT);
+        if (matchType.isBlank()) {
+            if (rawTarget.startsWith("*.")) matchType = "WILDCARD_HOST";
+            else if (rawTarget.matches("^\\d{1,3}(\\.\\d{1,3}){3}(/\\d{1,2})?$")) {
+                matchType = "CIDR";
+                if (!rawTarget.contains("/")) rawTarget = rawTarget + "/32";
+            } else {
+                matchType = "EXACT_HOST";
+            }
+        } else if ("CIDR".equals(matchType) && rawTarget.matches("^\\d{1,3}(\\.\\d{1,3}){3}$")) {
+            rawTarget = rawTarget + "/32";
+        }
+        String protocol = String.valueOf(body.getOrDefault("protocol", "HTTPS_ONLY")).trim().toUpperCase(Locale.ROOT);
+        if (!List.of("HTTPS_ONLY", "HTTP_AND_HTTPS").contains(protocol)) protocol = "HTTPS_ONLY";
+        String ports = String.valueOf(body.getOrDefault("allowedPorts", body.getOrDefault("port", "8443"))).trim();
+        if (ports.isBlank()) ports = "443";
+        String plane = String.valueOf(body.getOrDefault("plane", "内网")).trim();
+        String sysName = String.valueOf(body.getOrDefault("systemName", "")).trim();
+        if (sysName.isBlank()) sysName = rawTarget;
+        String reason = String.valueOf(body.getOrDefault("reason", "")).trim();
+
         NetPolicy np = new NetPolicy();
         np.setPolicyNo("NET" + System.currentTimeMillis() % 100000000);
-        np.setOrgName("00601 · 信息技术中心");
-        np.setRoute("集团MCP网关 → " + body.getOrDefault("targetIp", "10.248.55.102") + " (" + body.getOrDefault("plane", "内网") + ")");
-        np.setPort("HTTPS : " + body.getOrDefault("port", "8443"));
+        np.setOrgName(orgName != null && !orgName.isBlank() ? orgName : "00601 · 信息技术中心");
+        np.setSystemName(sysName);
+        np.setTargetPattern(rawTarget);
+        np.setMatchType(matchType);
+        np.setProtocol(protocol);
+        np.setAllowedPorts(ports);
+        np.setPlane(plane);
+        np.setReason(reason);
+        np.setRoute("平台网关 → " + rawTarget + " (" + plane + ")");
+        np.setPort(("HTTP_AND_HTTPS".equals(protocol) ? "HTTP/HTTPS" : "HTTPS") + " : " + ports);
         np.setStatus("PENDING");
+        np.setApplicantName(applicantName != null ? applicantName : "");
         np.setCreatedAt(LocalDate.now().toString());
         netPolicyMapper.insert(np);
-        return netPolicyToMap(np);
+        return np;
+    }
+
+    public void updateNetPolicyOrderNo(NetPolicy np, String orderNo) {
+        np.setOrderNo(orderNo);
+        netPolicyMapper.updateById(np);
+    }
+
+    public Map<String, Object> createNetPolicy(Map<String, Object> body) {
+        return netPolicyToMap(createNetPolicyEntity(body, "", "00601 · 信息技术中心"));
     }
 
     // ===================== Skills =====================

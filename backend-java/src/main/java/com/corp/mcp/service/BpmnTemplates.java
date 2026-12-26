@@ -192,9 +192,53 @@ public final class BpmnTemplates {
             </bpmn:definitions>
             """;
 
+    public static final String NET_POLICY_XML = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                              xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                              xmlns:mcp="http://corp.internal/schema/mcp-bpmn"
+                              id="Defs_NetPolicy_Std" targetNamespace="http://corp.internal/bpmn">
+              <bpmn:process id="wf_net_policy_global" name="平台标准网络开通与外联放行审批流" isExecutable="true">
+                <bpmn:startEvent id="StartEvent_1" name="提交网络开通申请">
+                  <bpmn:outgoing>Flow_NP_1</bpmn:outgoing>
+                </bpmn:startEvent>
+                <bpmn:userTask id="Task_OpsNetReview" name="运维网络核验"
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="OPS_VERIFIER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  <bpmn:incoming>Flow_NP_1</bpmn:incoming>
+                  <bpmn:outgoing>Flow_NP_2</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:userTask id="Task_SecNetReview" name="技术安全复核"
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  <bpmn:incoming>Flow_NP_2</bpmn:incoming>
+                  <bpmn:outgoing>Flow_NP_3</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:endEvent id="EndEvent_1" name="审批通过并加入允许名单">
+                  <bpmn:incoming>Flow_NP_3</bpmn:incoming>
+                </bpmn:endEvent>
+                <bpmn:sequenceFlow id="Flow_NP_1" sourceRef="StartEvent_1" targetRef="Task_OpsNetReview"/>
+                <bpmn:sequenceFlow id="Flow_NP_2" sourceRef="Task_OpsNetReview" targetRef="Task_SecNetReview"/>
+                <bpmn:sequenceFlow id="Flow_NP_3" sourceRef="Task_SecNetReview" targetRef="EndEvent_1"/>
+              </bpmn:process>
+              <bpmndi:BPMNDiagram id="Diag_NP_1">
+                <bpmndi:BPMNPlane id="Plane_NP_1" bpmnElement="wf_net_policy_global">
+                  <bpmndi:BPMNShape id="S_NP_Start" bpmnElement="StartEvent_1"><dc:Bounds x="80" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_NP_Ops" bpmnElement="Task_OpsNetReview"><dc:Bounds x="180" y="140" width="140" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_NP_Sec" bpmnElement="Task_SecNetReview"><dc:Bounds x="390" y="140" width="140" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_NP_End" bpmnElement="EndEvent_1"><dc:Bounds x="600" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNEdge id="E_NP_1" bpmnElement="Flow_NP_1"><di:waypoint x="116" y="180"/><di:waypoint x="180" y="180"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_NP_2" bpmnElement="Flow_NP_2"><di:waypoint x="320" y="180"/><di:waypoint x="390" y="180"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_NP_3" bpmnElement="Flow_NP_3"><di:waypoint x="530" y="180"/><di:waypoint x="600" y="180"/></bpmndi:BPMNEdge>
+                </bpmndi:BPMNPlane>
+              </bpmndi:BPMNDiagram>
+            </bpmn:definitions>
+            """;
+
     public static String byTemplate(String tpl) {
         if ("HIGHRISK".equalsIgnoreCase(tpl)) return HIGHRISK_XML;
         if ("LITE".equalsIgnoreCase(tpl)) return LITE_XML;
+        if ("NET_POLICY".equalsIgnoreCase(tpl)) return NET_POLICY_XML;
         return STANDARD_XML;
     }
 }

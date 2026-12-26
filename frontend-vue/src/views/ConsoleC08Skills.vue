@@ -21,7 +21,7 @@
       <table class="data-table">
         <thead><tr><th>Skill 编码</th><th>名称与 Slug</th><th>分类</th><th>版本状态（运行中 / 在研 / 历史）</th><th>安装 / 收藏</th><th>创建 / 修改人</th><th>创建 / 更新 / 发布时间</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
-          <tr v-for="s in filteredItems" :key="s.skillCode">
+          <tr v-for="s in skillsPager.pagedItems.value" :key="s.skillCode">
             <td><code>{{ s.skillCode }}</code></td>
             <td><strong>{{ s.nameCn }}</strong><div style="font-size:11px;color:#6d28d9"><code>{{ s.slug }}</code></div></td>
             <td>{{ s.categoryName }}</td>
@@ -68,6 +68,7 @@
           </tr>
         </tbody>
       </table>
+      <PaginationBar v-model:page="skillsPager.page.value" v-model:page-size="skillsPager.pageSize.value" :total="skillsPager.total.value" :page-sizes="skillsPager.pageSizes" />
     </div>
 
     <!-- 发布新 Skill 弹窗 -->
@@ -167,9 +168,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
@@ -181,6 +184,8 @@ const filteredItems = computed(() => {
   if (verFilter.value === "HISTORY") return items.value.filter((x) => (x.historyCount || 0) > 0);
   return items.value;
 });
+const skillsPager = usePagination(filteredItems, { pageSize: 10 });
+watch(verFilter, () => skillsPager.resetPage());
 const skillCategories = ref([]);
 const mcpCategories = ref([]);
 const showAdd = ref(false);

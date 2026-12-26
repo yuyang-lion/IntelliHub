@@ -130,7 +130,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="d in delegations" :key="d.id">
+              <tr v-for="d in dlgPager.pagedItems.value" :key="d.id">
                 <td><strong>{{ d.name }}</strong><div style="font-size:11px;color:#9ca3af">{{ d.description }}</div></td>
                 <td><span class="pc-user-pill"><span class="pc-av">{{ (d.delegateeName || '代').slice(0, 1) }}</span>{{ d.delegateeName }}</span></td>
                 <td><span class="badge badge-blue">{{ d.delegateType === 'PARTIAL' ? '部分流程' : '全部流程' }}</span></td>
@@ -147,6 +147,7 @@
               </tr>
             </tbody>
           </table>
+          <PaginationBar v-model:page="dlgPager.page.value" v-model:page-size="dlgPager.pageSize.value" :total="dlgPager.total.value" :page-sizes="dlgPager.pageSizes" />
         </div>
       </template>
 
@@ -289,11 +290,8 @@
           </table>
         </div>
 
-        <div class="pc-pager">
-          <span>每页 10 条，共 {{ displayRows.length }} 条（点击任意行打开流程表单详情）</span>
-          <div style="display:flex;align-items:center;gap:6px">
-            <span class="badge badge-blue">第 1 页</span>
-          </div>
+        <div style="padding:0 16px 12px">
+          <PaginationBar v-model:page="ordersPager.page.value" v-model:page-size="ordersPager.pageSize.value" :total="ordersPager.total.value" :page-sizes="ordersPager.pageSizes" />
         </div>
       </template>
     </main>
@@ -341,47 +339,93 @@
               </div>
             </div>
 
-            <!-- 分节表格 1：申请基本信息 -->
-            <div class="pc-sec-title">▎ 申请基本信息</div>
-            <table class="pc-kv-table">
-              <tbody>
-                <tr>
-                  <th>目标能力服务</th><td>{{ detailRow.mcpName }}</td>
-                  <th>服务编码</th><td><code>{{ detailRow.mcpCode }}</code></td>
-                </tr>
-                <tr>
-                  <th>订购应用名称</th><td>{{ detailRow.appName }}</td>
-                  <th>流程类型</th><td>{{ detailRow.processName }}</td>
-                </tr>
-                <tr>
-                  <th>调用模式</th><td>{{ detailRow.formInfo?.invokeMode || 'REMOTE' }}</td>
-                  <th>所属分类</th><td>{{ detailRow.formInfo?.categoryName || 'AI 智能与大模型' }}</td>
-                </tr>
-                <tr>
-                  <th>申请理由与备注</th>
-                  <td colspan="3">{{ detailRow.reason || '按企业标准规范发起申请与接入审批。' }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <!-- 分节表格 1：申请基本信息（网络开通单专属展示 vs MCP/Skill 展示） -->
+            <template v-if="detailRow.orderType === 'NET_POLICY'">
+              <div class="pc-sec-title">▎ 网络开通与外联放行申请信息</div>
+              <table class="pc-kv-table">
+                <tbody>
+                  <tr>
+                    <th>目标系统名称</th><td>{{ detailRow.formInfo?.systemName || detailRow.mcpName }}</td>
+                    <th>申请单号</th><td><code>{{ detailRow.formInfo?.policyNo || detailRow.mcpCode }}</code></td>
+                  </tr>
+                  <tr>
+                    <th>目标地址 / 网段</th><td><code>{{ detailRow.formInfo?.targetPattern || '—' }}</code></td>
+                    <th>允许协议与端口</th><td><code>{{ detailRow.formInfo?.port || detailRow.formInfo?.allowedPorts || '—' }}</code></td>
+                  </tr>
+                  <tr>
+                    <th>网络流向与平面</th><td>{{ detailRow.formInfo?.route || '—' }}</td>
+                    <th>流程类型</th><td>{{ detailRow.processName }}</td>
+                  </tr>
+                  <tr>
+                    <th>申请理由与用途</th>
+                    <td colspan="3">{{ detailRow.reason || '按企业网络安全规范申请开通外联访问通道。' }}</td>
+                  </tr>
+                </tbody>
+              </table>
 
-            <!-- 分节表格 2：授权能力与安全基线 -->
-            <div class="pc-sec-title" style="margin-top:16px">▎ 授权能力与安全基线</div>
-            <table class="pc-kv-table">
-              <tbody>
-                <tr>
-                  <th>网关 Endpoint</th><td><code>{{ detailRow.formInfo?.endpoint || '—' }}</code></td>
-                  <th>鉴权模式</th><td>{{ detailRow.formInfo?.authMode || 'OAUTH21_OR_BEARER' }}</td>
-                </tr>
-                <tr>
-                  <th>令牌隔离机制</th><td>{{ detailRow.formInfo?.identityMode || 'OBO_TOKEN_EXCHANGE' }}</td>
-                  <th>匹配 BPMN 流程</th><td>{{ detailRow.workflowName }}</td>
-                </tr>
-                <tr>
-                  <th>创建时间</th><td>{{ detailRow.createdAt }}</td>
-                  <th>职责分离校验</th><td><span class="badge badge-green">SOD-001 生效中</span></td>
-                </tr>
-              </tbody>
-            </table>
+              <div class="pc-sec-title" style="margin-top:16px">▎ 审批生效与安全基线</div>
+              <table class="pc-kv-table">
+                <tbody>
+                  <tr>
+                    <th>审批通过后动作</th>
+                    <td>
+                      <span v-if="detailRow.formInfo?.egressRuleId" class="badge badge-green">
+                        已自动加入外联允许名单（{{ detailRow.formInfo.egressRuleId }}）
+                      </span>
+                      <span v-else style="color:#1d4ed8">审批通过后将自动加入「允许平台调用的外部系统」名单</span>
+                    </td>
+                    <th>匹配 BPMN 流程</th><td>{{ detailRow.workflowName }}</td>
+                  </tr>
+                  <tr>
+                    <th>创建时间</th><td>{{ detailRow.createdAt }}</td>
+                    <th>职责分离校验</th><td><span class="badge badge-green">SOD-001 生效中</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+
+            <template v-else>
+              <div class="pc-sec-title">▎ 申请基本信息</div>
+              <table class="pc-kv-table">
+                <tbody>
+                  <tr>
+                    <th>目标能力服务</th><td>{{ detailRow.mcpName }}</td>
+                    <th>服务编码</th><td><code>{{ detailRow.mcpCode }}</code></td>
+                  </tr>
+                  <tr>
+                    <th>订购应用名称</th><td>{{ detailRow.appName }}</td>
+                    <th>流程类型</th><td>{{ detailRow.processName }}</td>
+                  </tr>
+                  <tr>
+                    <th>调用模式</th><td>{{ detailRow.formInfo?.invokeMode || 'REMOTE' }}</td>
+                    <th>所属分类</th><td>{{ detailRow.formInfo?.categoryName || 'AI 智能与大模型' }}</td>
+                  </tr>
+                  <tr>
+                    <th>申请理由与备注</th>
+                    <td colspan="3">{{ detailRow.reason || '按企业标准规范发起申请与接入审批。' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <!-- 分节表格 2：授权能力与安全基线 -->
+              <div class="pc-sec-title" style="margin-top:16px">▎ 授权能力与安全基线</div>
+              <table class="pc-kv-table">
+                <tbody>
+                  <tr>
+                    <th>网关 Endpoint</th><td><code>{{ detailRow.formInfo?.endpoint || '—' }}</code></td>
+                    <th>鉴权模式</th><td>{{ detailRow.formInfo?.authMode || 'OAUTH21_OR_BEARER' }}</td>
+                  </tr>
+                  <tr>
+                    <th>令牌隔离机制</th><td>{{ detailRow.formInfo?.identityMode || 'OBO_TOKEN_EXCHANGE' }}</td>
+                    <th>匹配 BPMN 流程</th><td>{{ detailRow.workflowName }}</td>
+                  </tr>
+                  <tr>
+                    <th>创建时间</th><td>{{ detailRow.createdAt }}</td>
+                    <th>职责分离校验</th><td><span class="badge badge-green">SOD-001 生效中</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
 
             <!-- 网关/Skill 4 步安全核验探测（原 C04 独有能力已整合进 P06） -->
             <div v-if="['PUBLISH_VERIFY','SKILL_PUBLISH','MCP_VERSION_PUBLISH','SKILL_VERSION_PUBLISH'].includes(detailRow.orderType)" style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 14px;margin-top:16px">
@@ -641,6 +685,8 @@ import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } 
 import { useRouter } from "vue-router";
 import BpmnViewer from "bpmn-js/lib/NavigatedViewer";
 import RichCommentEditor from "../components/RichCommentEditor.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
@@ -722,12 +768,17 @@ const displayRows = computed(() => {
   return rows.value;
 });
 
+const ordersPager = usePagination(displayRows, { pageSize: 10 });
+const dlgPager = usePagination(delegations, { pageSize: 10 });
+watch([activeTab, doneStatusFilter, readStatus, q], () => ordersPager.resetPage());
+
 const groupedRows = computed(() => {
+  const pageList = ordersPager.pagedItems.value;
   if (groupBy.value === "default") {
-    return [{ key: "all", label: "全部", badgeClass: "badge-blue", rows: displayRows.value }];
+    return [{ key: "all", label: "全部", badgeClass: "badge-blue", rows: pageList }];
   }
   const map = new Map();
-  for (const r of displayRows.value) {
+  for (const r of pageList) {
     const k = groupBy.value === "process" ? r.processName : groupBy.value === "creator" ? r.applicantName : r.applicantDept;
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(r);

@@ -196,7 +196,7 @@
       <table class="data-table">
         <thead><tr><th>服务编码</th><th>MCP 服务名称</th><th>版本状态（运行中 / 在研 / 历史）</th><th>归属应用 / 分类</th><th>模式</th><th>创建 / 修改人</th><th>创建 / 更新 / 发布时间</th><th>状态</th><th>广场上架</th><th>操作</th></tr></thead>
         <tbody>
-          <tr v-for="m in filteredMcps" :key="m.mcpCode">
+          <tr v-for="m in mcpsPager.pagedItems.value" :key="m.mcpCode">
             <td><code>{{ m.mcpCode }}</code></td>
             <td>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -243,6 +243,9 @@
           </tr>
         </tbody>
       </table>
+      <div style="padding:0 16px 12px">
+        <PaginationBar v-model:page="mcpsPager.page.value" v-model:page-size="mcpsPager.pageSize.value" :total="mcpsPager.total.value" :page-sizes="mcpsPager.pageSizes" />
+      </div>
     </div>
 
     <!-- 能力分类字典维护弹窗 -->
@@ -306,9 +309,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
@@ -320,6 +325,8 @@ const filteredMcps = computed(() => {
   if (verFilter.value === "HISTORY") return mcps.value.filter((x) => (x.historyCount || 0) > 0);
   return mcps.value;
 });
+const mcpsPager = usePagination(filteredMcps, { pageSize: 10 });
+watch(verFilter, () => mcpsPager.resetPage());
 const apps = ref([]);
 const categories = ref([]);
 const showCreate = ref(false);

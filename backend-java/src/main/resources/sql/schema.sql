@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS `wf_process_def` (
   `scope_type` ENUM('GLOBAL', 'ORG', 'CATEGORY', 'USER') NOT NULL DEFAULT 'GLOBAL',
   `scope_id` VARCHAR(64) NOT NULL DEFAULT 'ALL',
   `scope_label` VARCHAR(120) NOT NULL DEFAULT '平台全局',
-  `trigger_event` ENUM('MCP_CREATE_PUBLISH', 'MCP_CHANGE', 'MCP_SUBSCRIBE') NOT NULL DEFAULT 'MCP_CREATE_PUBLISH',
+  `trigger_event` VARCHAR(64) NOT NULL DEFAULT 'MCP_CREATE_PUBLISH',
   `version` INT NOT NULL DEFAULT 1,
   `is_default` TINYINT(1) NOT NULL DEFAULT 0,
   `status` ENUM('DRAFT', 'ACTIVE', 'ARCHIVED') NOT NULL DEFAULT 'DRAFT',
@@ -237,12 +237,32 @@ CREATE TABLE IF NOT EXISTS `iam_role` (
   PRIMARY KEY (`role_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `iam_permission_menu` (
+  `perm_code` VARCHAR(32) NOT NULL,
+  `menu_name` VARCHAR(120) NOT NULL,
+  `group_code` VARCHAR(32) NOT NULL,
+  `group_name` VARCHAR(120) NOT NULL,
+  `menu_type` VARCHAR(16) NOT NULL DEFAULT 'CONSOLE',
+  `route_path` VARCHAR(200) DEFAULT '',
+  `icon` VARCHAR(32) DEFAULT '',
+  `dot_color` VARCHAR(24) DEFAULT '#38bdf8',
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `description` VARCHAR(300) DEFAULT '',
+  PRIMARY KEY (`perm_code`),
+  INDEX `idx_perm_menu_group_sort` (`menu_type`, `group_code`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `iam_sod_rule` (
   `id` VARCHAR(32) NOT NULL,
   `name` VARCHAR(160) NOT NULL,
   `description` VARCHAR(500) DEFAULT '',
+  `rule_type` VARCHAR(32) NOT NULL DEFAULT 'ROLE_CONFLICT',
+  `left_roles_json` TEXT,
+  `right_roles_json` TEXT,
   `action` VARCHAR(32) NOT NULL DEFAULT 'BLOCK',
   `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `builtin` TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -321,6 +341,11 @@ CREATE TABLE IF NOT EXISTS `net_domain` (
   `algo` VARCHAR(64) DEFAULT 'RSA-2048',
   `days_left` INT NOT NULL DEFAULT 365,
   `expire_at` VARCHAR(32) DEFAULT '',
+  `cert_mode` VARCHAR(32) DEFAULT 'PLATFORM_WILDCARD',
+  `cert_pem` TEXT,
+  `private_key_enc` TEXT,
+  `issuer` VARCHAR(200) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -331,6 +356,16 @@ CREATE TABLE IF NOT EXISTS `net_policy` (
   `port` VARCHAR(64) NOT NULL,
   `status` VARCHAR(32) NOT NULL DEFAULT 'PENDING',
   `created_at` VARCHAR(32) NOT NULL,
+  `system_name` VARCHAR(120) DEFAULT '',
+  `target_pattern` VARCHAR(255) DEFAULT '',
+  `match_type` VARCHAR(24) DEFAULT 'CIDR',
+  `protocol` VARCHAR(24) DEFAULT 'HTTPS_ONLY',
+  `allowed_ports` VARCHAR(64) DEFAULT '8443',
+  `plane` VARCHAR(64) DEFAULT '内网',
+  `reason` VARCHAR(500) DEFAULT '',
+  `order_no` VARCHAR(64) DEFAULT '',
+  `egress_rule_id` VARCHAR(64) DEFAULT '',
+  `applicant_name` VARCHAR(80) DEFAULT '',
   PRIMARY KEY (`policy_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

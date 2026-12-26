@@ -32,6 +32,12 @@ public class BpmnWorkflowEngine {
     @Autowired(required = false)
     @Lazy
     private AssetVersionService assetVersionService;
+    @Autowired(required = false)
+    private NetPolicyMapper netPolicyMapper;
+    @Autowired(required = false)
+    private NetEgressRuleMapper netEgressRuleMapper;
+    @Autowired(required = false)
+    private SysAuditLogService sysAuditLogService;
 
     @Autowired
     public BpmnWorkflowEngine(WfProcessDefMapper defMapper,
@@ -435,6 +441,122 @@ public class BpmnWorkflowEngine {
             </bpmn:definitions>
             """;
 
+    public static final String STANDARD_NET_POLICY_BPMN_XML = BpmnTemplates.NET_POLICY_XML;
+
+    public void startNetPolicyWorkflow(NetPolicy policy, McpOrder order) {
+        String appOrOrg = (order.getOrgCode() != null && !order.getOrgCode().isBlank()) ? order.getOrgCode() + "001" : "00601001";
+        WfProcessDef wf = null;
+        if (defMapper != null) {
+            Map<String, Object> match = matchWorkflow(appOrOrg, "", order.getApplicantId(), "NET_POLICY_APPROVAL");
+            Object cand = match.get("workflow");
+            if (cand instanceof WfProcessDef def && "NET_POLICY_APPROVAL".equals(def.getTriggerEvent())) {
+                wf = def;
+            }
+        }
+        String xml = (wf != null && wf.getBpmnXml() != null && !wf.getBpmnXml().isBlank())
+                ? wf.getBpmnXml() : STANDARD_NET_POLICY_BPMN_XML;
+        BpmnGraph graph = parseXml(xml);
+        BpmnNode start = graph.nodes.values().stream().filter(n -> "StartEvent".equals(n.type)).findFirst().orElse(null);
+
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        ctx.put("policyNo", policy.getPolicyNo());
+        ctx.put("targetPattern", policy.getTargetPattern() != null ? policy.getTargetPattern() : "");
+        ctx.put("allowedPorts", policy.getAllowedPorts() != null ? policy.getAllowedPorts() : "8443");
+
+        WfProcessInstance inst = new WfProcessInstance();
+        inst.setInstanceId("WFI" + System.nanoTime() % 100000000);
+        inst.setOrderNo(order.getOrderNo());
+        inst.setMcpCode(policy.getPolicyNo());
+        inst.setProcessDefId(wf != null ? wf.getId() : "WF_GLOBAL_NET_POLICY");
+        inst.setProcessName(wf != null ? wf.getName() : "平台标准网络开通与外联放行审批流");
+        inst.setProcessVersion(wf != null && wf.getVersion() != null ? wf.getVersion() : 1);
+        inst.setBpmnXmlSnapshot(xml);
+        inst.setCurrentNodeIds("[]");
+        inst.setCompletedNodeIds("[]");
+        inst.setRejectedNodeIds("[]");
+        inst.setContextJson(toJson(ctx));
+        inst.setStatus("RUNNING");
+        inst.setStartedAt(LocalDateTime.now());
+        instanceMapper.insert(inst);
+
+        if (start != null) {
+            advanceFromNodes(List.of(start.id), graph, inst, order, null, ctx);
+        }
+    }
+
+    public void activateNetPolicyOnApprove(McpOrder order, String actorName) {
+        if (netPolicyMapper == null || order == null) return;
+        NetPolicy policy = netPolicyMapper.selectById(order.getMcpCode());
+        if (policy == null) return;
+        policy.setStatus("APPROVED");
+
+        String target = policy.getTargetPattern() != null ? policy.getTargetPattern().trim() : "";
+        if (!target.isBlank() && netEgressRuleMapper != null) {
+            String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            List<NetEgressRule> existingList = netEgressRuleMapper.selectList(null);
+            NetEgressRule matched = existingList == null ? null : existingList.stream()
+                    .filter(r -> target.equalsIgnoreCase(r.getTargetPattern() != null ? r.getTargetPattern().trim() : ""))
+                    .findFirst().orElse(null);
+
+            NetEgressRule rule;
+            if (matched != null) {
+                matched.setStatus("ENABLED");
+                if (policy.getAllowedPorts() != null && !policy.getAllowedPorts().isBlank()) {
+                    Set<String> merged = new LinkedHashSet<>();
+                    if (matched.getAllowedPorts() != null && !matched.getAllowedPorts().isBlank()) {
+                        for (String p : matched.getAllowedPorts().split(",")) {
+                            if (!p.trim().isEmpty()) merged.add(p.trim());
+                        }
+                    }
+                    for (String p : policy.getAllowedPorts().split(",")) {
+                        if (!p.trim().isEmpty()) merged.add(p.trim());
+                    }
+                    matched.setAllowedPorts(String.join(",", merged));
+                }
+                matched.setUpdatedBy(actorName);
+                matched.setUpdatedAt(now);
+                netEgressRuleMapper.updateById(matched);
+                rule = matched;
+            } else {
+                rule = new NetEgressRule();
+                rule.setId("ER-NP-" + String.format("%04d", Math.abs(System.nanoTime()) % 9999));
+                String sysName = policy.getSystemName() != null && !policy.getSystemName().isBlank()
+                        ? policy.getSystemName() : ("网络开通 · " + target);
+                rule.setRuleName(sysName);
+                rule.setMatchType(policy.getMatchType() != null && !policy.getMatchType().isBlank() ? policy.getMatchType() : "CIDR");
+                rule.setTargetPattern(target);
+                rule.setProtocol(policy.getProtocol() != null && !policy.getProtocol().isBlank() ? policy.getProtocol() : "HTTPS_ONLY");
+                rule.setAllowedPorts(policy.getAllowedPorts() != null && !policy.getAllowedPorts().isBlank() ? policy.getAllowedPorts() : "8443");
+                rule.setScopeApp(policy.getOrgName() != null ? policy.getOrgName() : "");
+                rule.setSourceRef(policy.getPolicyNo());
+                rule.setStatus("ENABLED");
+                rule.setRemark("经流程中心 BPMN 审批通过自动加入（申请单 " + policy.getPolicyNo() + "）");
+                rule.setCreatedBy(policy.getApplicantName() != null && !policy.getApplicantName().isBlank() ? policy.getApplicantName() : actorName);
+                rule.setUpdatedBy(actorName);
+                rule.setCreatedAt(now);
+                rule.setUpdatedAt(now);
+                netEgressRuleMapper.insert(rule);
+            }
+            policy.setEgressRuleId(rule.getId());
+            if (sysAuditLogService != null) {
+                sysAuditLogService.record("OPERATION", "NETWORK", "NET_POLICY_APPROVED_EGRESS_ADDED",
+                        "NET_POLICY", policy.getPolicyNo(), policy.getSystemName(),
+                        "网络开通申请审批通过，已自动加入外联允许名单：" + rule.getTargetPattern() + " (" + rule.getId() + ")",
+                        null, rule, "HIGH", "SUCCESS", "");
+            }
+        }
+        netPolicyMapper.updateById(policy);
+    }
+
+    public void rejectNetPolicyOnReject(McpOrder order) {
+        if (netPolicyMapper == null || order == null) return;
+        NetPolicy policy = netPolicyMapper.selectById(order.getMcpCode());
+        if (policy != null) {
+            policy.setStatus("REJECTED");
+            netPolicyMapper.updateById(policy);
+        }
+    }
+
     public void startStandardSubscribeWorkflow(McpService mcp, McpOrder order) {
         BpmnGraph graph = parseXml(STANDARD_SUBSCRIBE_BPMN_XML);
         WfProcessInstance inst = new WfProcessInstance();
@@ -529,6 +651,8 @@ public class BpmnWorkflowEngine {
             } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
                     && assetVersionService != null) {
                 assetVersionService.rejectVersionByOrder(order, actorName);
+            } else if ("NET_POLICY".equals(order.getOrderType())) {
+                rejectNetPolicyOnReject(order);
             }
             return Map.of("finished", true, "message", "节点「" + tl.getNodeName() + "」已驳回");
         }
@@ -572,14 +696,18 @@ public class BpmnWorkflowEngine {
             } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
                     && assetVersionService != null) {
                 assetVersionService.activateVersionByOrder(order, actorName);
+            } else if ("NET_POLICY".equals(order.getOrderType())) {
+                activateNetPolicyOnApprove(order, actorName);
             }
             String doneMsg = "SUBSCRIBE".equals(order.getOrderType())
                     ? "节点「" + tl.getNodeName() + "」通过，正式访问凭证已自动签发并同步至「我的服务与凭证」"
-                    : (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
+                    : ("NET_POLICY".equals(order.getOrderType())
+                            ? "节点「" + tl.getNodeName() + "」通过，网络开通申请已生效并自动加入「允许平台调用的外部系统」名单"
+                            : (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
                             ? "节点「" + tl.getNodeName() + "」通过，新版本已原子切换上线，原运行版本已自动下线归档"
                             : ("SKILL_PUBLISH".equals(order.getOrderType())
                                     ? "节点「" + tl.getNodeName() + "」通过，Skill 已自动发布并上架至 Skill 广场"
-                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场"));
+                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场")));
             return Map.of("finished", true, "message", doneMsg);
         }
 

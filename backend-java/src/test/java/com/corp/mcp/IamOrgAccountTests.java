@@ -2,6 +2,9 @@ package com.corp.mcp;
 
 import com.corp.mcp.controller.AuthIamController;
 import com.corp.mcp.entity.IamOrgUnit;
+import com.corp.mcp.entity.IamPermissionMenu;
+import com.corp.mcp.entity.IamRole;
+import com.corp.mcp.entity.IamSodRule;
 import com.corp.mcp.entity.IamUser;
 import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.IamMemoryStore;
@@ -22,6 +25,9 @@ class IamOrgAccountTests {
     private AuthIamController controller;
     private List<IamOrgUnit> orgStore;
     private List<IamUser> userStore;
+    private List<IamRole> roleStore;
+    private List<IamPermissionMenu> menuStore;
+    private List<IamSodRule> sodStore;
 
     @BeforeEach
     void setUp() {
@@ -88,11 +94,104 @@ class IamOrgAccountTests {
                 }
         );
 
+        roleStore = new ArrayList<>(List.of(
+                role("PLATFORM_ADMIN", "平台超级管理员", true, "[\"P01\",\"S01\",\"P06\",\"C02\",\"C08\",\"C09\",\"C05\"]"),
+                role("PROVIDER", "能力提供者", true, "[\"P01\",\"P02\",\"C04\",\"C02\"]"),
+                role("TECH_REVIEWER", "技术审核员", true, "[\"P01\",\"C02\",\"C06\"]"),
+                role("SECURITY_AUDITOR", "安全审计员", true, "[\"C06\"]")
+        ));
+        sodStore = new ArrayList<>(List.of(
+                sod("SOD-003", "安全审计员独立只读互斥", "ROLE_CONFLICT", "[\"SECURITY_AUDITOR\"]", "[\"PLATFORM_ADMIN\",\"PROVIDER\"]", "BLOCK", true, true)
+        ));
+        menuStore = new ArrayList<>(List.of(
+                menu("P01", "MCP 广场", "PORTAL", "门户广场", "PORTAL", "/portal/mcp", 10, true),
+                menu("S01", "Skill 广场", "PORTAL", "门户广场", "PORTAL", "/portal/skills", 20, true),
+                menu("P06", "流程中心", "PORTAL", "门户广场", "PORTAL", "/portal/process-center", 50, true),
+                menu("C02", "MCP 服务管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c02", 210, true),
+                menu("C08", "Skill 连接器管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c08", 230, true),
+                menu("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", 240, true),
+                menu("C05", "网络与外联安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c05", 410, true),
+                menu("C06", "监控与全链路审计", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c06", 420, true),
+                menu("X99", "已停用旧菜单", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/x99", 999, false)
+        ));
+
+        IamRoleMapper roleMapper = (IamRoleMapper) Proxy.newProxyInstance(
+                IamRoleMapper.class.getClassLoader(),
+                new Class<?>[]{IamRoleMapper.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "selectList" -> new ArrayList<>(roleStore);
+                    case "selectCount" -> (long) roleStore.size();
+                    case "selectById" -> {
+                        String id = String.valueOf(args[0]);
+                        yield roleStore.stream().filter(r -> id.equals(r.getRoleCode())).findFirst().orElse(null);
+                    }
+                    case "insert" -> {
+                        roleStore.add((IamRole) args[0]);
+                        yield 1;
+                    }
+                    case "updateById" -> {
+                        IamRole updated = (IamRole) args[0];
+                        roleStore.removeIf(r -> updated.getRoleCode().equals(r.getRoleCode()));
+                        roleStore.add(updated);
+                        yield 1;
+                    }
+                    case "deleteById" -> {
+                        String id = String.valueOf(args[0]);
+                        yield roleStore.removeIf(r -> id.equals(r.getRoleCode())) ? 1 : 0;
+                    }
+                    default -> null;
+                }
+        );
+
+        IamSodRuleMapper sodRuleMapper = (IamSodRuleMapper) Proxy.newProxyInstance(
+                IamSodRuleMapper.class.getClassLoader(),
+                new Class<?>[]{IamSodRuleMapper.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "selectList" -> new ArrayList<>(sodStore);
+                    case "selectById" -> {
+                        String id = String.valueOf(args[0]);
+                        yield sodStore.stream().filter(s -> id.equals(s.getId())).findFirst().orElse(null);
+                    }
+                    case "insert" -> {
+                        sodStore.add((IamSodRule) args[0]);
+                        yield 1;
+                    }
+                    case "updateById" -> {
+                        IamSodRule updated = (IamSodRule) args[0];
+                        sodStore.removeIf(s -> updated.getId().equals(s.getId()));
+                        sodStore.add(updated);
+                        yield 1;
+                    }
+                    case "deleteById" -> {
+                        String id = String.valueOf(args[0]);
+                        yield sodStore.removeIf(s -> id.equals(s.getId())) ? 1 : 0;
+                    }
+                    default -> null;
+                }
+        );
+
+        IamPermissionMenuMapper permissionMenuMapper = (IamPermissionMenuMapper) Proxy.newProxyInstance(
+                IamPermissionMenuMapper.class.getClassLoader(),
+                new Class<?>[]{IamPermissionMenuMapper.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "selectList" -> menuStore.stream()
+                            .filter(m -> Boolean.TRUE.equals(m.getEnabled()))
+                            .sorted(Comparator.comparingInt(m -> m.getSortOrder() == null ? 0 : m.getSortOrder()))
+                            .toList();
+                    case "selectById" -> {
+                        String id = String.valueOf(args[0]);
+                        yield menuStore.stream().filter(m -> id.equals(m.getPermCode())).findFirst().orElse(null);
+                    }
+                    default -> null;
+                }
+        );
+
         iam = new IamMemoryStore(
                 orgUnitMapper, null, null, userMapper,
-                null, null, null, null, null,
+                roleMapper, sodRuleMapper, null, null, null,
                 null, null, null, null, null, null
         );
+        iam.setPermissionMenuMapper(permissionMenuMapper);
 
         UserSessionContext adminSession = new UserSessionContext(null, "test-jwt-secret-32-chars-minimum-key", 60L) {
             @Override
@@ -165,6 +264,150 @@ class IamOrgAccountTests {
         assertEquals(HttpStatus.OK, unlinkResp.getStatusCode());
         assertEquals("", iam.findUserEntity("u_lina").getOrgId());
         assertEquals("未关联组织", iam.findUserEntity("u_lina").getOrgName());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void dynamicPermissionMenusGroupFromDbAndValidateRoleUpdates() {
+        Map<String, Object> rolesResp = controller.roles();
+        List<Map<String, Object>> groups = (List<Map<String, Object>>) rolesResp.get("permissionGroups");
+        assertEquals(3, groups.size());
+        assertEquals(8, rolesResp.get("totalPermissions"));
+        assertEquals("PORTAL", groups.get(0).get("groupCode"));
+
+        // Legacy deprecated codes (P02 -> P01, C04 -> P06) are normalized cleanly
+        List<Map<String, Object>> roles = (List<Map<String, Object>>) rolesResp.get("roles");
+        Map<String, Object> provider = roles.stream().filter(r -> "PROVIDER".equals(r.get("roleCode"))).findFirst().orElseThrow();
+        List<String> providerPerms = (List<String>) provider.get("permissions");
+        assertTrue(providerPerms.contains("P01"));
+        assertTrue(providerPerms.contains("P06"));
+        assertTrue(providerPerms.contains("C02"));
+        assertFalse(providerPerms.contains("C04"));
+        assertFalse(providerPerms.contains("P02"));
+
+        // Reject unregistered / disabled permission codes
+        ResponseEntity<?> invalidResp = controller.updateRole("PROVIDER", Map.of("permissions", List.of("P01", "X99", "NO_SUCH_MENU")));
+        assertEquals(HttpStatus.BAD_REQUEST, invalidResp.getStatusCode());
+
+        // Accept valid DB menu codes including newly added S01, C08, C09
+        ResponseEntity<?> okResp = controller.updateRole("PROVIDER", Map.of("permissions", List.of("P01", "S01", "C08", "C09")));
+        assertEquals(HttpStatus.OK, okResp.getStatusCode());
+        List<String> resolved = iam.resolveUserPermissions(List.of("PROVIDER"));
+        assertEquals(List.of("P01", "S01", "C08", "C09"), resolved);
+
+        // Console-only menu query filters out PORTAL items
+        Map<String, Object> consoleOnly = controller.permissionMenus("CONSOLE");
+        assertEquals(5, consoleOnly.get("totalCount"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void roleCrudMembersAndDynamicSodConflictEnforcement() {
+        // 1. Create custom role & edit name/desc/scope/permissions
+        ResponseEntity<?> createResp = controller.addRole(Map.of(
+                "roleName", "省分运营专员",
+                "desc", "负责本省能力运营",
+                "dataScope", "SERVICE_ORG",
+                "permissions", List.of("P01", "S01")
+        ));
+        assertEquals(HttpStatus.CREATED, createResp.getStatusCode());
+        Map<String, Object> createdRole = (Map<String, Object>) ((Map<String, Object>) createResp.getBody()).get("role");
+        String code = String.valueOf(createdRole.get("roleCode"));
+
+        ResponseEntity<?> updResp = controller.updateRole(code, Map.of(
+                "roleName", "省分高级运营专员",
+                "dataScope", "ALL",
+                "permissions", List.of("P01", "S01", "C02")
+        ));
+        assertEquals(HttpStatus.OK, updResp.getStatusCode());
+        assertEquals("省分高级运营专员", iam.findRoleEntity(code).getRoleName());
+        assertEquals("ALL", iam.findRoleEntity(code).getDataScope());
+
+        // 2. Add member to custom role, then delete custom role (auto-unlinks member)
+        assertEquals(HttpStatus.OK, controller.addRoleMember(code, Map.of("userId", "u_wangqiang")).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, controller.deleteRole("PLATFORM_ADMIN").getStatusCode());
+        ResponseEntity<?> delResp = controller.deleteRole(code);
+        assertEquals(HttpStatus.OK, delResp.getStatusCode());
+        assertEquals(1, ((Map<String, Object>) delResp.getBody()).get("removedFromUsers"));
+
+        // 3. Create custom dynamic SoD rule (PROVIDER x TECH_REVIEWER -> BLOCK)
+        ResponseEntity<?> overlapResp = controller.createSodRule(Map.of(
+                "name", "非法重叠",
+                "leftRoles", List.of("PROVIDER"),
+                "rightRoles", List.of("PROVIDER", "TECH_REVIEWER"),
+                "action", "BLOCK"
+        ));
+        assertEquals(HttpStatus.BAD_REQUEST, overlapResp.getStatusCode());
+
+        ResponseEntity<?> sodCreate = controller.createSodRule(Map.of(
+                "name", "提供者与审核员互斥",
+                "desc", "同一账号不可兼任能力提供者与技术审核员",
+                "leftRoles", List.of("PROVIDER"),
+                "rightRoles", List.of("TECH_REVIEWER"),
+                "action", "BLOCK"
+        ));
+        assertEquals(HttpStatus.CREATED, sodCreate.getStatusCode());
+        String sodId = String.valueOf(((Map<String, Object>) ((Map<String, Object>) sodCreate.getBody()).get("rule")).get("id"));
+
+        // Assign PROVIDER to u_lina, then adding TECH_REVIEWER must be blocked dynamically!
+        assertEquals(HttpStatus.OK, controller.addRoleMember("PROVIDER", Map.of("userId", "u_lina")).getStatusCode());
+        ResponseEntity<?> blocked = controller.addRoleMember("TECH_REVIEWER", Map.of("userId", "u_lina"));
+        assertEquals(HttpStatus.FORBIDDEN, blocked.getStatusCode());
+        assertEquals("SOD_CONFLICT", ((Map<String, Object>) blocked.getBody()).get("error"));
+
+        // Protect built-in SoD rule from deletion, allow deleting custom rule
+        assertEquals(HttpStatus.FORBIDDEN, controller.deleteSodRule("SOD-003").getStatusCode());
+        assertEquals(HttpStatus.OK, controller.deleteSodRule(sodId).getStatusCode());
+
+        // 4. Batch add members via org-tree picker (u_wangqiang succeeds, u_auditor blocked by SOD-003)
+        IamUser auditor = iam.findUserEntity("u_auditor");
+        auditor.setRolesJson("[\"SECURITY_AUDITOR\"]");
+        iam.updateUser(auditor);
+        ResponseEntity<?> batchResp = controller.addRoleMember("PROVIDER", Map.of(
+                "userIds", List.of("u_wangqiang", "u_auditor")
+        ));
+        assertEquals(HttpStatus.OK, batchResp.getStatusCode());
+        Map<String, Object> batchBody = (Map<String, Object>) batchResp.getBody();
+        assertEquals(1, batchBody.get("addedCount"));
+        assertEquals(1, ((List<?>) batchBody.get("blocked")).size());
+    }
+
+    private static IamSodRule sod(String id, String name, String type, String left, String right,
+                                  String action, boolean enabled, boolean builtin) {
+        IamSodRule s = new IamSodRule();
+        s.setId(id);
+        s.setName(name);
+        s.setRuleType(type);
+        s.setLeftRolesJson(left);
+        s.setRightRolesJson(right);
+        s.setAction(action);
+        s.setEnabled(enabled);
+        s.setBuiltin(builtin);
+        return s;
+    }
+
+    private static IamRole role(String code, String name, boolean builtin, String permsJson) {
+        IamRole r = new IamRole();
+        r.setRoleCode(code);
+        r.setRoleName(name);
+        r.setDataScope("ALL");
+        r.setBuiltin(builtin);
+        r.setPermissionsJson(permsJson);
+        return r;
+    }
+
+    private static IamPermissionMenu menu(String code, String name, String groupCode, String groupName,
+                                          String menuType, String path, int sort, boolean enabled) {
+        IamPermissionMenu m = new IamPermissionMenu();
+        m.setPermCode(code);
+        m.setMenuName(name);
+        m.setGroupCode(groupCode);
+        m.setGroupName(groupName);
+        m.setMenuType(menuType);
+        m.setRoutePath(path);
+        m.setSortOrder(sort);
+        m.setEnabled(enabled);
+        return m;
     }
 
     private static IamOrgUnit org(String id, String parentId, String code, String name, String path) {

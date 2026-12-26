@@ -4,7 +4,7 @@
     <template v-if="viewMode === 'list'">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px;flex-wrap:wrap">
         <div>
-          <h2 style="font-size:20px;margin:0">C03 存量 API 零代码封装引擎（API-to-MCP）</h2>
+          <h2 style="font-size:20px;margin:0">存量 API 零代码封装引擎</h2>
           <div style="font-size:12px;color:#64748b;margin-top:4px">
             纳管三方系统 REST API（OpenAPI / 手工录入 / 网关同步），零代码封装为标准 MCP 并强制接入 BPMN 审批、多版本与网关真实 HTTP 代理
           </div>
@@ -26,7 +26,7 @@
             <option v-for="s in sources" :key="s.sourceId" :value="s.sourceId">{{ s.sourceName }} ({{ s.sourceType }})</option>
           </select>
         </div>
-        <span style="font-size:12px;color:#64748b">方案 1：封装生成的 MCP 在 C02 同步可见（带 API 封装 徽章）并统一走多版本工作台</span>
+        <span style="font-size:12px;color:#64748b">封装生成的 MCP 将同步至「MCP 服务管理」（带「API 封装」标签），支持统一版本管理</span>
       </div>
 
       <div class="card" style="padding:0;overflow-x:auto">
@@ -44,7 +44,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="w in filteredWrappers" :key="w.mcpCode">
+            <tr v-for="w in wrappersPager.pagedItems.value" :key="w.mcpCode">
               <td><code>{{ w.mcpCode }}</code></td>
               <td>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -107,6 +107,9 @@
             </tr>
           </tbody>
         </table>
+        <div style="padding:0 16px 12px">
+          <PaginationBar v-model:page="wrappersPager.page.value" v-model:page-size="wrappersPager.pageSize.value" :total="wrappersPager.total.value" :page-sizes="wrappersPager.pageSizes" />
+        </div>
       </div>
     </template>
 
@@ -115,56 +118,57 @@
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px;flex-wrap:wrap">
         <div>
           <div style="font-size:12px;color:#64748b;margin-bottom:4px">
-            <button class="btn-link" @click="viewMode = 'list'">← 返回 C03 存量 API 封装列表</button> / 三方 API 数据源接入中心
+            <button class="btn-link" @click="viewMode = 'list'">← 返回存量 API 封装列表</button> / 三方 API 数据源接入中心
           </div>
           <h2 style="font-size:20px;margin:0">⚙ 三方 API 数据源管理（OpenAPI 导入 · 手工登记 · 网关同步三合一）</h2>
         </div>
         <button class="btn btn-primary" @click="showNewSourceModal = true">+ 新增三方数据源</button>
       </div>
 
-      <!-- C03 出网安全态势条（联动 C05 SSRF 白名单） -->
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span class="badge" style="background:#1677ff;color:#fff;border:none">🛡 出网防线已开启</span>
-          <span style="color:#1e3a8a">
-            当前模式：<strong>{{ egressInfo.mode === 'STRICT_WHITELIST_ONLY' ? '模式 B · 严格零信任白名单' : '模式 A · 标准安全（拦回环/云元数据/未加白私网）' }}</strong>
-            · 已生效 C05 白名单 <strong>{{ egressInfo.enabledRuleCount }}</strong> 条 · 禁用 3xx 自动重定向
+      <!-- 外联安全态势条（联动「网络与外联安全」） -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12.5px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#374151">
+          <span style="width:8px;height:8px;border-radius:50%;display:inline-block" :style="{ background: egressInfo.enforcement === 'OBSERVE' ? '#d97706' : '#10b981' }"></span>
+          <span>
+            {{ egressInfo.enforcement === 'OBSERVE' ? '外联保护灰度试跑中' : '外联安全保护已开启' }}：
+            <strong>{{ egressInfo.mode === 'STRICT_WHITELIST_ONLY' ? '仅限名单内地址（高安全）' : '默认安全（内网需先加入允许名单）' }}</strong>
+            · 已启用 <strong>{{ egressInfo.enabledRuleCount }}</strong> 条允许地址
           </span>
         </div>
-        <button class="btn btn-outline btn-sm" style="color:#6d28d9;border-color:#ddd6fe;background:#fff" @click="router.push('/console/c05')">
-          前往 C05 配置出网白名单 →
+        <button class="btn-link" style="color:#2563eb;font-size:12.5px;font-weight:500" @click="router.push('/console/c05')">
+          管理允许调用名单 →
         </button>
       </div>
 
-      <!-- SSRF_EGRESS_BLOCKED 结构化安全拦截卡片 -->
-      <div v-if="ssrfAlert" style="background:#fef2f2;border:2px solid #ef4444;border-radius:12px;padding:14px 16px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <strong style="color:#991b1b;font-size:14px">⛔ 安全拦截（HTTP 403 · {{ ssrfAlert.errorCode || 'SSRF_EGRESS_BLOCKED' }}）</strong>
-          <div style="display:flex;align-items:center;gap:8px">
-            <span class="badge badge-red">{{ ssrfAlert.blockCategory || 'EGRESS_DENIED' }}</span>
-            <button class="btn-link" style="color:#64748b" @click="ssrfAlert = null">✕ 关闭</button>
+      <!-- 已被安全策略拦截（大白话引导卡片 + 一键加入允许名单） -->
+      <div v-if="ssrfAlert" style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px 16px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <strong style="color:#991b1b;font-size:14px">无法连接该地址：已被外联安全策略拦截</strong>
+          <button class="btn-link" style="color:#6b7280" @click="ssrfAlert = null">✕ 关闭</button>
+        </div>
+        <div style="font-size:13px;color:#7f1d1d;margin-bottom:10px;line-height:1.5">{{ ssrfAlert.message }}</div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-bottom:12px;font-size:12px">
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:8px 10px">
+            <div style="color:#6b7280;font-size:11.5px">目标地址</div>
+            <div style="color:#991b1b;font-weight:600;word-break:break-all;margin-top:2px"><code>{{ ssrfAlert.targetUrl || srcForm.baseUrl || '—' }}</code></div>
+          </div>
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:8px 10px">
+            <div style="color:#6b7280;font-size:11.5px">审计追踪编号</div>
+            <div style="color:#991b1b;font-weight:600;margin-top:2px"><code>{{ ssrfAlert.traceId || '已记录至安全审计' }}</code></div>
           </div>
         </div>
-        <div style="font-size:12.5px;color:#7f1d1d;margin-bottom:10px">{{ ssrfAlert.message }}</div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;font-size:11.5px">
-          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:7px 10px">
-            <div style="color:#64748b">拦截目标 URL</div>
-            <div style="color:#991b1b;font-weight:700;word-break:break-all"><code>{{ ssrfAlert.targetUrl || '—' }}</code></div>
-          </div>
-          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:7px 10px">
-            <div style="color:#64748b">DNS 解析 IP</div>
-            <div style="color:#991b1b;font-weight:700"><code>{{ (ssrfAlert.resolvedIps || []).join(', ') || '未解析' }}</code></div>
-          </div>
-          <div style="background:#fff;border:1px solid #fecaca;border-radius:7px;padding:7px 10px">
-            <div style="color:#64748b">C06 安全审计追踪 ID</div>
-            <div style="color:#991b1b;font-weight:700"><code>{{ ssrfAlert.traceId || '已写入 C06 HIGH 审计' }}</code></div>
-          </div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#64748b">
-          <span>OutboundUrlGuard 已在建立连接前中止请求，托管的 AES-256 后端凭据未注入、未外发。</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#6b7280">
+          <span>请求已在发出前中止，您配置的账号密钥安全无泄露。</span>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-outline btn-sm" style="color:#b91c1c;border-color:#fca5a5;background:#fff" @click="router.push('/console/c06')">查看 C06 安全拦截日志 →</button>
-            <button class="btn btn-primary btn-sm" @click="router.push('/console/c05')">前往 C05 申请白名单 →</button>
+            <button class="btn btn-outline btn-sm" style="background:#fff;border-color:#e5e7eb;color:#374151" @click="router.push('/console/c06')">查看审计记录</button>
+            <button
+              v-if="ssrfAlert.canWhitelist !== false && !['METADATA_DENIED','LOOPBACK_DENIED','SCHEME_OR_PORT_DENIED'].includes(ssrfAlert.blockCategory)"
+              class="btn btn-primary btn-sm"
+              @click="router.push({ path: '/console/c05', query: { addUrl: ssrfAlert.targetUrl || srcForm.baseUrl, addName: activeSource?.sourceName || '' } })"
+            >
+              一键加入允许调用名单 →
+            </button>
+            <button v-else class="btn btn-outline btn-sm" style="background:#fff" @click="router.push('/console/c05')">前往网络与外联安全 →</button>
           </div>
         </div>
       </div>
@@ -190,7 +194,7 @@
               </div>
               <div style="font-size:11px;color:#475569;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><code>{{ s.baseUrl }}</code></div>
               <div style="font-size:11px;margin-top:3px" :style="{ color: s.healthStatus === 'HEALTHY' ? '#059669' : '#dc2626' }">
-                {{ s.healthStatus === 'BLOCKED' ? '⛔ 出网策略拦截 (BLOCKED)' : (s.healthStatus === 'HEALTHY' ? '● 连通正常' : '● 连接异常') }} · 已纳管 {{ s.apiCount }} 个 API · {{ s.authType }}
+                {{ s.healthStatus === 'BLOCKED' ? '⛔ 已被外联策略拦截' : (s.healthStatus === 'HEALTHY' ? '● 连通正常' : '● 连接异常') }} · 已纳管 {{ s.apiCount }} 个 API · {{ s.authType }}
               </div>
             </div>
           </div>
@@ -213,7 +217,7 @@
                 <label class="form-label">* Base URL</label>
                 <div style="display:flex;gap:6px">
                   <input v-model="srcForm.baseUrl" class="form-input" style="flex:1" />
-                  <button type="button" class="btn btn-outline btn-sm" @click="precheckUrl(srcForm.baseUrl)">🛡 预检</button>
+                  <button type="button" class="btn btn-outline btn-sm" @click="precheckUrl(srcForm.baseUrl)">测试地址</button>
                 </div>
               </div>
               <div class="form-group" style="margin:0">
@@ -324,7 +328,7 @@
             <table class="data-table">
               <thead><tr><th style="width:36px"><input type="checkbox" :checked="allApisChecked" @change="toggleAllApis" /></th><th>API 编码</th><th>HTTP Method & Path</th><th>默认映射 Tool 名与说明</th><th>风险等级</th><th>操作</th></tr></thead>
               <tbody>
-                <tr v-for="a in activeSource.apis || []" :key="a.apiCode">
+                <tr v-for="a in sourceApisPager.pagedItems.value" :key="a.apiCode">
                   <td><input type="checkbox" :value="a.apiCode" v-model="selectedApiCodes" /></td>
                   <td><code>{{ a.apiCode }}</code></td>
                   <td><span class="badge" :class="a.method === 'GET' ? 'badge-green' : a.method === 'DELETE' ? 'badge-red' : 'badge-blue'">{{ a.method }}</span> <code>{{ a.path }}</code></td>
@@ -341,6 +345,7 @@
                 </tr>
               </tbody>
             </table>
+            <PaginationBar v-model:page="sourceApisPager.page.value" v-model:page-size="sourceApisPager.pageSize.value" :total="sourceApisPager.total.value" :page-sizes="sourceApisPager.pageSizes" />
           </div>
         </div>
       </div>
@@ -360,7 +365,7 @@
               <select v-model="newSrc.authType" class="form-select"><option value="NONE">无认证</option><option value="BEARER">Bearer Token</option><option value="API_KEY">API Key</option><option value="BASIC">Basic Auth</option></select>
             </div>
           </div>
-          <div class="form-group"><label class="form-label">* Base URL</label><input v-model="newSrc.baseUrl" class="form-input" placeholder="如：https://crm.corp.internal 或 https://api.partner.com（私网须在 C05 加白）" /></div>
+          <div class="form-group"><label class="form-label">* Base URL</label><input v-model="newSrc.baseUrl" class="form-input" placeholder="如：https://crm.corp.internal 或 https://api.partner.com（内网地址需先加入允许调用名单）" /></div>
           <div v-if="newSrc.authType === 'BEARER'" class="form-group">
             <label class="form-label">* Bearer Token（AES-256 加密）</label>
             <input v-model="newSrc.authSecret" class="form-input" type="password" placeholder="输入 Bearer Token" />
@@ -427,7 +432,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px;flex-wrap:wrap">
         <div>
           <div style="font-size:12px;color:#64748b;margin-bottom:4px">
-            <button class="btn-link" @click="viewMode = 'list'">← 返回 C03 存量 API 封装列表</button> / {{ editingCode ? `编辑封装 (${editingCode})` : '新建 API-to-MCP 封装' }}
+            <button class="btn-link" @click="viewMode = 'list'">← 返回存量 API 封装列表</button> / {{ editingCode ? `编辑封装 (${editingCode})` : '新建 API-to-MCP 封装' }}
           </div>
           <h2 style="font-size:20px;margin:0">{{ editingCode ? '编辑存量 API 封装配置' : '新建存量 API 封装向导' }}（自动接入 BPMN 2.0 审批与真实 HTTP 代理）</h2>
         </div>
@@ -538,9 +543,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
@@ -563,7 +570,7 @@ const selectedApiCodes = ref([]);
 const manualApi = reactive({ apiCode: "", method: "GET", path: "", cnName: "", description: "", defaultTool: "", risk: "READ_ONLY" });
 const showNewSourceModal = ref(false);
 const newSrc = reactive({ sourceName: "", sourceType: "OPENAPI", baseUrl: "", authType: "NONE", authHeaderName: "X-API-Key", authSecret: "", basicUser: "", basicPass: "" });
-const egressInfo = reactive({ mode: "BLOCK_PRIVATE_ALLOW_WHITELIST", enabledRuleCount: 0 });
+const egressInfo = reactive({ mode: "BLOCK_PRIVATE_ALLOW_WHITELIST", enforcement: "ENFORCE", enabledRuleCount: 0 });
 const ssrfAlert = ref(null);
 const precheckOk = ref(null);
 
@@ -584,6 +591,12 @@ const filteredWrappers = computed(() => {
   });
 });
 
+const activeSourceApis = computed(() => activeSource.value?.apis || []);
+const wrappersPager = usePagination(filteredWrappers, { pageSize: 10 });
+const sourceApisPager = usePagination(activeSourceApis, { pageSize: 10 });
+watch([statusFilter, sourceFilter], () => wrappersPager.resetPage());
+watch(() => activeSource.value?.sourceId, () => sourceApisPager.resetPage());
+
 const hasSelectedHighRisk = computed(() => wizRows.value.some((r) => r.checked && r.riskLevel === "HIGH_RISK"));
 
 async function loadAll() {
@@ -599,6 +612,7 @@ async function loadAll() {
   apps.value = aRes.apps || [];
   categories.value = cRes.items || [];
   egressInfo.mode = eRes.mode || "BLOCK_PRIVATE_ALLOW_WHITELIST";
+  egressInfo.enforcement = eRes.enforcement || "ENFORCE";
   egressInfo.enabledRuleCount = eRes.enabledRuleCount || 0;
   if (activeSource.value) {
     const refreshed = sources.value.find((x) => x.sourceId === activeSource.value.sourceId);

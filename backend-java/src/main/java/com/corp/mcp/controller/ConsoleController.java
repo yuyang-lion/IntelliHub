@@ -37,6 +37,9 @@ public class ConsoleController {
     private NetEgressRuleMapper netEgressRuleMapper;
 
     @Autowired(required = false)
+    private ApiDataSourceMapper apiDataSourceMapper;
+
+    @Autowired(required = false)
     private OutboundUrlGuard outboundUrlGuard;
 
     @Autowired
@@ -561,42 +564,262 @@ public class ConsoleController {
 
     @GetMapping("/network")
     public Map<String, Object> network() {
-        return Map.of("domains", iam.listDomains(), "netPolicies", iam.listNetPolicies());
+        return Map.of(
+                "domains", iam.listDomains(),
+                "netPolicies", iam.listNetPolicies(),
+                "apps", iam.listApps(),
+                "canManage", canManageEgress()
+        );
+    }
+
+    @PostMapping("/network/domains/parse-cert")
+    public ResponseEntity<?> parseDomainCertificate(@RequestBody Map<String, Object> body) {
+        try {
+            String pem = String.valueOf(body.getOrDefault("certPem", ""));
+            return ResponseEntity.ok(iam.parseX509Certificate(pem));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/network/domains")
+    public ResponseEntity<?> createDomain(@RequestBody Map<String, Object> body) {
+        if (!canManageEgress()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权维护平台域名与证书"));
+        }
+        try {
+            Map<String, Object> saved = iam.saveDomain(null, body);
+            if (sysAuditLogService != null) {
+                sysAuditLogService.record("OPERATION", "NETWORK", "DOMAIN_CERT_CREATE",
+                        "NET_DOMAIN", String.valueOf(saved.get("id")), String.valueOf(saved.get("domain")),
+                        "新增平台域名与证书：" + saved.get("domain") + " (" + saved.get("certType") + ")",
+                        null, saved, "HIGH", "SUCCESS", "");
+            }
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("domain", saved, "message", "已添加平台域名与证书「" + saved.get("domain") + "」"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/network/domains/{id}")
+    public ResponseEntity<?> updateDomain(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        if (!canManageEgress()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权修改平台域名与证书"));
+        }
+        if (iam.findDomain(id) == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "域名记录不存在"));
+        }
+        try {
+            Map<String, Object> saved = iam.saveDomain(id, body);
+            if (sysAuditLogService != null) {
+                sysAuditLogService.record("OPERATION", "NETWORK", "DOMAIN_CERT_UPDATE",
+                        "NET_DOMAIN", id, String.valueOf(saved.get("domain")),
+                        "更新平台域名与证书：" + saved.get("domain") + " (有效期至 " + saved.get("expireAt") + ")",
+                        null, saved, "HIGH", "SUCCESS", "");
+            }
+            return ResponseEntity.ok(Map.of("domain", saved, "message", "已更新平台域名与证书「" + saved.get("domain") + "」"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/network/domains/{id}")
+    public ResponseEntity<?> deleteDomain(@PathVariable String id) {
+        if (!canManageEgress()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权删除平台域名与证书"));
+        }
+        NetDomain existing = iam.findDomain(id);
+        if (existing == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "域名记录不存在"));
+        }
+        iam.deleteDomain(id);
+        if (sysAuditLogService != null) {
+            Map<String, Object> before = Map.of(
+                    "id", existing.getId(),
+                    "domain", existing.getDomain() != null ? existing.getDomain() : "",
+                    "appCode", existing.getAppCode() != null ? existing.getAppCode() : "",
+                    "certType", existing.getCertType() != null ? existing.getCertType() : ""
+            );
+            sysAuditLogService.record("OPERATION", "NETWORK", "DOMAIN_CERT_DELETE",
+                    "NET_DOMAIN", id, existing.getDomain(),
+                    "删除平台域名与证书：" + existing.getDomain(),
+                    before, null, "HIGH", "SUCCESS", "");
+        }
+        return ResponseEntity.ok(Map.of("message", "已删除域名「" + existing.getDomain() + "」"));
     }
 
     @PostMapping("/net-policies")
     public ResponseEntity<?> addNetPolicy(@RequestBody Map<String, Object> body) {
         if (!canProvide()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权提交网络策略申请"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权提交网络开通申请"));
         }
-        Map<String, Object> np = iam.createNetPolicy(body);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("policy", np, "message", "线上网络策略申请已提交"));
+        String rawTarget = String.valueOf(body.getOrDefault("targetPattern", body.getOrDefault("targetIp", ""))).trim();
+        if (rawTarget.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "请填写需要开通的目标域名或 IP/网段"));
+        }
+        String matchType = String.valueOf(body.getOrDefault("matchType", "")).trim().toUpperCase(Locale.ROOT);
+        String checkTarget = rawTarget;
+        if (matchType.isBlank()) {
+            if (rawTarget.startsWith("*.")) matchType = "WILDCARD_HOST";
+            else if (rawTarget.matches("^\\d{1,3}(\\.\\d{1,3}){3}(/\\d{1,2})?$")) {
+                matchType = "CIDR";
+                if (!rawTarget.contains("/")) checkTarget = rawTarget + "/32";
+            } else {
+                matchType = "EXACT_HOST";
+            }
+        } else if ("CIDR".equals(matchType) && rawTarget.matches("^\\d{1,3}(\\.\\d{1,3}){3}$")) {
+            checkTarget = rawTarget + "/32";
+        }
+        if (outboundUrlGuard != null) {
+            String err = outboundUrlGuard.validateWhitelistPattern(matchType, checkTarget);
+            if (err != null) {
+                return ResponseEntity.badRequest().body(Map.of("message", err, "errorCode", "EGRESS_REDLINE_VIOLATION"));
+            }
+        }
+
+        String actorId = sessionContext.getCurrentUserId(iam);
+        String actorName = sessionContext.getCurrentUserName(iam);
+        Map<String, Object> me = sessionContext.getCurrentUser(iam.currentUser);
+        String orgName = me != null && me.get("orgName") != null ? String.valueOf(me.get("orgName")) : "00601 · 信息技术中心";
+        String orgCode = me != null && me.get("orgCode") != null ? String.valueOf(me.get("orgCode")) : "00601";
+
+        NetPolicy np = iam.createNetPolicyEntity(body, actorName, orgName);
+
+        McpOrder order = new McpOrder();
+        order.setOrderNo("NP" + System.currentTimeMillis() % 100000000);
+        order.setOrderType("NET_POLICY");
+        order.setTitle("网络开通申请 · " + np.getSystemName() + " (" + np.getTargetPattern() + ")");
+        order.setMcpCode(np.getPolicyNo());
+        order.setApplicantId(actorId);
+        order.setApplicantName(actorName);
+        order.setOrgCode(orgCode);
+        order.setReason(np.getReason() != null && !np.getReason().isBlank()
+                ? np.getReason() : ("申请开通外联通道：" + np.getRoute() + " · " + np.getPort()));
+        order.setStatus("PENDING");
+        order.setFlowStatus("RUNNING");
+        order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
+        orderMapper.insert(order);
+
+        iam.updateNetPolicyOrderNo(np, order.getOrderNo());
+        workflowEngine.startNetPolicyWorkflow(np, order);
+
+        if (sysAuditLogService != null) {
+            sysAuditLogService.record("OPERATION", "NETWORK", "NET_POLICY_SUBMIT",
+                    "NET_POLICY", np.getPolicyNo(), np.getSystemName(),
+                    "提交网络开通申请并启动 BPMN 2.0 审批：" + np.getTargetPattern() + " (" + order.getOrderNo() + ")",
+                    null, np, "MEDIUM", "SUCCESS", "");
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "policy", iam.netPolicyToMap(np),
+                "orderNo", order.getOrderNo(),
+                "message", "网络开通申请已提交并进入 BPMN 2.0 审批流程（单号 " + order.getOrderNo() + "），在流程中心审批通过后将自动加入允许名单"
+        ));
     }
 
-    // ===================== C05 C03 代理出网安全策略与白名单（SSRF 防护） =====================
+    // ===================== 网络与外联安全（出网访问控制与允许名单 v2.1） =====================
 
     private boolean canManageEgress() {
         return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "OPS_VERIFIER");
     }
 
+    private List<Map<String, Object>> findLinkedSourcesForRule(NetEgressRule rule, List<ApiDataSource> sources, List<McpService> wrappers) {
+        if (outboundUrlGuard == null || sources == null || sources.isEmpty()) return List.of();
+        List<Map<String, Object>> linked = new ArrayList<>();
+        for (ApiDataSource s : sources) {
+            if (outboundUrlGuard.ruleCoversUrl(rule, s.getBaseUrl())) {
+                long mcpCnt = wrappers.stream().filter(m ->
+                        "PUBLISHED".equalsIgnoreCase(m.getStatus())
+                                && m.getWrapperConfigJson() != null
+                                && m.getWrapperConfigJson().contains(s.getSourceId())).count();
+                linked.add(Map.of(
+                        "sourceId", s.getSourceId(),
+                        "sourceName", s.getSourceName(),
+                        "baseUrl", s.getBaseUrl(),
+                        "publishedMcpCount", mcpCnt
+                ));
+            }
+        }
+        return linked;
+    }
+
+    private List<Map<String, Object>> computeUnmanagedSources(List<ApiDataSource> sources, List<NetEgressRule> rules) {
+        if (outboundUrlGuard == null || sources == null) return List.of();
+        List<NetEgressRule> enabled = rules.stream().filter(r -> "ENABLED".equalsIgnoreCase(r.getStatus())).toList();
+        List<Map<String, Object>> out = new ArrayList<>();
+        Set<String> seenPatterns = new HashSet<>();
+        for (ApiDataSource s : sources) {
+            boolean covered = enabled.stream().anyMatch(r -> outboundUrlGuard.ruleCoversUrl(r, s.getBaseUrl()));
+            if (covered) continue;
+            Map<String, Object> suggested = outboundUrlGuard.parseUrlToSuggestedRule(s.getBaseUrl(), s.getSourceName());
+            if (suggested == null) continue; // skips L0/L1 hard-denied or invalid URLs
+            String key = String.valueOf(suggested.get("targetPattern")) + ":" + String.valueOf(suggested.get("allowedPorts"));
+            if (!seenPatterns.add(key)) continue;
+            Map<String, Object> item = new LinkedHashMap<>(suggested);
+            item.put("sourceId", s.getSourceId());
+            item.put("sourceName", s.getSourceName());
+            item.put("baseUrl", s.getBaseUrl());
+            out.add(item);
+        }
+        return out;
+    }
+
     @GetMapping("/network/egress")
     public Map<String, Object> getEgressPolicy() {
         String mode = outboundUrlGuard != null ? outboundUrlGuard.getEffectiveMode() : OutboundUrlGuard.MODE_STANDARD;
+        String enforcement = outboundUrlGuard != null ? outboundUrlGuard.getEffectiveEnforcement() : OutboundUrlGuard.ENFORCE;
         List<NetEgressRule> rules = netEgressRuleMapper != null ? netEgressRuleMapper.selectList(null) : List.of();
+        List<ApiDataSource> sources = apiDataSourceMapper != null ? apiDataSourceMapper.selectList(null) : List.of();
+        List<McpService> wrappers = mcpMapper != null
+                ? mcpMapper.selectList(new LambdaQueryWrapper<McpService>().eq(McpService::getSourceType, "API_WRAPPER"))
+                : List.of();
+
         long enabledCount = rules.stream().filter(r -> "ENABLED".equalsIgnoreCase(r.getStatus())).count();
-        long blockedCount24h = 0;
+        long blockedCount = 0;
+        long observedCount = 0;
         if (sysAuditLogService != null) {
             try {
-                Map<String, Object> sec = sysAuditLogService.querySysLogs("SECURITY", "API_PROXY", "", OutboundUrlGuard.ERROR_CODE);
-                if (sec.get("items") instanceof List<?> list) blockedCount24h = list.size();
+                Map<String, Object> bSec = sysAuditLogService.querySysLogs("SECURITY", "API_PROXY", "", OutboundUrlGuard.ERROR_CODE);
+                if (bSec.get("items") instanceof List<?> list) blockedCount = list.size();
+                Map<String, Object> oSec = sysAuditLogService.querySysLogs("SECURITY", "API_PROXY", "", OutboundUrlGuard.OBSERVED_CODE);
+                if (oSec.get("items") instanceof List<?> list) observedCount = list.size();
             } catch (Exception ignored) {}
         }
+
+        List<Map<String, Object>> enrichedRules = new ArrayList<>();
+        for (NetEgressRule r : rules) {
+            List<Map<String, Object>> linked = findLinkedSourcesForRule(r, sources, wrappers);
+            Map<String, Object> rm = new LinkedHashMap<>();
+            rm.put("id", r.getId());
+            rm.put("ruleName", r.getRuleName());
+            rm.put("matchType", r.getMatchType());
+            rm.put("targetPattern", r.getTargetPattern());
+            rm.put("protocol", r.getProtocol());
+            rm.put("allowedPorts", r.getAllowedPorts());
+            rm.put("scopeApp", r.getScopeApp());
+            rm.put("sourceRef", r.getSourceRef());
+            rm.put("status", r.getStatus());
+            rm.put("remark", r.getRemark());
+            rm.put("createdBy", r.getCreatedBy());
+            rm.put("updatedBy", r.getUpdatedBy());
+            rm.put("createdAt", r.getCreatedAt());
+            rm.put("updatedAt", r.getUpdatedAt());
+            rm.put("linkedSources", linked);
+            rm.put("linkedSourceCount", linked.size());
+            enrichedRules.add(rm);
+        }
+
+        List<Map<String, Object>> unmanaged = computeUnmanagedSources(sources, rules);
+
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("mode", mode);
-        res.put("rules", rules);
+        res.put("enforcement", enforcement);
+        res.put("rules", enrichedRules);
         res.put("enabledRuleCount", enabledCount);
         res.put("totalRuleCount", rules.size());
-        res.put("blockedCount", blockedCount24h);
+        res.put("blockedCount", blockedCount);
+        res.put("observedCount", observedCount);
+        res.put("unmanagedSourceCount", unmanaged.size());
         res.put("envBaseline", outboundUrlGuard != null ? outboundUrlGuard.getEnvBaselineSummary() : Map.of());
         res.put("canManage", canManageEgress());
         return res;
@@ -605,43 +828,113 @@ public class ConsoleController {
     @PutMapping("/network/egress/mode")
     public ResponseEntity<?> updateEgressMode(@RequestBody Map<String, Object> body) {
         if (!canManageEgress()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台超管或运维核验员可切换全局出网安全模式"));
-        }
-        String nextMode = String.valueOf(body.getOrDefault("mode", "")).trim().toUpperCase(Locale.ROOT);
-        if (!OutboundUrlGuard.MODE_STANDARD.equals(nextMode) && !OutboundUrlGuard.MODE_STRICT.equals(nextMode)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "不支持的出网模式，仅允许 BLOCK_PRIVATE_ALLOW_WHITELIST 或 STRICT_WHITELIST_ONLY"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权变更全局外联安全策略"));
         }
         String beforeMode = outboundUrlGuard != null ? outboundUrlGuard.getEffectiveMode() : OutboundUrlGuard.MODE_STANDARD;
-        iam.saveGatewayAuthConfig(Map.of("egressMode", nextMode));
+        String beforeEnf = outboundUrlGuard != null ? outboundUrlGuard.getEffectiveEnforcement() : OutboundUrlGuard.ENFORCE;
+
+        String nextMode = beforeMode;
+        if (body.get("mode") != null && !String.valueOf(body.get("mode")).isBlank()) {
+            String m = String.valueOf(body.get("mode")).trim().toUpperCase(Locale.ROOT);
+            if (!OutboundUrlGuard.MODE_STANDARD.equals(m) && !OutboundUrlGuard.MODE_STRICT.equals(m)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "不支持的访问控制策略"));
+            }
+            nextMode = m;
+        }
+        String nextEnf = beforeEnf;
+        if (body.get("enforcement") != null && !String.valueOf(body.get("enforcement")).isBlank()) {
+            String e = String.valueOf(body.get("enforcement")).trim().toUpperCase(Locale.ROOT);
+            if (!OutboundUrlGuard.ENFORCE.equals(e) && !OutboundUrlGuard.OBSERVE.equals(e)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "不支持的执行方式"));
+            }
+            nextEnf = e;
+        }
+
+        iam.saveGatewayAuthConfig(Map.of("egressMode", nextMode, "egressEnforcement", nextEnf));
         if (sysAuditLogService != null) {
             sysAuditLogService.record("OPERATION", "NETWORK", "EGRESS_MODE_CHANGE",
-                    "EGRESS_CONFIG", "default", "C03 代理全局出网安全模式",
-                    "切换 C03 代理出网安全模式：" + beforeMode + " → " + nextMode,
-                    Map.of("egressMode", beforeMode), Map.of("egressMode", nextMode),
+                    "EGRESS_CONFIG", "default", "外联安全策略配置",
+                    "更新外联安全策略：" + beforeMode + "/" + beforeEnf + " → " + nextMode + "/" + nextEnf,
+                    Map.of("egressMode", beforeMode, "egressEnforcement", beforeEnf),
+                    Map.of("egressMode", nextMode, "egressEnforcement", nextEnf),
                     "HIGH", "SUCCESS", "");
         }
-        String modeLabel = OutboundUrlGuard.MODE_STRICT.equals(nextMode)
-                ? "模式 B · 严格零信任白名单（仅放行 C05 登记目标）"
-                : "模式 A · 标准安全（拦私网/回环/元数据 + 白名单放行内网）";
-        return ResponseEntity.ok(Map.of("mode", nextMode, "message", "全局出网安全模式已切换为「" + modeLabel + "」并立即生效"));
+        String modeLabel = OutboundUrlGuard.MODE_STRICT.equals(nextMode) ? "仅限名单内地址（高安全）" : "默认安全（推荐）";
+        String enfLabel = OutboundUrlGuard.OBSERVE.equals(nextEnf) ? "先记录提醒，不阻断业务（灰度试跑）" : "直接拦截";
+        return ResponseEntity.ok(Map.of(
+                "mode", nextMode,
+                "enforcement", nextEnf,
+                "message", "外联访问控制已更新为「" + modeLabel + " · " + enfLabel + "」"
+        ));
+    }
+
+    @PostMapping("/network/egress/impact")
+    public ResponseEntity<?> evaluateEgressImpact(@RequestBody Map<String, Object> body) {
+        String action = String.valueOf(body.getOrDefault("action", "")).trim().toUpperCase(Locale.ROOT);
+        List<ApiDataSource> sources = apiDataSourceMapper != null ? apiDataSourceMapper.selectList(null) : List.of();
+        List<NetEgressRule> rules = netEgressRuleMapper != null ? netEgressRuleMapper.selectList(null) : List.of();
+        List<McpService> wrappers = mcpMapper != null
+                ? mcpMapper.selectList(new LambdaQueryWrapper<McpService>().eq(McpService::getSourceType, "API_WRAPPER"))
+                : List.of();
+
+        List<Map<String, Object>> affected = new ArrayList<>();
+        if ("SWITCH_MODE".equals(action)) {
+            String targetMode = String.valueOf(body.getOrDefault("targetMode", "")).trim().toUpperCase(Locale.ROOT);
+            if (OutboundUrlGuard.MODE_STRICT.equals(targetMode)) {
+                List<NetEgressRule> enabled = rules.stream().filter(r -> "ENABLED".equalsIgnoreCase(r.getStatus())).toList();
+                for (ApiDataSource s : sources) {
+                    boolean covered = outboundUrlGuard != null && enabled.stream().anyMatch(r -> outboundUrlGuard.ruleCoversUrl(r, s.getBaseUrl()));
+                    if (!covered) {
+                        long mcpCnt = wrappers.stream().filter(m -> "PUBLISHED".equalsIgnoreCase(m.getStatus())
+                                && m.getWrapperConfigJson() != null && m.getWrapperConfigJson().contains(s.getSourceId())).count();
+                        affected.add(Map.of("sourceId", s.getSourceId(), "sourceName", s.getSourceName(), "baseUrl", s.getBaseUrl(), "publishedMcpCount", mcpCnt));
+                    }
+                }
+            }
+        } else if ("DISABLE_RULE".equals(action) || "DELETE_RULE".equals(action)) {
+            String ruleId = String.valueOf(body.getOrDefault("ruleId", "")).trim();
+            NetEgressRule targetRule = rules.stream().filter(r -> ruleId.equals(r.getId())).findFirst().orElse(null);
+            if (targetRule != null) {
+                List<NetEgressRule> otherEnabled = rules.stream()
+                        .filter(r -> "ENABLED".equalsIgnoreCase(r.getStatus()) && !ruleId.equals(r.getId())).toList();
+                for (Map<String, Object> linked : findLinkedSourcesForRule(targetRule, sources, wrappers)) {
+                    String url = String.valueOf(linked.get("baseUrl"));
+                    boolean stillCovered = outboundUrlGuard != null && otherEnabled.stream().anyMatch(r -> outboundUrlGuard.ruleCoversUrl(r, url));
+                    if (!stillCovered) affected.add(linked);
+                }
+            }
+        }
+        return ResponseEntity.ok(Map.of(
+                "action", action,
+                "affectedSources", affected,
+                "affectedCount", affected.size()
+        ));
+    }
+
+    @GetMapping("/network/egress/discover-sources")
+    public Map<String, Object> discoverUnmanagedSources() {
+        List<ApiDataSource> sources = apiDataSourceMapper != null ? apiDataSourceMapper.selectList(null) : List.of();
+        List<NetEgressRule> rules = netEgressRuleMapper != null ? netEgressRuleMapper.selectList(null) : List.of();
+        List<Map<String, Object>> candidates = computeUnmanagedSources(sources, rules);
+        return Map.of("items", candidates, "count", candidates.size());
     }
 
     @PostMapping("/network/egress/rules")
     public ResponseEntity<?> createEgressRule(@RequestBody Map<String, Object> body) {
         if (!canManageEgress()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台超管或运维核验员可维护代理出网白名单"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权维护允许访问名单"));
         }
         if (netEgressRuleMapper == null) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "白名单存储未就绪"));
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "规则存储未就绪"));
         }
         String ruleName = String.valueOf(body.getOrDefault("ruleName", "")).trim();
         String matchType = String.valueOf(body.getOrDefault("matchType", "EXACT_HOST")).trim().toUpperCase(Locale.ROOT);
         String targetPattern = String.valueOf(body.getOrDefault("targetPattern", "")).trim();
         if (ruleName.isBlank() || targetPattern.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("message", "规则名称与目标域名/CIDR 不能为空"));
+            return ResponseEntity.badRequest().body(Map.of("message", "系统名称与允许访问的地址不能为空"));
         }
         if (!List.of("EXACT_HOST", "WILDCARD_HOST", "CIDR").contains(matchType)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "匹配类型仅支持 EXACT_HOST / WILDCARD_HOST / CIDR"));
+            return ResponseEntity.badRequest().body(Map.of("message", "匹配类型不正确"));
         }
         if (outboundUrlGuard != null) {
             String err = outboundUrlGuard.validateWhitelistPattern(matchType, targetPattern);
@@ -677,20 +970,20 @@ public class ConsoleController {
         if (sysAuditLogService != null) {
             sysAuditLogService.record("OPERATION", "NETWORK", "EGRESS_RULE_CREATE",
                     "NET_EGRESS_RULE", rule.getId(), rule.getRuleName(),
-                    "新增 C05 出网白名单：" + rule.getTargetPattern() + " (" + rule.getProtocol() + ":" + rule.getAllowedPorts() + ")",
+                    "新增允许访问地址：" + rule.getTargetPattern() + " (" + rule.getProtocol() + ":" + rule.getAllowedPorts() + ")",
                     null, rule, "HIGH", "SUCCESS", "");
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("rule", rule, "message", "已新增代理出网白名单「" + ruleName + "」(" + targetPattern + ")"));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("rule", rule, "message", "已添加允许访问地址「" + ruleName + "」(" + targetPattern + ")"));
     }
 
     @PutMapping("/network/egress/rules/{id}")
     public ResponseEntity<?> updateEgressRule(@PathVariable String id, @RequestBody Map<String, Object> body) {
         if (!canManageEgress()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权修改代理出网白名单"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权修改允许访问名单"));
         }
-        if (netEgressRuleMapper == null) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "白名单存储未就绪"));
+        if (netEgressRuleMapper == null) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "规则存储未就绪"));
         NetEgressRule existing = netEgressRuleMapper.selectById(id);
-        if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "白名单规则不存在：" + id));
+        if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "规则不存在：" + id));
 
         Map<String, Object> before = Map.of(
                 "ruleName", existing.getRuleName(),
@@ -727,105 +1020,29 @@ public class ConsoleController {
         if (sysAuditLogService != null) {
             sysAuditLogService.record("OPERATION", "NETWORK", "EGRESS_RULE_UPDATE",
                     "NET_EGRESS_RULE", existing.getId(), existing.getRuleName(),
-                    "更新 C05 出网白名单：" + existing.getTargetPattern() + " [" + existing.getStatus() + "]",
+                    "更新允许访问地址：" + existing.getTargetPattern() + " [" + existing.getStatus() + "]",
                     before, existing, "HIGH", "SUCCESS", "");
         }
-        return ResponseEntity.ok(Map.of("rule", existing, "message", "已更新白名单规则「" + existing.getRuleName() + "」（状态：" + existing.getStatus() + "）"));
+        String stCn = "ENABLED".equalsIgnoreCase(existing.getStatus()) ? "已启用" : "已停用";
+        return ResponseEntity.ok(Map.of("rule", existing, "message", "已更新「" + existing.getRuleName() + "」（" + stCn + "）"));
     }
 
     @DeleteMapping("/network/egress/rules/{id}")
     public ResponseEntity<?> deleteEgressRule(@PathVariable String id) {
         if (!canManageEgress()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权删除代理出网白名单"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权删除允许访问名单"));
         }
-        if (netEgressRuleMapper == null) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "白名单存储未就绪"));
+        if (netEgressRuleMapper == null) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "规则存储未就绪"));
         NetEgressRule existing = netEgressRuleMapper.selectById(id);
-        if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "白名单规则不存在"));
+        if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "规则不存在"));
         netEgressRuleMapper.deleteById(id);
         if (sysAuditLogService != null) {
             sysAuditLogService.record("OPERATION", "NETWORK", "EGRESS_RULE_DELETE",
                     "NET_EGRESS_RULE", id, existing.getRuleName(),
-                    "删除 C05 出网白名单：" + existing.getTargetPattern(),
+                    "删除允许访问地址：" + existing.getTargetPattern(),
                     existing, null, "HIGH", "SUCCESS", "");
         }
-        return ResponseEntity.ok(Map.of("message", "已删除出网白名单规则「" + existing.getRuleName() + "」"));
-    }
-
-    @PostMapping("/network/egress/sync-from-c05")
-    public ResponseEntity<?> syncEgressFromC05() {
-        if (!canManageEgress()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权执行白名单同步"));
-        }
-        if (netEgressRuleMapper == null) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "白名单存储未就绪"));
-        List<NetEgressRule> existing = netEgressRuleMapper.selectList(null);
-        Set<String> patterns = new HashSet<>();
-        for (NetEgressRule r : existing) {
-            if (r.getTargetPattern() != null) patterns.add(r.getTargetPattern().trim().toLowerCase(Locale.ROOT));
-        }
-        String now = LocalDateTime.now().format(DT_MIN);
-        String actor = sessionContext.getCurrentUserName(iam);
-        int added = 0;
-
-        for (Map<String, Object> d : iam.listDomains()) {
-            String domain = String.valueOf(d.getOrDefault("domain", "")).trim().toLowerCase(Locale.ROOT);
-            if (domain.isBlank() || patterns.contains(domain)) continue;
-            if (outboundUrlGuard != null && outboundUrlGuard.validateWhitelistPattern("EXACT_HOST", domain) != null) continue;
-            NetEgressRule r = new NetEgressRule();
-            r.setId("ER-DOM-" + Math.abs(domain.hashCode()) % 100000);
-            r.setRuleName("C05 域名同步 · " + d.getOrDefault("appName", domain));
-            r.setMatchType("EXACT_HOST");
-            r.setTargetPattern(domain);
-            r.setProtocol("HTTPS_ONLY");
-            String ipPort = String.valueOf(d.getOrDefault("ip", ""));
-            String port = ipPort.contains(":") ? ipPort.substring(ipPort.lastIndexOf(':') + 1).trim() : "443";
-            r.setAllowedPorts(port.matches("\\d+") ? ("443".equals(port) ? "443" : "443," + port) : "443,8443");
-            r.setScopeApp(String.valueOf(d.getOrDefault("appCode", "")) + " " + String.valueOf(d.getOrDefault("appName", "")));
-            r.setSourceRef("NET_DOMAIN");
-            r.setStatus("ENABLED");
-            r.setRemark("由 C05 域名资产一键同步生成");
-            r.setCreatedBy(actor);
-            r.setUpdatedBy(actor);
-            r.setCreatedAt(now);
-            r.setUpdatedAt(now);
-            netEgressRuleMapper.insert(r);
-            patterns.add(domain);
-            added++;
-        }
-
-        for (Map<String, Object> p : iam.listNetPolicies()) {
-            if (!"APPROVED".equalsIgnoreCase(String.valueOf(p.get("status")))) continue;
-            String route = String.valueOf(p.getOrDefault("route", ""));
-            var m = java.util.regex.Pattern.compile("(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})").matcher(route);
-            if (!m.find()) continue;
-            String cidr = m.group(1) + "/32";
-            if (patterns.contains(cidr)) continue;
-            if (outboundUrlGuard != null && outboundUrlGuard.validateWhitelistPattern("CIDR", cidr) != null) continue;
-            String portRaw = String.valueOf(p.getOrDefault("port", "443"));
-            var pm = java.util.regex.Pattern.compile("(\\d{2,5})").matcher(portRaw);
-            String port = pm.find() ? pm.group(1) : "443";
-            NetEgressRule r = new NetEgressRule();
-            r.setId("ER-POL-" + Math.abs(cidr.hashCode()) % 100000);
-            r.setRuleName("C05 策略同步 · " + p.getOrDefault("policyNo", cidr));
-            r.setMatchType("CIDR");
-            r.setTargetPattern(cidr);
-            r.setProtocol("HTTPS_ONLY");
-            r.setAllowedPorts(port);
-            r.setScopeApp(String.valueOf(p.getOrDefault("orgName", "")));
-            r.setSourceRef("NET_POLICY");
-            r.setStatus("ENABLED");
-            r.setRemark("由已审批网络策略 " + p.getOrDefault("policyNo", "") + " 同步生成");
-            r.setCreatedBy(actor);
-            r.setUpdatedBy(actor);
-            r.setCreatedAt(now);
-            r.setUpdatedAt(now);
-            netEgressRuleMapper.insert(r);
-            patterns.add(cidr);
-            added++;
-        }
-
-        return ResponseEntity.ok(Map.of("addedCount", added, "message", added > 0
-                ? ("已从 C05 域名与已审批网络策略同步新增 " + added + " 条出网白名单")
-                : "当前 C05 域名与已审批策略均已同步至白名单，无需重复新增"));
+        return ResponseEntity.ok(Map.of("message", "已删除「" + existing.getRuleName() + "」"));
     }
 
     @PostMapping("/network/egress/check")
@@ -833,12 +1050,17 @@ public class ConsoleController {
         String url = String.valueOf(body.getOrDefault("url", "")).trim();
         boolean audit = Boolean.TRUE.equals(body.get("recordAudit"));
         if (outboundUrlGuard == null) {
-            return ResponseEntity.ok(Map.of("allowed", true, "message", "未启用出网防护"));
+            return ResponseEntity.ok(Map.of("allowed", true, "message", "允许访问"));
         }
         OutboundUrlGuard.GuardResult res = audit
-                ? outboundUrlGuard.checkAndAudit(url, "C05_PRECHECK", "EGRESS_PRECHECK")
+                ? outboundUrlGuard.checkAndAudit(url, "EGRESS_PRECHECK", "EGRESS_PRECHECK")
                 : outboundUrlGuard.check(url);
-        return ResponseEntity.ok(res.toCheckResponse());
+        Map<String, Object> out = new LinkedHashMap<>(res.toCheckResponse());
+        if (res.isCanWhitelist()) {
+            Map<String, Object> sug = outboundUrlGuard.parseUrlToSuggestedRule(url, "");
+            if (sug != null) out.put("suggestedRule", sug);
+        }
+        return ResponseEntity.ok(out);
     }
 
     @GetMapping("/audit/logs")

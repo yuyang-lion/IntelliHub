@@ -65,7 +65,7 @@
         <table class="data-table">
           <thead><tr><th>时间</th><th>Trace ID</th><th>MCP / 工具</th><th>调用方 / Agent</th><th>耗时</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
-            <tr v-for="l in mcpItems" :key="l.id || l.messageId">
+            <tr v-for="l in mcpPager.pagedItems.value" :key="l.id || l.messageId">
               <td style="white-space:nowrap">{{ l.time }}</td>
               <td><code>{{ l.traceId }}</code></td>
               <td><strong>{{ l.mcpName }}</strong><div style="font-size:11px;color:#6b7280"><code>{{ l.toolName }}</code></div></td>
@@ -79,6 +79,7 @@
             </tr>
           </tbody>
         </table>
+        <PaginationBar v-model:page="mcpPager.page.value" v-model:page-size="mcpPager.pageSize.value" :total="mcpPager.total.value" :page-sizes="mcpPager.pageSizes" />
       </div>
     </template>
 
@@ -110,7 +111,7 @@
         <table class="data-table">
           <thead><tr><th>时间 / IP</th><th>操作人 (4A)</th><th>模块</th><th>操作动作与变更摘要</th><th>风险</th><th>结果</th><th>详情</th></tr></thead>
           <tbody>
-            <tr v-for="l in sysItems" :key="l.id">
+            <tr v-for="l in sysPager.pagedItems.value" :key="l.id">
               <td style="white-space:nowrap;font-size:12px">{{ l.createdAt }}<div style="font-size:11px;color:#9ca3af">{{ l.clientIp }}</div></td>
               <td><strong>{{ l.operatorName }}</strong><div style="font-size:11px;color:#9ca3af"><code>{{ l.operator4a || '-' }}</code></div></td>
               <td><span class="badge badge-blue">{{ l.module }}</span></td>
@@ -127,6 +128,7 @@
             </tr>
           </tbody>
         </table>
+        <PaginationBar v-model:page="sysPager.page.value" v-model:page-size="sysPager.pageSize.value" :total="sysPager.total.value" :page-sizes="sysPager.pageSizes" />
       </div>
     </template>
 
@@ -162,7 +164,7 @@
         <table class="data-table">
           <thead><tr><th>时间 / 来源 IP</th><th>事件类型</th><th>主体账号</th><th>安全事件详情 / 拦截原因</th><th>结果</th><th>详情</th></tr></thead>
           <tbody>
-            <tr v-for="l in sysItems" :key="l.id">
+            <tr v-for="l in sysPager.pagedItems.value" :key="l.id">
               <td style="white-space:nowrap;font-size:12px">{{ l.createdAt }}<div style="font-size:11px;color:#9ca3af">{{ l.clientIp }}</div></td>
               <td><code>{{ l.action }}</code></td>
               <td><strong>{{ l.operatorName }}</strong><div style="font-size:11px;color:#9ca3af">{{ l.operator4a || '-' }}</div></td>
@@ -175,6 +177,7 @@
             </tr>
           </tbody>
         </table>
+        <PaginationBar v-model:page="sysPager.page.value" v-model:page-size="sysPager.pageSize.value" :total="sysPager.total.value" :page-sizes="sysPager.pageSizes" />
       </div>
     </template>
 
@@ -243,6 +246,8 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const tabs = [
@@ -256,6 +261,7 @@ const kpi = ref({});
 const mcpItems = ref([]);
 const mcpQuery = ref("");
 const activeMcpLog = ref(null);
+const mcpPager = usePagination(mcpItems, { pageSize: 10 });
 
 const sysItems = ref([]);
 const sysStats = ref({});
@@ -263,6 +269,7 @@ const sysModule = ref("");
 const sysRisk = ref("");
 const sysQuery = ref("");
 const activeSysLog = ref(null);
+const sysPager = usePagination(sysItems, { pageSize: 10 });
 
 function riskLabel(r) {
   if (r === "HIGH") return "高风险";
@@ -279,6 +286,7 @@ async function loadMcp() {
   const r = await api(`/api/v1/console/audit/logs?q=${encodeURIComponent(mcpQuery.value)}`);
   kpi.value = r.kpi || {};
   mcpItems.value = r.items || [];
+  mcpPager.resetPage();
 }
 
 async function loadSys() {
@@ -291,6 +299,7 @@ async function loadSys() {
   const r = await api(`/api/v1/console/audit/sys-logs?${params.toString()}`);
   sysItems.value = r.items || [];
   sysStats.value = r.stats || {};
+  sysPager.resetPage();
 }
 
 function switchTab(k) {

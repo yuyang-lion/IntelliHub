@@ -111,10 +111,13 @@ public class WorkflowController {
                 (String) body.get("triggerEvent")
         );
         boolean hasHighRisk = Boolean.TRUE.equals(body.get("hasHighRiskTool"));
+        String trigger = body.get("triggerEvent") != null ? String.valueOf(body.get("triggerEvent")) : "";
         WfProcessDef wf = (WfProcessDef) match.get("workflow");
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("matchedBy", match.get("matchedBy"));
-        res.put("branchHint", hasHighRisk ? "检测到高危 Tool：将命中【高危双人会签 / 安全复核】分支" : "常规能力：将按标准审批分支流转");
+        res.put("branchHint", "NET_POLICY_APPROVAL".equals(trigger)
+                ? "网络开通申请：审批通过后将自动加入「允许平台调用的外部系统」名单"
+                : (hasHighRisk ? "检测到高危 Tool：将命中【高危双人会签 / 安全复核】分支" : "常规能力：将按标准审批分支流转"));
         res.put("workflow", wf == null ? null : Map.of(
                 "id", wf.getId(),
                 "name", wf.getName(),

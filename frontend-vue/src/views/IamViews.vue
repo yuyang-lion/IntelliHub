@@ -54,7 +54,7 @@
             <table class="data-table">
               <thead><tr><th>姓名 / 工号</th><th>4A 主从账号</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
               <tbody>
-                <tr v-for="u in curOrgMembers" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
+                <tr v-for="u in orgMembersPager.pagedItems.value" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
                   <td><strong>{{ u.name }}</strong> <span style="font-size:11px;color:#9ca3af">{{ u.empNo }}</span></td>
                   <td><code>{{ u.master4aId }}</code> / <code>{{ u.subAccount }}</code></td>
                   <td><span v-for="r in u.roles" :key="r" class="badge" :class="isResigned(u) ? 'badge-gray' : 'badge-blue'" style="margin-right:4px">{{ r }}</span></td>
@@ -72,6 +72,7 @@
                 </tr>
               </tbody>
             </table>
+            <PaginationBar v-model:page="orgMembersPager.page.value" v-model:page-size="orgMembersPager.pageSize.value" :total="orgMembersPager.total.value" :page-sizes="orgMembersPager.pageSizes" />
           </div>
         </div>
       </div>
@@ -113,7 +114,7 @@
         <table class="data-table">
           <thead><tr><th>员工 / 工号</th><th>4A 主从账号</th><th>所属组织</th><th>角色</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
-            <tr v-for="u in filteredUsers" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
+            <tr v-for="u in usersPager.pagedItems.value" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
               <td><strong>{{ u.name }}</strong><div style="font-size:11px;color:#9ca3af">{{ u.empNo }} · {{ u.phoneMasked }}</div></td>
               <td><code>{{ u.master4aId }}</code> / <code>{{ u.subAccount }}</code></td>
               <td><span class="badge badge-gray">{{ u.orgName || '未关联组织' }}</span></td>
@@ -137,6 +138,7 @@
             </tr>
           </tbody>
         </table>
+        <PaginationBar v-model:page="usersPager.page.value" v-model:page-size="usersPager.pageSize.value" :total="usersPager.total.value" :page-sizes="usersPager.pageSizes" />
       </div>
 
       <!-- 角色勾选弹窗（含 SoD-003 实时冲突预警） -->
@@ -201,81 +203,9 @@
       </div>
     </template>
 
-    <!-- I03 角色权限与 SoD -->
+    <!-- 角色与权限 -->
     <template v-else-if="mode === 'I03'">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-        <h2 style="font-size:20px">I03 角色权限矩阵（RBAC）与职责分离（SoD）</h2>
-        <button class="btn btn-primary btn-sm" @click="showAddRole = true">+ 新建自定义角色</button>
-      </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start">
-        <div style="min-width:0">
-          <div class="card" style="margin-bottom:16px;overflow-x:auto">
-            <h3 style="font-size:15px;margin-bottom:12px">平台角色矩阵（点击行配置细粒度菜单/按钮权限）</h3>
-            <table class="data-table">
-              <thead><tr><th>角色编码</th><th>角色名称</th><th>数据域</th><th>权限数</th></tr></thead>
-              <tbody>
-                <tr v-for="r in roles" :key="r.roleCode" @click="selectRole(r)"
-                    style="cursor:pointer"
-                    :style="{ background: selectedRole?.roleCode === r.roleCode ? '#eff6ff' : '' }">
-                  <td><code>{{ r.roleCode }}</code></td>
-                  <td><strong>{{ r.roleName }}</strong><div style="font-size:11px;color:#6b7280">{{ r.desc }}</div></td>
-                  <td><span class="badge badge-blue">{{ r.dataScope }}</span></td>
-                  <td><span class="badge badge-gray">{{ (r.permissions || []).length }} 项</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="card">
-            <h3 style="font-size:15px;margin-bottom:12px">职责分离 (SoD) 全局策略</h3>
-            <div v-for="s in sodRules" :key="s.id" style="padding:12px;background:#f8fafc;border-radius:8px;margin-bottom:10px;border:1px solid #e5e7eb">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                <strong>{{ s.id }} · {{ s.name }}</strong>
-                <input type="checkbox" :checked="s.enabled" @change="toggleSod(s.id, $event.target.checked)" />
-              </div>
-              <div style="font-size:12px;color:#6b7280">{{ s.desc }}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 右侧菜单/按钮细粒度权限勾选树 -->
-        <div v-if="selectedRole" class="card" style="position:sticky;top:74px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <h3 style="font-size:15px">权限树 · {{ selectedRole.roleName }}</h3>
-            <span v-if="selectedRole.roleCode === 'SECURITY_AUDITOR'" class="badge badge-red">只读锁定</span>
-          </div>
-          <div v-for="grp in permTree" :key="grp.group" style="margin-bottom:12px;padding:10px;background:#f8fafc;border-radius:8px">
-            <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px">{{ grp.group }}</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-              <label v-for="p in grp.items" :key="p.code" style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
-                <input type="checkbox" :value="p.code" v-model="rolePermDraft" :disabled="selectedRole.roleCode === 'SECURITY_AUDITOR'" />
-                <span><code>{{ p.code }}</code> {{ p.name }}</span>
-              </label>
-            </div>
-          </div>
-          <button class="btn btn-primary btn-sm" style="width:100%" :disabled="selectedRole.roleCode === 'SECURITY_AUDITOR'" @click="saveRolePerms">
-            保存权限矩阵并实时下发
-          </button>
-        </div>
-      </div>
-
-      <div v-if="showAddRole" class="backdrop" @click.self="showAddRole = false">
-        <div class="modal">
-          <h3 style="margin-bottom:12px">新建自定义角色</h3>
-          <div class="form-group"><label class="form-label">* 角色名称</label><input v-model="newRole.roleName" class="form-input" placeholder="如：省分运营专员" /></div>
-          <div class="form-group">
-            <label class="form-label">* 数据域</label>
-            <select v-model="newRole.dataScope" class="form-select">
-              <option value="SERVICE_ORG">本服务机构 (SERVICE_ORG)</option>
-              <option value="ALL">平台全局 (ALL)</option>
-            </select>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:10px">
-            <button class="btn btn-secondary" @click="showAddRole = false">取消</button>
-            <button class="btn btn-primary" @click="submitRole">确定创建</button>
-          </div>
-        </div>
-      </div>
+      <ConsoleRolesI03 />
     </template>
 
     <!-- I04 认证体系与 IdP -->
@@ -329,12 +259,13 @@
         <table class="data-table">
           <thead><tr><th>会话 ID</th><th>用户</th><th>认证方式</th><th>IP / 设备</th><th>活跃状态</th><th>操作</th></tr></thead>
           <tbody>
-            <tr v-for="s in sessions" :key="s.sessionId">
+            <tr v-for="s in sessionsPager.pagedItems.value" :key="s.sessionId">
               <td><code>{{ s.sessionId }}</code></td><td><strong>{{ s.userName }}</strong></td><td>{{ s.loginType }}</td><td>{{ s.ip }} · {{ s.device }}</td><td>{{ s.lastActiveAt }}</td>
               <td><button class="btn-link danger" @click="kickSession(s.sessionId)">强制踢出</button></td>
             </tr>
           </tbody>
         </table>
+        <PaginationBar v-model:page="sessionsPager.page.value" v-model:page-size="sessionsPager.pageSize.value" :total="sessionsPager.total.value" :page-sizes="sessionsPager.pageSizes" />
       </div>
     </template>
 
@@ -476,6 +407,9 @@
 import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import ConsoleRolesI03 from "./ConsoleRolesI03.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const route = useRoute();
@@ -536,17 +470,37 @@ const offboardModalUser = ref(null);
 const handoverTo = ref("");
 const selectedRole = ref(null);
 const rolePermDraft = ref([]);
+const permissionGroups = ref([]);
 
 const maxExpireDate = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
 const newOrg = reactive({ orgCode: "", orgName: "", leader: "周工" });
 const newUser = reactive({ name: "", empNo: "", master4aId: "", orgId: "00601", roles: ["CONSUMER"], expireAt: maxExpireDate });
 const newRole = reactive({ roleName: "", dataScope: "SERVICE_ORG" });
 
-const permTree = [
-  { group: "门户广场 (Portal)", items: [{ code: "P01", name: "MCP 广场" }, { code: "P02", name: "服务详情" }, { code: "P03", name: "在线测试" }, { code: "P04", name: "AI 实验场" }, { code: "P05", name: "我的服务" }] },
-  { group: "管控运营台 (Console)", items: [{ code: "C01", name: "机构与应用" }, { code: "C02", name: "MCP 生命周期" }, { code: "C03", name: "零代码封装" }, { code: "C04", name: "审批工作台" }, { code: "C05", name: "域名与网络" }, { code: "C06", name: "监控与审计" }, { code: "C07", name: "BPMN 流程" }] },
-  { group: "企业 IAM 治理", items: [{ code: "I01", name: "组织架构" }, { code: "I02", name: "账户 4A" }, { code: "I03", name: "角色与 SoD" }, { code: "I04", name: "认证源会话" }] },
-];
+const totalPermCount = computed(() =>
+  permissionGroups.value.reduce((sum, g) => sum + (g.items || []).length, 0)
+);
+
+function groupSelectedCount(grp) {
+  const set = new Set(rolePermDraft.value);
+  return (grp.items || []).filter((p) => set.has(p.code)).length;
+}
+
+function isGroupAllSelected(grp) {
+  const items = grp.items || [];
+  return items.length > 0 && groupSelectedCount(grp) === items.length;
+}
+
+function toggleGroupPerms(grp) {
+  const codes = (grp.items || []).map((p) => p.code);
+  const set = new Set(rolePermDraft.value);
+  if (isGroupAllSelected(grp)) {
+    codes.forEach((c) => set.delete(c));
+  } else {
+    codes.forEach((c) => set.add(c));
+  }
+  rolePermDraft.value = Array.from(set);
+}
 
 const orgPathMap = computed(() => {
   const m = {};
@@ -583,6 +537,13 @@ const filteredUsers = computed(() => {
   });
 });
 
+const orgMembersPager = usePagination(curOrgMembers, { pageSize: 10 });
+const usersPager = usePagination(filteredUsers, { pageSize: 10 });
+const rolesPager = usePagination(roles, { pageSize: 10 });
+const sessionsPager = usePagination(sessions, { pageSize: 10 });
+watch([selectedOrgId], () => orgMembersPager.resetPage());
+watch([filterOrgId, userKeyword], () => usersPager.resetPage());
+
 const sodConflict = computed(() => roleDraft.value.includes("SECURITY_AUDITOR") && (roleDraft.value.includes("PROVIDER") || roleDraft.value.includes("PLATFORM_ADMIN")));
 const newUserSodConflict = computed(() => newUser.roles.includes("SECURITY_AUDITOR") && (newUser.roles.includes("PROVIDER") || newUser.roles.includes("PLATFORM_ADMIN")));
 
@@ -606,6 +567,12 @@ async function load() {
     const r = await api("/api/v1/iam/roles");
     roles.value = r.roles || [];
     sodRules.value = r.sodRules || [];
+    if (Array.isArray(r.permissionGroups) && r.permissionGroups.length) {
+      permissionGroups.value = r.permissionGroups;
+    } else {
+      const m = await api("/api/v1/iam/permission-menus").catch(() => ({}));
+      permissionGroups.value = m.groups || [];
+    }
     if (!selectedRole.value && roles.value.length) selectRole(roles.value[0]);
     else if (selectedRole.value) {
       const updated = roles.value.find((x) => x.roleCode === selectedRole.value.roleCode);
@@ -677,6 +644,7 @@ async function saveRolePerms() {
   try {
     const r = await api(`/api/v1/iam/roles/${selectedRole.value.roleCode}`, { method: "PUT", body: { permissions: rolePermDraft.value } });
     toast(r.message);
+    window.dispatchEvent(new Event("intellihub:refresh-counts"));
     await load();
   } catch (e) {
     toast(e.message);

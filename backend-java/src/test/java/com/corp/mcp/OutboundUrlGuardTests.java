@@ -7,6 +7,7 @@ import com.corp.mcp.mapper.McpAuditLogMapper;
 import com.corp.mcp.mapper.NetEgressRuleMapper;
 import com.corp.mcp.mapper.SysAuditLogMapper;
 import com.corp.mcp.service.ApiProxyService;
+import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.OutboundUrlGuard;
 import com.corp.mcp.service.SysAuditLogService;
@@ -299,5 +300,103 @@ class OutboundUrlGuardTests {
         assertEquals("HIGH", log.getRiskLevel());
         assertEquals("BLOCKED", log.getResult());
         assertTrue(log.getSummary().contains("LOOPBACK_DENIED"));
+    }
+
+    @Test
+    void ssrfT11_observeModeLogsPrivateAndStrictMissButHardBlocksMetadataAndLoopback() {
+        envMap.put("MCP_EGRESS_ENFORCEMENT", OutboundUrlGuard.OBSERVE);
+
+        // 1. Unwhitelisted private IP -> allowed in OBSERVE mode, observed=true, writes SSRF_EGRESS_OBSERVED audit
+        OutboundUrlGuard.GuardResult privObs = guard.checkAndAudit(
+                "http://10.248.52.88:8443/api/health", "src_obs_1", "PROXY_INVOKE");
+        assertTrue(privObs.isAllowed(), "Observe mode should allow unwhitelisted private IP with warning");
+        assertTrue(privObs.isObserved());
+        assertTrue(privObs.isCanWhitelist());
+        assertEquals("PRIVATE_NET_NOT_WHITELISTED", privObs.getBlockCategory());
+        assertEquals(OutboundUrlGuard.OBSERVE, privObs.getEnforcement());
+        assertFalse(privObs.getSteps().isEmpty());
+        assertEquals(1, auditStore.size());
+        assertEquals("SSRF_EGRESS_OBSERVED", auditStore.get(0).getAction());
+        assertEquals("OBSERVED", auditStore.get(0).getResult());
+        assertEquals("HIGH", auditStore.get(0).getRiskLevel());
+
+        // 2. Strict mode unregistered public URL -> allowed with observed=true in OBSERVE mode
+        envMap.put("MCP_EGRESS_MODE", OutboundUrlGuard.MODE_STRICT);
+        OutboundUrlGuard.GuardResult strictObs = guard.checkAndAudit(
+                "https://api.github.com/repos", "src_obs_2", "PROXY_INVOKE");
+        assertTrue(strictObs.isAllowed());
+        assertTrue(strictObs.isObserved());
+        assertTrue(strictObs.isCanWhitelist());
+        assertEquals("STRICT_WHITELIST_MISS", strictObs.getBlockCategory());
+        assertEquals(2, auditStore.size());
+        assertEquals("SSRF_EGRESS_OBSERVED", auditStore.get(1).getAction());
+
+        // 3. L0 cloud metadata & L1 loopback & illegal scheme MUST STILL BE HARD-BLOCKED even in OBSERVE mode!
+        List<String> alwaysBlocked = List.of(
+                "http://169.254.169.254/latest/meta-data/",
+                "http://100.100.100.200/latest/meta-data/",
+                "http://metadata.google.internal/computeMetadata/v1/",
+                "http://127.0.0.1:8080/api/v1/auth/users",
+                "http://localhost:8080/api/v1/health",
+                "file:///etc/passwd"
+        );
+        for (String url : alwaysBlocked) {
+            OutboundUrlGuard.GuardResult r = guard.check(url);
+            assertFalse(r.isAllowed(), "Observe mode must NEVER bypass L0/L1/scheme redline: " + url);
+            assertFalse(r.isObserved());
+            assertFalse(r.isCanWhitelist());
+        }
+    }
+
+    @Test
+    void ssrfT12_ruleCoversUrlAndSmartUrlParsing() {
+        NetEgressRule wildcard = rule("ER-001", "WILDCARD_HOST", "*.corp.internal", "HTTPS_ONLY", "443,8443", "ENABLED");
+        NetEgressRule cidr = rule("ER-002", "CIDR", "10.248.51.0/24", "HTTPS_ONLY", "443,8443", "ENABLED");
+        NetEgressRule exact = rule("ER-003", "EXACT_HOST", "api.partner.com", "HTTPS_ONLY", "443", "ENABLED");
+
+        assertTrue(guard.ruleCoversUrl(wildcard, "https://crm.corp.internal"));
+        assertTrue(guard.ruleCoversUrl(wildcard, "https://oa.corp.internal:8443/api/v1"));
+        assertFalse(guard.ruleCoversUrl(wildcard, "http://crm.corp.internal")); // HTTPS_ONLY rejects HTTP
+        assertTrue(guard.ruleCoversUrl(cidr, "https://10.248.51.129:8443/api/orders"));
+        assertFalse(guard.ruleCoversUrl(cidr, "https://10.248.52.88:8443/api/orders"));
+        assertTrue(guard.ruleCoversUrl(exact, "https://api.partner.com/v1/items"));
+        assertFalse(guard.ruleCoversUrl(exact, "https://api.partner.com:8443/v1/items"));
+
+        // Smart URL parsing -> ready-to-save allowlist suggestion
+        Map<String, Object> hostSug = guard.parseUrlToSuggestedRule("https://erp.fin.internal:8443/api/v1/orders", "财务 ERP");
+        assertNotNull(hostSug);
+        assertEquals("财务 ERP", hostSug.get("ruleName"));
+        assertEquals("EXACT_HOST", hostSug.get("matchType"));
+        assertEquals("erp.fin.internal", hostSug.get("targetPattern"));
+        assertEquals("HTTPS_ONLY", hostSug.get("protocol"));
+        assertEquals("8443", hostSug.get("allowedPorts"));
+
+        Map<String, Object> ipSug = guard.parseUrlToSuggestedRule("http://10.248.52.88:8443/api/health", "");
+        assertNotNull(ipSug);
+        assertEquals("CIDR", ipSug.get("matchType"));
+        assertEquals("10.248.52.88/32", ipSug.get("targetPattern"));
+        assertEquals("HTTP_AND_HTTPS", ipSug.get("protocol"));
+        assertEquals("8443", ipSug.get("allowedPorts"));
+
+        // L0 metadata & L1 loopback must return null (cannot be whitelisted)
+        assertNull(guard.parseUrlToSuggestedRule("http://169.254.169.254/latest/meta-data/", "meta"));
+        assertNull(guard.parseUrlToSuggestedRule("http://127.0.0.1:8080/api/v1/health", "local"));
+        assertNull(guard.parseUrlToSuggestedRule("http://localhost:8080/", "local"));
+    }
+
+    @Test
+    void ssrfT13_netPolicyBpmn20GraphHasTwoEnforcedSoDStages() {
+        BpmnWorkflowEngine engine = new BpmnWorkflowEngine(null, null, null, null, null, null, new ObjectMapper());
+        BpmnWorkflowEngine.BpmnGraph graph = engine.parseXml(BpmnWorkflowEngine.STANDARD_NET_POLICY_BPMN_XML);
+        assertEquals(4, graph.nodes.size());
+        BpmnWorkflowEngine.BpmnNode ops = graph.nodes.get("Task_OpsNetReview");
+        BpmnWorkflowEngine.BpmnNode sec = graph.nodes.get("Task_SecNetReview");
+        assertNotNull(ops);
+        assertNotNull(sec);
+        assertTrue(ops.enforceSoD);
+        assertTrue(sec.enforceSoD);
+        assertTrue(ops.assigneeValue.contains("OPS_VERIFIER"));
+        assertTrue(sec.assigneeValue.contains("TECH_REVIEWER"));
+        assertEquals(3, graph.flows.size());
     }
 }

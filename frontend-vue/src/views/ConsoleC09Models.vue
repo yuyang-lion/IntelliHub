@@ -142,7 +142,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in configs" :key="c.id">
+          <tr v-for="c in configsPager.pagedItems.value" :key="c.id">
             <td>
               <strong>{{ c.providerName }}</strong>
               <div style="font-size:11px;color:#9ca3af">{{ c.lastTest }}</div>
@@ -170,6 +170,7 @@
           </tr>
         </tbody>
       </table>
+      <PaginationBar v-model:page="configsPager.page.value" v-model:page-size="configsPager.pageSize.value" :total="configsPager.total.value" :page-sizes="configsPager.pageSizes" />
     </div>
   </ConsoleShell>
 </template>
@@ -178,11 +179,14 @@
 import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
 const providers = ref([]);
 const configs = ref([]);
+const configsPager = usePagination(configs, { pageSize: 10 });
 const availableModels = ref([]);
 const fetching = ref(false);
 const fetchNotice = ref("");

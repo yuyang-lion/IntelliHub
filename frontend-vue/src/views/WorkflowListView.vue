@@ -3,7 +3,7 @@
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <h2 style="font-size:20px;margin:0">C07 审批流程治理与 BPMN 2.0 设计器</h2>
+          <h2 style="font-size:20px;margin:0">审批流程治理与 BPMN 2.0 设计器</h2>
           <span class="badge badge-blue">两层极简路由 · 分类红线 &gt; 机构特例 &gt; 全局默认</span>
         </div>
         <div style="font-size:12px;color:#6b7280;margin-top:4px">
@@ -26,6 +26,7 @@
             <option value="MCP_CREATE_PUBLISH">业务：MCP 发布审批</option>
             <option value="MCP_FORMAL_GRANT">业务：MCP 正式授权</option>
             <option value="SKILL_PUBLISH">业务：Skill 上架审批</option>
+            <option value="NET_POLICY_APPROVAL">业务：网络开通与外联放行</option>
           </select>
           <select v-model="sim.appCode" class="form-select" style="width:auto;min-width:190px;padding:5px 10px;font-size:12px" @change="runSimulate">
             <option v-for="a in apps" :key="a.appCode" :value="a.appCode">应用：{{ a.appCode }} · {{ a.appName }}</option>
@@ -60,7 +61,7 @@
         <span class="badge badge-blue">共 {{ globalFlows.length }} 条</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px">
-        <div v-for="w in globalFlows" :key="w.id"
+        <div v-for="w in globalPager.pagedItems.value" :key="w.id"
              style="padding:11px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div style="min-width:0;flex:1">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
@@ -78,6 +79,7 @@
           </div>
         </div>
       </div>
+      <PaginationBar v-model:page="globalPager.page.value" v-model:page-size="globalPager.pageSize.value" :total="globalPager.total.value" :page-sizes="globalPager.pageSizes" compact />
     </div>
 
     <!-- 分组 2：例外覆盖规则 -->
@@ -90,7 +92,7 @@
         </div>
       </div>
       <div v-if="exceptionFlows.length" style="display:flex;flex-direction:column;gap:8px">
-        <div v-for="w in exceptionFlows" :key="w.id"
+        <div v-for="w in exceptionPager.pagedItems.value" :key="w.id"
              style="padding:11px 14px;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"
              :style="{ background: w.status === 'ACTIVE' ? '#ffffff' : '#f8fafc' }">
           <div style="min-width:0;flex:1">
@@ -113,6 +115,7 @@
             <button class="btn-link" @click="exportWf(w.id)">导出 .bpmn</button>
           </div>
         </div>
+        <PaginationBar v-model:page="exceptionPager.page.value" v-model:page-size="exceptionPager.pageSize.value" :total="exceptionPager.total.value" :page-sizes="exceptionPager.pageSizes" />
       </div>
       <div v-else style="text-align:center;color:#9ca3af;padding:20px;font-size:12.5px">
         暂无例外覆盖规则，所有业务将统一走上方平台全局默认流
@@ -129,10 +132,11 @@
         </div>
         <div class="form-group">
           <label class="form-label">* 适用业务动作</label>
-          <select v-model="newForm.triggerEvent" class="form-select">
+          <select v-model="newForm.triggerEvent" class="form-select" @change="onTriggerChange">
             <option value="MCP_CREATE_PUBLISH">MCP 发布上架审批 (MCP_CREATE_PUBLISH)</option>
             <option value="MCP_FORMAL_GRANT">MCP 正式授权审批 (MCP_FORMAL_GRANT)</option>
             <option value="SKILL_PUBLISH">Skill 上架审批 (SKILL_PUBLISH)</option>
+            <option value="NET_POLICY_APPROVAL">网络开通与外联放行审批 (NET_POLICY_APPROVAL)</option>
           </select>
         </div>
         <div class="form-group">
@@ -161,6 +165,7 @@
             <option value="STANDARD">模板 1 · 标准多级审批流</option>
             <option value="HIGHRISK">模板 2 · 高危 HITL 双人会签流</option>
             <option value="LITE">模板 3 · 轻量快速单签流</option>
+            <option value="NET_POLICY">模板 4 · 网络开通与外联放行两级审批流</option>
           </select>
         </div>
         <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:9px 12px;font-size:11.5px;margin-bottom:14px">
@@ -176,9 +181,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
@@ -217,12 +224,23 @@ const exceptionFlows = computed(() => {
       return rank(a) - rank(b);
     });
 });
+const globalPager = usePagination(globalFlows, { pageSize: 10 });
+const exceptionPager = usePagination(exceptionFlows, { pageSize: 10 });
+watch(query, () => exceptionPager.resetPage());
 
 function triggerLabel(ev) {
+  if (ev === "NET_POLICY_APPROVAL") return "网络开通放行";
   if (ev === "MCP_FORMAL_GRANT") return "MCP 正式授权";
   if (ev === "SKILL_PUBLISH") return "Skill 技能发布";
-  if (ev === "MCP_UPDATE") return "MCP 变更审批";
+  if (ev === "MCP_CHANGE" || ev === "MCP_UPDATE") return "MCP 变更审批";
   return "MCP 发布上架";
+}
+
+function onTriggerChange() {
+  if (newForm.triggerEvent === "NET_POLICY_APPROVAL") {
+    newForm.template = "NET_POLICY";
+    if (newForm.scopeType === "CATEGORY") setNewScopeType("ORG");
+  }
 }
 
 function setNewScopeType(st) {

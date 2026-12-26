@@ -31,7 +31,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="a in apps" :key="a.appCode">
+          <tr v-for="a in appsPager.pagedItems.value" :key="a.appCode">
             <td>
               <strong>{{ a.appName }}</strong>
               <div style="font-size:11px;color:#9ca3af"><code>{{ a.appCode }}</code> · {{ a.gateway }}</div>
@@ -70,6 +70,7 @@
           </tr>
         </tbody>
       </table>
+      <PaginationBar v-model:page="appsPager.page.value" v-model:page-size="appsPager.pageSize.value" :total="appsPager.total.value" :page-sizes="appsPager.pageSizes" />
     </div>
 
     <!-- 新增应用弹窗 -->
@@ -196,10 +197,13 @@ import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import SecretKeyField from "../components/SecretKeyField.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const router = useRouter();
 const apps = ref([]);
+const appsPager = usePagination(apps, { pageSize: 10 });
 const globalPolicy = reactive({ enabled: true, graceHours: 24 });
 const activeApp = ref(null);
 const keyModalApp = ref(null);

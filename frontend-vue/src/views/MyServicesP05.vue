@@ -46,7 +46,7 @@
       <table class="data-table">
         <thead><tr><th>{{ t('mineColService') }}</th><th>{{ t('mineColGrant') }}</th><th>{{ t('mineColToken') }}</th><th>{{ t('mineColExpire') }}</th><th>{{ t('mineColStatus') }}</th><th>{{ t('mineColAction') }}</th></tr></thead>
         <tbody>
-          <tr v-for="s in subs" :key="s.id">
+          <tr v-for="s in subsPager.pagedItems.value" :key="s.id">
             <td><strong>{{ s.mcpName }}</strong><div style="font-size:11px;color:#9ca3af">{{ s.mcpCode }}</div></td>
             <td><span class="badge" :class="s.grantType === 'FORMAL' ? 'badge-blue' : 'badge-amber'">{{ s.grantType }}</span> {{ s.appName }}</td>
             <td>
@@ -68,6 +68,9 @@
           </tr>
         </tbody>
       </table>
+      <div style="padding:0 16px 12px">
+        <PaginationBar v-model:page="subsPager.page.value" v-model:page-size="subsPager.pageSize.value" :total="subsPager.total.value" :page-sizes="subsPager.pageSizes" />
+      </div>
     </div>
 
     <div class="card" style="padding:0;overflow:hidden">
@@ -75,7 +78,7 @@
       <table class="data-table">
         <thead><tr><th>Skill 名称</th><th>Slug</th><th>目标客户端</th><th>安装路径</th><th>操作</th></tr></thead>
         <tbody>
-          <tr v-for="sk in skillInstalls" :key="sk.skillCode">
+          <tr v-for="sk in skillsPager.pagedItems.value" :key="sk.skillCode">
             <td><strong>{{ sk.nameCn }}</strong></td>
             <td><code>{{ sk.slug }}</code></td>
             <td><span class="badge badge-violet">{{ sk.targetAgent }}</span></td>
@@ -84,6 +87,9 @@
           </tr>
         </tbody>
       </table>
+      <div style="padding:0 16px 12px">
+        <PaginationBar v-model:page="skillsPager.page.value" v-model:page-size="skillsPager.pageSize.value" :total="skillsPager.total.value" :page-sizes="skillsPager.pageSizes" />
+      </div>
     </div>
 
     <div v-if="newTokenModal" class="backdrop" @click.self="newTokenModal = ''">
@@ -106,9 +112,13 @@ import { ref, reactive, onMounted } from "vue";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import SecretKeyField from "../components/SecretKeyField.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 
 const subs = ref([]);
 const skillInstalls = ref([]);
+const subsPager = usePagination(subs, { pageSize: 10 });
+const skillsPager = usePagination(skillInstalls, { pageSize: 10 });
 const newTokenModal = ref("");
 const pat = reactive({ status: "ACTIVE", patToken: "", patMasked: "", graceOldToken: null, graceOldMasked: null, graceExpireAt: null });
 const rotationPolicy = reactive({ enabled: true, graceHours: 24 });

@@ -25,7 +25,7 @@
           </aside>
           <main>
             <div class="card-grid">
-              <div v-for="s in items" :key="s.skillCode" class="skill-card" @click="openSkill(s.skillCode)">
+              <div v-for="s in pagedItems" :key="s.skillCode" class="skill-card" @click="openSkill(s.skillCode)">
                 <div style="display:flex;gap:12px;align-items:center">
                   <div class="mcp-icon" :style="{ background: s.iconBg, color: s.iconColor }">{{ s.iconText }}</div>
                   <div>
@@ -56,6 +56,7 @@
                 </div>
               </div>
             </div>
+            <PaginationBar v-model:page="page" v-model:page-size="pageSize" :total="total" :page-sizes="pageSizes" />
           </main>
         </div>
       </div>
@@ -229,9 +230,12 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 
 const router = useRouter();
 const items = ref([]);
+const { page, pageSize, pageSizes, total, pagedItems, resetPage } = usePagination(items, { pageSize: 12, pageSizes: [6, 12, 24, 48] });
 const cats = ref([]);
 const q = ref("");
 const categoryId = ref("");
@@ -288,6 +292,7 @@ async function load() {
   const [b, r] = await Promise.all([api("/api/v1/bootstrap"), api(`/api/v1/market/skills?q=${encodeURIComponent(q.value)}&categoryId=${categoryId.value}`)]);
   cats.value = b.skillCategories || [];
   items.value = r.items || [];
+  resetPage();
 }
 
 async function openSkill(code) {

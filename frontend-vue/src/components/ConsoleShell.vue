@@ -26,7 +26,7 @@
       >
         <div class="side-group-label">
           <span class="side-group-dot" :style="{ background: grp.dotColor }"></span>
-          <span>{{ t(grp.labelKey) }}</span>
+          <span>{{ grp.labelKey ? t(grp.labelKey) : grp.label }}</span>
         </div>
         <button
           v-for="m in grp.items"
@@ -38,13 +38,8 @@
         >
           <span style="display:inline-flex;align-items:center;gap:8px;min-width:0">
             <span class="side-menu-icon">{{ m.icon }}</span>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t(m.labelKey) }}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.labelKey ? t(m.labelKey) : m.label }}</span>
           </span>
-          <span
-            v-if="m.path === '/console/c04' && pendingOrders > 0"
-            class="badge badge-amber"
-            style="font-size:11px;padding:1px 6px;flex-shrink:0"
-          >{{ pendingOrders }}</span>
         </button>
       </div>
     </aside>
@@ -55,16 +50,17 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 
 const route = useRoute();
 const router = useRouter();
-const pendingOrders = ref(0);
 const userName = ref("张伟");
 const userRoles = ref(["PLATFORM_ADMIN"]);
+const userPermissions = ref([]);
+const dbConsoleGroups = ref([]);
 
 const roleNameMap = {
   PLATFORM_ADMIN: "平台超管",
@@ -76,19 +72,49 @@ const roleNameMap = {
   KEY_ADMIN: "密钥管理员",
   CONSUMER: "消费者",
 };
+const GROUP_I18N_MAP = {
+  IAM: "consoleGroupIam",
+  ASSETS: "consoleGroupAssets",
+  WORKFLOW: "consoleGroupWorkflow",
+  SECOPS: "consoleGroupSecOps",
+};
+const MENU_I18N_MAP = {
+  I01: "menuI01",
+  I02: "menuI02",
+  I03: "menuI03",
+  I04: "menuI04",
+  C01: "menuC01",
+  C02: "menuC02",
+  C03: "menuC03",
+  C05: "menuC05",
+  C06: "menuC06",
+  C07: "menuC07",
+  C08: "menuC08",
+  C09: "menuC09",
+};
+
 const roleLabels = computed(() => userRoles.value.map((r) => roleNameMap[r] || r));
 const isFullAdmin = computed(() => userRoles.value.includes("PLATFORM_ADMIN"));
 
 async function loadPending() {
   try {
     const b = await api("/api/v1/bootstrap");
-    pendingOrders.value = b?.counts?.pendingOrders || 0;
     if (b?.user?.name) userName.value = b.user.name;
     if (b?.user?.roles) userRoles.value = b.user.roles;
+    if (Array.isArray(b?.user?.permissions)) userPermissions.value = b.user.permissions;
+    if (Array.isArray(b?.consoleMenuGroups) && b.consoleMenuGroups.length) {
+      dbConsoleGroups.value = b.consoleMenuGroups;
+    }
   } catch {}
 }
 
-onMounted(loadPending);
+onMounted(() => {
+  loadPending();
+  window.addEventListener("intellihub:refresh-counts", loadPending);
+});
+onUnmounted(() => {
+  window.removeEventListener("intellihub:refresh-counts", loadPending);
+});
 watch(() => route.path, loadPending);
 
 function hasRole(allowed) {
@@ -96,17 +122,17 @@ function hasRole(allowed) {
   return userRoles.value.some((r) => allowed.includes(r));
 }
 
-const menuGroups = [
+const fallbackMenuGroups = [
   {
     id: "iam",
     labelKey: "consoleGroupIam",
     dotColor: "#38bdf8",
     items: [
-      { path: "/console/i01", exact: true, icon: "🏢", labelKey: "menuI01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
-      { path: "/console/i02", exact: true, icon: "👤", labelKey: "menuI02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
-      { path: "/console/i03", exact: true, icon: "🛡", labelKey: "menuI03", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
-      { path: "/console/i04", exact: true, icon: "🔐", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
-      { path: "/console/c01", exact: false, icon: "🧩", labelKey: "menuC01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
+      { code: "I01", path: "/console/i01", exact: true, icon: "🏢", labelKey: "menuI01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
+      { code: "I02", path: "/console/i02", exact: true, icon: "👤", labelKey: "menuI02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+      { code: "I03", path: "/console/i03", exact: true, icon: "🛡", labelKey: "menuI03", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+      { code: "I04", path: "/console/i04", exact: true, icon: "🔐", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
+      { code: "C01", path: "/console/c01", exact: false, icon: "🧩", labelKey: "menuC01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
     ],
   },
   {
@@ -114,10 +140,10 @@ const menuGroups = [
     labelKey: "consoleGroupAssets",
     dotColor: "#a78bfa",
     items: [
-      { path: "/console/c02", exact: false, icon: "⚡", labelKey: "menuC02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER"] },
-      { path: "/console/c03", exact: false, icon: "🔌", labelKey: "menuC03", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
-      { path: "/console/c08", exact: false, icon: "📦", labelKey: "menuC08", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
-      { path: "/console/c09", exact: false, icon: "🤖", labelKey: "menuC09", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+      { code: "C02", path: "/console/c02", exact: false, icon: "⚡", labelKey: "menuC02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER"] },
+      { code: "C03", path: "/console/c03", exact: false, icon: "🔌", labelKey: "menuC03", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
+      { code: "C08", path: "/console/c08", exact: false, icon: "📦", labelKey: "menuC08", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
+      { code: "C09", path: "/console/c09", exact: false, icon: "🤖", labelKey: "menuC09", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
     ],
   },
   {
@@ -125,7 +151,7 @@ const menuGroups = [
     labelKey: "consoleGroupWorkflow",
     dotColor: "#fbbf24",
     items: [
-      { path: "/console/c07", exact: false, icon: "🔄", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
+      { code: "C07", path: "/console/c07", exact: false, icon: "🔄", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
     ],
   },
   {
@@ -133,19 +159,49 @@ const menuGroups = [
     labelKey: "consoleGroupSecOps",
     dotColor: "#34d399",
     items: [
-      { path: "/console/c05", exact: false, icon: "🌐", labelKey: "menuC05", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
-      { path: "/console/c06", exact: false, icon: "📊", labelKey: "menuC06", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
+      { code: "C05", path: "/console/c05", exact: false, icon: "🌐", labelKey: "menuC05", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
+      { code: "C06", path: "/console/c06", exact: false, icon: "📊", labelKey: "menuC06", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
     ],
   },
 ];
 
+const normalizedGroups = computed(() => {
+  if (dbConsoleGroups.value.length > 0) {
+    return dbConsoleGroups.value.map((g) => ({
+      id: g.groupCode,
+      labelKey: GROUP_I18N_MAP[g.groupCode] || "",
+      label: g.groupName,
+      dotColor: g.dotColor || "#38bdf8",
+      items: (g.items || []).map((m) => ({
+        code: m.code,
+        path: m.routePath || "",
+        exact: String(m.routePath || "").startsWith("/console/i"),
+        icon: m.icon || "•",
+        labelKey: MENU_I18N_MAP[m.code] || "",
+        label: m.name,
+      })),
+    }));
+  }
+  return fallbackMenuGroups;
+});
+
+function canSeeMenu(m) {
+  if (isFullAdmin.value) return true;
+  if (userPermissions.value.length > 0 && m.code) {
+    return userPermissions.value.includes(m.code);
+  }
+  return hasRole(m.roles);
+}
+
 const visibleMenuGroups = computed(() =>
-  menuGroups
-    .map((g) => ({ ...g, items: g.items.filter((m) => hasRole(m.roles)) }))
+  normalizedGroups.value
+    .map((g) => ({ ...g, items: g.items.filter((m) => canSeeMenu(m)) }))
     .filter((g) => g.items.length > 0)
 );
 
-const totalMenuCount = menuGroups.reduce((sum, g) => sum + g.items.length, 0);
+const totalMenuCount = computed(() =>
+  normalizedGroups.value.reduce((sum, g) => sum + g.items.length, 0)
+);
 const visibleMenuCount = computed(() =>
   visibleMenuGroups.value.reduce((sum, g) => sum + g.items.length, 0)
 );

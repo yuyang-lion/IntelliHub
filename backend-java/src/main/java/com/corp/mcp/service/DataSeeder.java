@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 public class DataSeeder implements CommandLineRunner {
@@ -36,6 +37,12 @@ public class DataSeeder implements CommandLineRunner {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SysCategoryMapper sysCategoryMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private IamPermissionMenuMapper permissionMenuMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private BpmnWorkflowEngine workflowEngine;
 
     public DataSeeder(JdbcTemplate jdbcTemplate,
                       McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
@@ -94,7 +101,9 @@ public class DataSeeder implements CommandLineRunner {
         if (userMapper.selectCount(null) == 0) seedUsers();
         backfillAppKeysAndUserPats();
         if (roleMapper.selectCount(null) == 0) seedRoles();
+        ensurePermissionMenuSchemaAndSeed();
         if (sodRuleMapper.selectCount(null) == 0) seedSodRules();
+        ensureSodAndRoleNamingUpgrade();
         if (authProviderMapper.selectCount(null) == 0) seedAuthProviders();
         if (gatewayAuthConfigMapper.selectCount(null) == 0) seedGatewayAuthConfig();
         if (sessionMapper.selectCount(null) == 0) seedSessions();
@@ -235,9 +244,63 @@ public class DataSeeder implements CommandLineRunner {
             if (cnt == null || cnt == 0) {
                 jdbcTemplate.execute("INSERT INTO net_egress_rule (id, rule_name, match_type, target_pattern, protocol, allowed_ports, scope_app, source_ref, status, remark, created_by, updated_by, created_at, updated_at) VALUES " +
                         "('ER-001', '集团内网标准业务域名', 'WILDCARD_HOST', '*.corp.internal', 'HTTPS_ONLY', '443,8443', '能力交付中心 / CRM / OA', 'NET_DOMAIN', 'ENABLED', '放行集团标准内网 HTTPS 业务域名', '张伟', '张伟', '2026-12-25 10:00', '2026-12-25 10:00')," +
-                        "('ER-002', '能力交付中心后端网段', 'CIDR', '10.248.51.0/24', 'HTTPS_ONLY', '443,8443', '00601001 能力交付中心', 'NET_POLICY', 'ENABLED', '来自 C05 已审批网络策略网段', '张伟', '张伟', '2026-12-25 10:05', '2026-12-25 10:05')," +
-                        "('ER-003', '合作伙伴开放平台 API', 'EXACT_HOST', 'api.partner.com', 'HTTPS_ONLY', '443', '外部生态合作', 'MANUAL', 'ENABLED', '允许 C03 代理访问指定外部合作方 HTTPS API', '张伟', '张伟', '2026-12-25 10:10', '2026-12-25 10:10')," +
+                        "('ER-002', '能力交付中心后端网段', 'CIDR', '10.248.51.0/24', 'HTTPS_ONLY', '443,8443', '00601001 能力交付中心', 'NET_POLICY', 'ENABLED', '允许访问已审批的能力交付中心内网业务网段', '张伟', '张伟', '2026-12-25 10:05', '2026-12-25 10:05')," +
+                        "('ER-003', '合作伙伴开放平台 API', 'EXACT_HOST', 'api.partner.com', 'HTTPS_ONLY', '443', '外部生态合作', 'MANUAL', 'ENABLED', '允许代理访问指定外部合作方 HTTPS 接口', '张伟', '张伟', '2026-12-25 10:10', '2026-12-25 10:10')," +
                         "('ER-004', '浙江中台电子签章后端', 'EXACT_HOST', 'zj-seal.internal.cmcc.cn', 'HTTPS_ONLY', '443', '57101004 数字化内容运营平台', 'NET_DOMAIN', 'DISABLED', '默认停用，按需开启放行', '张伟', '张伟', '2026-12-25 10:15', '2026-12-25 10:15')");
+            }
+        } catch (Exception ignored) {}
+
+        // Additive schema migrations for net_domain & net_policy (TLS cert management + BPMN 2.0 net policy workflow)
+        List<String> alters = List.of(
+                "ALTER TABLE wf_process_def MODIFY COLUMN trigger_event VARCHAR(64) NOT NULL DEFAULT 'MCP_CREATE_PUBLISH'",
+                "ALTER TABLE net_domain ADD COLUMN cert_mode VARCHAR(32) DEFAULT 'PLATFORM_WILDCARD'",
+                "ALTER TABLE net_domain ADD COLUMN cert_pem TEXT",
+                "ALTER TABLE net_domain ADD COLUMN private_key_enc TEXT",
+                "ALTER TABLE net_domain ADD COLUMN issuer VARCHAR(200) DEFAULT ''",
+                "ALTER TABLE net_domain ADD COLUMN updated_at VARCHAR(32) DEFAULT ''",
+                "ALTER TABLE net_policy ADD COLUMN system_name VARCHAR(120) DEFAULT ''",
+                "ALTER TABLE net_policy ADD COLUMN target_pattern VARCHAR(255) DEFAULT ''",
+                "ALTER TABLE net_policy ADD COLUMN match_type VARCHAR(24) DEFAULT 'CIDR'",
+                "ALTER TABLE net_policy ADD COLUMN protocol VARCHAR(24) DEFAULT 'HTTPS_ONLY'",
+                "ALTER TABLE net_policy ADD COLUMN allowed_ports VARCHAR(64) DEFAULT '8443'",
+                "ALTER TABLE net_policy ADD COLUMN plane VARCHAR(64) DEFAULT '内网'",
+                "ALTER TABLE net_policy ADD COLUMN reason VARCHAR(500) DEFAULT ''",
+                "ALTER TABLE net_policy ADD COLUMN order_no VARCHAR(64) DEFAULT ''",
+                "ALTER TABLE net_policy ADD COLUMN egress_rule_id VARCHAR(64) DEFAULT ''",
+                "ALTER TABLE net_policy ADD COLUMN applicant_name VARCHAR(80) DEFAULT ''"
+        );
+        for (String sql : alters) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+        try {
+            jdbcTemplate.execute("UPDATE net_domain SET cert_mode = 'PLATFORM_WILDCARD', issuer = '集团统一可信 CA' WHERE id = 'DOM1' AND (cert_mode IS NULL OR cert_mode = '')");
+            jdbcTemplate.execute("UPDATE net_domain SET cert_mode = 'CUSTOM_PEM', issuer = '浙江中台自有 CA' WHERE id = 'DOM2' AND (cert_mode IS NULL OR cert_mode = '')");
+            jdbcTemplate.execute("UPDATE net_policy SET system_name = '浙江中台承载网后端', target_pattern = '10.212.18.44/32', match_type = 'CIDR', protocol = 'HTTPS_ONLY', allowed_ports = '443', plane = 'IP承载网', applicant_name = '陈工' WHERE policy_no = 'NET20261204001' AND (target_pattern IS NULL OR target_pattern = '')");
+            jdbcTemplate.execute("UPDATE net_policy SET system_name = '内网业务查询服务', target_pattern = '10.248.52.88/32', match_type = 'CIDR', protocol = 'HTTPS_ONLY', allowed_ports = '8443', plane = '内网', reason = '业务 API 封装代理需访问内网查询接口 10.248.52.88:8443', order_no = 'NP20261204005', applicant_name = '李娜' WHERE policy_no = 'NET20261204005' AND (target_pattern IS NULL OR target_pattern = '')");
+
+            // Ensure the pending seed net_policy NET20261204005 has a real BPMN 2.0 order in Process Center
+            NetPolicy pendingSeed = netPolicyMapper.selectById("NET20261204005");
+            if (pendingSeed != null && "PENDING".equalsIgnoreCase(pendingSeed.getStatus())) {
+                String ordNo = (pendingSeed.getOrderNo() != null && !pendingSeed.getOrderNo().isBlank())
+                        ? pendingSeed.getOrderNo() : "NP20261204005";
+                if (orderMapper.selectById(ordNo) == null) {
+                    McpOrder ord = new McpOrder();
+                    ord.setOrderNo(ordNo);
+                    ord.setOrderType("NET_POLICY");
+                    ord.setTitle("网络开通申请 · 内网业务查询服务 (10.248.52.88/32)");
+                    ord.setMcpCode(pendingSeed.getPolicyNo());
+                    ord.setApplicantId("u_lina");
+                    ord.setApplicantName("李娜");
+                    ord.setOrgCode("00601");
+                    ord.setReason("业务 API 封装代理需访问内网查询接口 10.248.52.88:8443");
+                    ord.setStatus("PENDING");
+                    ord.setFlowStatus("RUNNING");
+                    ord.setCreatedAt("2026-12-04 14:20");
+                    orderMapper.insert(ord);
+                    if (workflowEngine != null) {
+                        workflowEngine.startNetPolicyWorkflow(pendingSeed, ord);
+                    }
+                }
             }
         } catch (Exception ignored) {}
     }
@@ -740,6 +803,10 @@ public class DataSeeder implements CommandLineRunner {
                 "服务工具契约变更与下游影响面确认审批流", "GLOBAL", "ALL", "平台全局 · 变更",
                 "MCP_CHANGE", 1, true, "ACTIVE",
                 "机构初审 → 4步探测 → 技术安全复核 → 自动同步网关", BpmnTemplates.STANDARD_XML);
+        insertWfIfMissing("WF_GLOBAL_NET_POLICY", "wf_net_policy_global", "平台标准网络开通与外联放行审批流",
+                "外部系统网络通道与端口开通审批流，审批通过后自动加入「允许平台调用的外部系统」名单", "GLOBAL", "ALL", "平台全局 · 网络开通",
+                "NET_POLICY_APPROVAL", 1, true, "ACTIVE",
+                "运维网络核验 → 技术安全复核 → 自动加入外联允许名单", BpmnTemplates.NET_POLICY_XML);
     }
 
     private void insertWfIfMissing(String id, String key, String name, String desc,
@@ -859,18 +926,120 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedRoles() {
-        insertRole("PLATFORM_ADMIN", "平台超级管理员", "ALL", true, "全局配置、组织/账户/IdP 管理与角色授权",
-                "[\"P01\",\"P02\",\"P03\",\"P04\",\"P05\",\"C01\",\"C02\",\"C03\",\"C04\",\"C05\",\"C06\",\"C07\",\"I01\",\"I02\",\"I03\",\"I04\"]");
-        insertRole("TECH_REVIEWER", "技术/安全审核员", "ALL", true, "审核 MCP 发布/变更/上下架与精选标记",
-                "[\"P01\",\"P02\",\"P03\",\"P04\",\"C02\",\"C04\",\"C06\",\"C07\"]");
-        insertRole("ORG_ADMIN", "双平面机构管理员 (244)", "SERVICE_ORG", true, "审批本机构应用申请、管理本机构成员与审批流",
-                "[\"P01\",\"P02\",\"P03\",\"P04\",\"P05\",\"C01\",\"C04\",\"C06\",\"C07\",\"I02\"]");
-        insertRole("PROVIDER", "双平面服务提供者 (219)", "SERVICE_ORG", true, "注册/封装/变更本机构 MCP 服务与个人审批流",
-                "[\"P01\",\"P02\",\"P03\",\"P04\",\"P05\",\"C01\",\"C02\",\"C03\",\"C05\",\"C07\"]");
-        insertRole("OPS_VERIFIER", "平台运维/验证人员", "ALL", true, "网关连通性验证、域名证书与网络策略审批",
-                "[\"C04\",\"C05\",\"C06\"]");
-        insertRole("SECURITY_AUDITOR", "独立安全审计员 (只读)", "ALL", true, "独立只读查阅与导出全链路审计日志，与业务角色互斥",
-                "[\"C06\"]");
+        insertRole("PLATFORM_ADMIN", "平台超级管理员", "ALL", true, "全局配置、组织账户与全平台权限管理",
+                "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C05\",\"C06\"]");
+        insertRole("TECH_REVIEWER", "技术审核员", "ALL", true, "审核 MCP 与 Skill 发布变更、安全规范与精选推荐",
+                "[\"P01\",\"S01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C07\",\"C05\",\"C06\"]");
+        insertRole("ORG_ADMIN", "机构管理员", "SERVICE_ORG", true, "管理本机构成员、接入应用、资产与业务审批流",
+                "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C06\"]");
+        insertRole("PROVIDER", "能力提供者", "SERVICE_ORG", true, "注册、封装与维护本机构 MCP 与 Skill 能力",
+                "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\"]");
+        insertRole("OPS_VERIFIER", "运维验证员", "ALL", true, "负责连通性验证、域名证书与网络外联安全审批",
+                "[\"P01\",\"P06\",\"C08\",\"C07\",\"C05\",\"C06\"]");
+        insertRole("SECURITY_AUDITOR", "安全审计员", "ALL", true, "独立只读查阅与导出全链路审计日志，与业务角色互斥",
+                "[\"I01\",\"I03\",\"I04\",\"C06\"]");
+    }
+
+    private void ensurePermissionMenuSchemaAndSeed() {
+        try {
+            jdbcTemplate.execute("""
+                    CREATE TABLE IF NOT EXISTS `iam_permission_menu` (
+                      `perm_code` VARCHAR(32) NOT NULL,
+                      `menu_name` VARCHAR(120) NOT NULL,
+                      `group_code` VARCHAR(32) NOT NULL,
+                      `group_name` VARCHAR(120) NOT NULL,
+                      `menu_type` VARCHAR(16) NOT NULL DEFAULT 'CONSOLE',
+                      `route_path` VARCHAR(200) DEFAULT '',
+                      `icon` VARCHAR(32) DEFAULT '',
+                      `dot_color` VARCHAR(24) DEFAULT '#38bdf8',
+                      `sort_order` INT NOT NULL DEFAULT 0,
+                      `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                      `description` VARCHAR(300) DEFAULT '',
+                      PRIMARY KEY (`perm_code`),
+                      INDEX `idx_perm_menu_group_sort` (`menu_type`, `group_code`, `sort_order`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """);
+            Integer existingCnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM iam_permission_menu", Integer.class);
+            boolean wasEmpty = (existingCnt == null || existingCnt == 0);
+
+            // 1. 门户广场 (PORTAL)
+            insertPermissionMenuIfMissing("P01", "MCP 广场", "PORTAL", "门户广场", "PORTAL", "/portal/mcp", "🧭", "#60a5fa", 10, "浏览、检索、试用与订阅企业 MCP 服务（含详情与在线调试）");
+            insertPermissionMenuIfMissing("S01", "Skill 广场", "PORTAL", "门户广场", "PORTAL", "/portal/skills", "✨", "#60a5fa", 20, "浏览、审查与一键安装企业标准 AI Skill 技能");
+            insertPermissionMenuIfMissing("P04", "AI 实验场", "PORTAL", "门户广场", "PORTAL", "/portal/playground", "🧪", "#60a5fa", 30, "挂载 MCP 与 Skill 协同调试及高危工具人工确认");
+            insertPermissionMenuIfMissing("P05", "我的服务与凭证", "PORTAL", "门户广场", "PORTAL", "/portal/mine", "🔑", "#60a5fa", 40, "查看已授权服务、已装 Skill 及个人访问令牌管理");
+            insertPermissionMenuIfMissing("P06", "流程中心", "PORTAL", "门户广场", "PORTAL", "/portal/process-center", "📋", "#60a5fa", 50, "处理审批待办、已办、我发起的申请、抄送与审批委托");
+
+            // 2. 组织与身份治理 (IAM)
+            insertPermissionMenuIfMissing("I01", "企业级组织架构", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i01", "🏢", "#38bdf8", 110, "管理企业多级行政组织树与服务机构映射");
+            insertPermissionMenuIfMissing("I02", "账户与4A从账号", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i02", "👤", "#38bdf8", 120, "账户开户、编辑、角色分配、密码重置与离职/激活");
+            insertPermissionMenuIfMissing("I03", "角色与权限", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i03", "🛡", "#38bdf8", 130, "管理岗位角色、菜单可见范围及权限互斥风控规则");
+            insertPermissionMenuIfMissing("I04", "认证体系与IdP", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i04", "🔐", "#38bdf8", 140, "配置企业认证源、网关安全基线与活跃会话踢出");
+            insertPermissionMenuIfMissing("C01", "机构与应用管理", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/c01", "🧩", "#38bdf8", 150, "管理服务机构、接入应用与应用级 API Key 轮换");
+
+            // 3. AI 能力与资产中心 (ASSETS)
+            insertPermissionMenuIfMissing("C02", "MCP 服务管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c02", "⚡", "#a78bfa", 210, "MCP 服务注册、发布上架、上下架与多版本管理");
+            insertPermissionMenuIfMissing("C03", "存量 API 零代码封装", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c03", "🔌", "#a78bfa", 220, "管理外部数据源与存量接口，一键封装为标准 MCP");
+            insertPermissionMenuIfMissing("C08", "Skill 连接器管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c08", "📦", "#a78bfa", 230, "Skill 技能发布、安全扫描、上下架与版本治理");
+            insertPermissionMenuIfMissing("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", "🤖", "#a78bfa", 240, "配置大模型供应商、API Key 与实验场可用模型");
+
+            // 4. 审批与流程编排 (WORKFLOW)
+            insertPermissionMenuIfMissing("C07", "审批流程设计器", "WORKFLOW", "审批与流程编排", "CONSOLE", "/console/c07", "🔄", "#fbbf24", 310, "可视化编排发布、变更、网络开通等 BPMN 2.0 审批流");
+
+            // 5. 安全、网络与可观测 (SECOPS)
+            insertPermissionMenuIfMissing("C05", "网络与外联安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c05", "🌐", "#34d399", 410, "管理允许平台调用的外部地址、域名证书与网络开通申请");
+            insertPermissionMenuIfMissing("C06", "监控与全链路审计", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c06", "📊", "#34d399", 420, "查阅 MCP 调用监控、管理操作留痕与安全拦截审计日志");
+
+            // One-time migration of existing iam_role.permissions_json when upgrading from legacy hardcoded menu tree
+            if (wasEmpty) {
+                java.util.Map<String, String> upgradedBuiltins = java.util.Map.of(
+                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C05\",\"C06\"]",
+                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C07\",\"C05\",\"C06\"]",
+                        "ORG_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C06\"]",
+                        "PROVIDER", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\"]",
+                        "OPS_VERIFIER", "[\"P01\",\"P06\",\"C08\",\"C07\",\"C05\",\"C06\"]",
+                        "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C06\"]"
+                );
+                com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+                for (IamRole r : roleMapper.selectList(null)) {
+                    if (Boolean.TRUE.equals(r.getBuiltin()) && upgradedBuiltins.containsKey(r.getRoleCode())) {
+                        r.setPermissionsJson(upgradedBuiltins.get(r.getRoleCode()));
+                        roleMapper.updateById(r);
+                    } else if (r.getPermissionsJson() != null) {
+                        try {
+                            List<String> oldList = om.readValue(r.getPermissionsJson(), new com.fasterxml.jackson.core.type.TypeReference<>() {});
+                            java.util.LinkedHashSet<String> migrated = new java.util.LinkedHashSet<>();
+                            for (String code : oldList) {
+                                if ("C04".equals(code)) migrated.add("P06");
+                                else if ("P02".equals(code) || "P03".equals(code)) migrated.add("P01");
+                                else migrated.add(code);
+                            }
+                            r.setPermissionsJson(om.writeValueAsString(new java.util.ArrayList<>(migrated)));
+                            roleMapper.updateById(r);
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void insertPermissionMenuIfMissing(String permCode, String menuName, String groupCode, String groupName,
+                                               String menuType, String routePath, String icon, String dotColor,
+                                               int sortOrder, String description) {
+        if (permissionMenuMapper == null) return;
+        if (permissionMenuMapper.selectById(permCode) != null) return;
+        IamPermissionMenu m = new IamPermissionMenu();
+        m.setPermCode(permCode);
+        m.setMenuName(menuName);
+        m.setGroupCode(groupCode);
+        m.setGroupName(groupName);
+        m.setMenuType(menuType);
+        m.setRoutePath(routePath);
+        m.setIcon(icon);
+        m.setDotColor(dotColor);
+        m.setSortOrder(sortOrder);
+        m.setEnabled(true);
+        m.setDescription(description);
+        permissionMenuMapper.insert(m);
     }
 
     private void insertRole(String code, String name, String scope, boolean builtin, String desc, String permsJson) {
@@ -885,19 +1054,50 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedSodRules() {
-        insertSod("SOD-001", "申请与审批强分离", "同一账号不可同时提交并审批同一工单（应用/MCP发布/正式授权）", "BLOCK", true);
-        insertSod("SOD-002", "密钥管理员与研发提供者分离", "生产高敏机构分配冲突角色时触发安全告警并记录审计", "WARN", true);
-        insertSod("SOD-003", "安全审计员独立只读互斥", "安全审计员严禁兼任服务提供者或平台管理员，保障审计独立性", "BLOCK", true);
+        insertSod("SOD-001", "申请与审批强分离", "同一账号不可同时提交并审批同一工单（应用/MCP发布/正式授权/网络开通）", "WORKFLOW_SELF_APPROVAL", "[]", "[]", "BLOCK", true, true);
+        insertSod("SOD-002", "密钥管理员与能力提供者分离", "生产高敏场景下同时担任密钥管理员与能力提供者时触发安全告警并记录审计", "ROLE_CONFLICT", "[\"KEY_ADMIN\"]", "[\"PROVIDER\"]", "WARN", true, true);
+        insertSod("SOD-003", "安全审计员独立只读互斥", "安全审计员严禁兼任平台超级管理员或能力提供者，保障审计独立性", "ROLE_CONFLICT", "[\"SECURITY_AUDITOR\"]", "[\"PLATFORM_ADMIN\",\"PROVIDER\"]", "BLOCK", true, true);
     }
 
-    private void insertSod(String id, String name, String desc, String action, boolean enabled) {
+    private void insertSod(String id, String name, String desc, String ruleType, String leftJson, String rightJson,
+                           String action, boolean enabled, boolean builtin) {
         IamSodRule s = new IamSodRule();
         s.setId(id);
         s.setName(name);
         s.setDescription(desc);
+        s.setRuleType(ruleType);
+        s.setLeftRolesJson(leftJson);
+        s.setRightRolesJson(rightJson);
         s.setAction(action);
         s.setEnabled(enabled);
+        s.setBuiltin(builtin);
         sodRuleMapper.insert(s);
+    }
+
+    private void ensureSodAndRoleNamingUpgrade() {
+        List<String> ddls = List.of(
+                "ALTER TABLE iam_sod_rule ADD COLUMN rule_type VARCHAR(32) NOT NULL DEFAULT 'ROLE_CONFLICT'",
+                "ALTER TABLE iam_sod_rule ADD COLUMN left_roles_json TEXT",
+                "ALTER TABLE iam_sod_rule ADD COLUMN right_roles_json TEXT",
+                "ALTER TABLE iam_sod_rule ADD COLUMN builtin TINYINT(1) NOT NULL DEFAULT 0"
+        );
+        for (String sql : ddls) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+        try {
+            // Backfill structured conflict pairs on built-in SoD rules
+            jdbcTemplate.execute("UPDATE iam_sod_rule SET rule_type = 'WORKFLOW_SELF_APPROVAL', left_roles_json = '[]', right_roles_json = '[]', builtin = 1 WHERE id = 'SOD-001' AND (left_roles_json IS NULL OR TRIM(left_roles_json) = '')");
+            jdbcTemplate.execute("UPDATE iam_sod_rule SET rule_type = 'ROLE_CONFLICT', left_roles_json = '[\"KEY_ADMIN\"]', right_roles_json = '[\"PROVIDER\"]', builtin = 1 WHERE id = 'SOD-002' AND (left_roles_json IS NULL OR TRIM(left_roles_json) = '')");
+            jdbcTemplate.execute("UPDATE iam_sod_rule SET rule_type = 'ROLE_CONFLICT', left_roles_json = '[\"SECURITY_AUDITOR\"]', right_roles_json = '[\"PLATFORM_ADMIN\",\"PROVIDER\"]', builtin = 1 WHERE id = 'SOD-003' AND (left_roles_json IS NULL OR TRIM(left_roles_json) = '')");
+
+            // Upgrade legacy jargon role names & menu name cleanly
+            jdbcTemplate.execute("UPDATE iam_permission_menu SET menu_name = '角色与权限', description = '管理岗位角色、菜单可见范围及权限互斥风控规则' WHERE perm_code = 'I03' AND menu_name = '角色权限与SoD'");
+            jdbcTemplate.execute("UPDATE iam_role SET role_name = '机构管理员' WHERE role_code = 'ORG_ADMIN' AND role_name LIKE '%244%'");
+            jdbcTemplate.execute("UPDATE iam_role SET role_name = '能力提供者' WHERE role_code = 'PROVIDER' AND role_name LIKE '%219%'");
+            jdbcTemplate.execute("UPDATE iam_role SET role_name = '技术审核员' WHERE role_code = 'TECH_REVIEWER' AND role_name = '技术/安全审核员'");
+            jdbcTemplate.execute("UPDATE iam_role SET role_name = '运维验证员' WHERE role_code = 'OPS_VERIFIER' AND role_name = '平台运维/验证人员'");
+            jdbcTemplate.execute("UPDATE iam_role SET role_name = '安全审计员' WHERE role_code = 'SECURITY_AUDITOR' AND role_name = '独立安全审计员 (只读)'");
+        } catch (Exception ignored) {}
     }
 
     private void seedAuthProviders() {

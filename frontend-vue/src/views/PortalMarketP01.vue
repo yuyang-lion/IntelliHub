@@ -53,8 +53,9 @@
             {{ t('emptyMcp') }}
             <div style="margin-top:12px"><button class="btn btn-outline btn-sm" @click="reset">{{ t('resetFilters') }}</button></div>
           </div>
-          <div v-else class="card-grid">
-            <div v-for="m in items" :key="m.mcpCode" class="mcp-card" @click="router.push(`/portal/mcp/${m.mcpCode}`)">
+          <div v-else>
+            <div class="card-grid">
+              <div v-for="m in pagedItems" :key="m.mcpCode" class="mcp-card" @click="router.push(`/portal/mcp/${m.mcpCode}`)">
               <div style="display:flex;gap:12px;align-items:center">
                 <div class="mcp-icon" :style="{ background: m.iconBg || '#dbeafe', color: m.iconColor || '#1d4ed8' }">{{ m.iconText || 'M' }}</div>
                 <div style="min-width:0">
@@ -84,6 +85,8 @@
                 <span style="font-size:12px;color:#10b981;font-weight:500">{{ t('statusHealthy') }}</span>
               </div>
             </div>
+            </div>
+            <PaginationBar v-model:page="page" v-model:page-size="pageSize" :total="total" :page-sizes="pageSizes" />
           </div>
         </main>
       </div>
@@ -96,12 +99,15 @@ import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 
 const router = useRouter();
 const categories = ref([]);
 const apps = ref([]);
 const counts = ref({});
 const items = ref([]);
+const { page, pageSize, pageSizes, total, pagedItems, resetPage } = usePagination(items, { pageSize: 12, pageSizes: [6, 12, 24, 48] });
 const q = ref("");
 const mine = ref(false);
 const featured = ref(false);
@@ -124,6 +130,7 @@ async function load() {
   apps.value = b.apps || [];
   counts.value = b.counts || {};
   items.value = r.items || [];
+  resetPage();
 }
 
 function setCat(v) {

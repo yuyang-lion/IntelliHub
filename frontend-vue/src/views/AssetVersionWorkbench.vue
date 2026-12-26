@@ -43,7 +43,7 @@
 
           <div style="display:flex;flex-direction:column;gap:8px">
             <div
-              v-for="v in filteredVersions"
+              v-for="v in versionsPager.pagedItems.value"
               :key="v.version"
               @click="selectVersion(v)"
               style="padding:10px 12px;border-radius:10px;cursor:pointer;transition:all .15s"
@@ -72,6 +72,7 @@
               当前筛选下暂无版本记录
             </div>
           </div>
+          <PaginationBar v-model:page="versionsPager.page.value" v-model:page-size="versionsPager.pageSize.value" :total="versionsPager.total.value" :page-sizes="versionsPager.pageSizes" compact />
         </div>
 
         <!-- 右侧：选中版本详情与动态操作区 -->
@@ -257,6 +258,8 @@
 import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
+import PaginationBar from "../components/PaginationBar.vue";
+import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
 const route = useRoute();
@@ -283,6 +286,8 @@ const filteredVersions = computed(() => {
   if (filterTab.value === "OFFLINE") return versions.value.filter((v) => v.status === "OFFLINE");
   return versions.value;
 });
+const versionsPager = usePagination(filteredVersions, { pageSize: 8, pageSizes: [8, 16, 32] });
+watch(filterTab, () => versionsPager.resetPage());
 
 function statusClass(st) {
   if (st === "PUBLISHED") return "badge-green";
