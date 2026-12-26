@@ -11,6 +11,11 @@ public class IamAuthProvider {
     private String protocol;
     private String issuerUrl;
     private String clientId;
+    private String clientSecretEnc;
+    private String callbackUrl;
+    private String attrMappingJson;
+    private Boolean webLoginEnabled;
+    private Boolean builtin;
     private Boolean enabled;
     private Boolean isPrimary;
     private String lastTest;
@@ -25,6 +30,16 @@ public class IamAuthProvider {
     public void setIssuerUrl(String issuerUrl) { this.issuerUrl = issuerUrl; }
     public String getClientId() { return clientId; }
     public void setClientId(String clientId) { this.clientId = clientId; }
+    public String getClientSecretEnc() { return clientSecretEnc; }
+    public void setClientSecretEnc(String clientSecretEnc) { this.clientSecretEnc = clientSecretEnc; }
+    public String getCallbackUrl() { return callbackUrl; }
+    public void setCallbackUrl(String callbackUrl) { this.callbackUrl = callbackUrl; }
+    public String getAttrMappingJson() { return attrMappingJson; }
+    public void setAttrMappingJson(String attrMappingJson) { this.attrMappingJson = attrMappingJson; }
+    public Boolean getWebLoginEnabled() { return webLoginEnabled; }
+    public void setWebLoginEnabled(Boolean webLoginEnabled) { this.webLoginEnabled = webLoginEnabled; }
+    public Boolean getBuiltin() { return builtin; }
+    public void setBuiltin(Boolean builtin) { this.builtin = builtin; }
     public Boolean getEnabled() { return enabled; }
     public void setEnabled(Boolean enabled) { this.enabled = enabled; }
     public Boolean getIsPrimary() { return isPrimary; }

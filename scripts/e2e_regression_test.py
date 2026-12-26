@@ -345,7 +345,68 @@ def main():
     assert st_ver == 200 and "versions" in r_ver
     print("PASS: Zero-Code API sources & Multi-Version Workbench API verified")
 
-    print("\n=== ALL 15 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n=== 16. v4.2 Login & Security (SSO CRUD, Enforce-SSO + Emergency Admin, Session Self-Kick Guard) ===")
+    # Public /auth/config must expose dynamic loginMethods, sessionPolicy & enabled web ssoProviders (no secrets)
+    st_ac, r_ac = req("GET", "/api/v1/auth/config")
+    assert st_ac == 200 and "loginMethods" in r_ac and "sessionPolicy" in r_ac and isinstance(r_ac.get("ssoProviders"), list)
+    assert all("clientSecret" not in p and "clientSecretEnc" not in p for p in r_ac["ssoProviders"])
+
+    # Create custom SSO provider, verify it appears on public /auth/config, update, test, and delete
+    st_cp, r_cp = req("POST", "/api/v1/iam/providers", {
+        "name": "E2E飞书单点登录",
+        "protocol": "飞书 SSO",
+        "issuerUrl": "https://open.feishu.cn/open-apis/authen/v1",
+        "clientId": "cli_e2e_feishu",
+        "clientSecret": "sec_e2e_super_secret",
+        "webLoginEnabled": True
+    }, token=tok_zw)
+    assert st_cp == 201 and r_cp["provider"]["hasClientSecret"] is True
+    new_pid = r_cp["provider"]["id"]
+    try:
+        st_ac2, r_ac2 = req("GET", "/api/v1/auth/config")
+        assert any(p["id"] == new_pid for p in r_ac2.get("ssoProviders", [])), "New SSO must appear on /auth/config"
+        # Edit without secret -> must keep existing secret intact
+        st_up, r_up = req("PUT", f"/api/v1/iam/providers/{new_pid}", {
+            "name": "E2E飞书单点登录(已更新)",
+            "clientSecret": ""
+        }, token=tok_zw)
+        assert st_up == 200 and r_up["provider"]["hasClientSecret"] is True
+        # SSO login via new providerId succeeds
+        st_sso_l, r_sso_l = req("POST", "/api/v1/auth/login", {"loginType": "SSO", "providerId": new_pid})
+        assert st_sso_l == 200 and r_sso_l.get("sessionToken")
+        # Built-in provider cannot be deleted
+        st_del_bi, _ = req("DELETE", "/api/v1/iam/providers/idp_4a", token=tok_zw)
+        assert st_del_bi == 403
+    finally:
+        st_dp, _ = req("DELETE", f"/api/v1/iam/providers/{new_pid}", token=tok_zw)
+        assert st_dp == 200
+
+    # Test Enforce SSO Only + Emergency Admin channel enforcement (then restore enforceSsoOnly=False!)
+    st_enf, _ = req("PUT", "/api/v1/iam/auth-config", {"enforceSsoOnly": True, "sessionTtlHours": 24}, token=tok_zw)
+    assert st_enf == 200
+    try:
+        # Ordinary password login must be blocked (403)
+        st_blk, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "any"})
+        assert st_blk == 403, f"Ordinary password login must be blocked under enforceSsoOnly, got {st_blk}"
+        # Non-admin emergency login must be blocked (403)
+        st_emg_no, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "any", "emergencyAdmin": True})
+        assert st_emg_no == 403, f"Non-admin emergency login must be blocked, got {st_emg_no}"
+        # Super-admin emergency login must succeed (200)
+        st_emg_ok, r_emg_ok = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": "", "emergencyAdmin": True})
+        assert st_emg_ok == 200 and r_emg_ok.get("sessionToken"), f"Super-admin emergency login should succeed: {st_emg_ok} {r_emg_ok}"
+    finally:
+        req("PUT", "/api/v1/iam/auth-config", {"enforceSsoOnly": False}, token=tok_zw)
+
+    # Verify sessions list marks isCurrent=True and blocks self-kick (400)
+    st_cfg_i04, r_cfg_i04 = req("GET", "/api/v1/iam/auth-config", token=tok_zw)
+    assert st_cfg_i04 == 200
+    cur_sess = [s for s in r_cfg_i04.get("sessions", []) if s.get("isCurrent")]
+    assert len(cur_sess) == 1, f"Expected exactly 1 current session, got {len(cur_sess)}"
+    st_self_kick, _ = req("DELETE", f"/api/v1/iam/sessions/{cur_sess[0]['sessionId']}", token=tok_zw)
+    assert st_self_kick == 400, f"Self-kick must return 400, got {st_self_kick}"
+    print("PASS: Dynamic /auth/config, SSO CRUD, Enforce-SSO + Emergency Admin & Session Self-Kick Guard verified")
+
+    print("\n=== ALL 16 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

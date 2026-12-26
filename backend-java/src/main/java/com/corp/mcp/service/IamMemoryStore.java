@@ -1090,11 +1090,32 @@ public class IamMemoryStore {
     // ===================== Auth Providers, Gateway Config, Sessions =====================
 
     public List<Map<String, Object>> listAuthProviders() {
-        return authProviderMapper.selectList(null).stream().map(this::providerToMap).toList();
+        if (authProviderMapper == null) return List.of();
+        return authProviderMapper.selectList(null).stream()
+                .sorted((a, b) -> {
+                    int pa = Boolean.TRUE.equals(a.getIsPrimary()) ? 0 : 1;
+                    int pb = Boolean.TRUE.equals(b.getIsPrimary()) ? 0 : 1;
+                    if (pa != pb) return Integer.compare(pa, pb);
+                    return String.valueOf(a.getId()).compareTo(String.valueOf(b.getId()));
+                })
+                .map(this::providerToMap).toList();
+    }
+
+    public List<Map<String, Object>> listPublicWebSsoProviders() {
+        return listAuthProviders().stream()
+                .filter(p -> Boolean.TRUE.equals(p.get("enabled")) && Boolean.TRUE.equals(p.get("webLoginEnabled")))
+                .map(p -> {
+                    Map<String, Object> pub = new LinkedHashMap<>();
+                    pub.put("id", p.get("id"));
+                    pub.put("name", p.get("name"));
+                    pub.put("protocol", p.get("protocol"));
+                    pub.put("isPrimary", p.get("isPrimary"));
+                    return pub;
+                }).toList();
     }
 
     public IamAuthProvider findAuthProvider(String id) {
-        return authProviderMapper.selectById(id);
+        return authProviderMapper == null ? null : authProviderMapper.selectById(id);
     }
 
     public Map<String, Object> providerToMap(IamAuthProvider p) {
@@ -1102,12 +1123,99 @@ public class IamMemoryStore {
         m.put("id", p.getId());
         m.put("name", p.getName());
         m.put("protocol", p.getProtocol());
-        m.put("issuerUrl", p.getIssuerUrl());
-        m.put("clientId", p.getClientId());
+        m.put("issuerUrl", p.getIssuerUrl() != null ? p.getIssuerUrl() : "");
+        m.put("clientId", p.getClientId() != null ? p.getClientId() : "");
+        m.put("hasClientSecret", p.getClientSecretEnc() != null && !p.getClientSecretEnc().isBlank());
+        String cb = p.getCallbackUrl();
+        if ((cb == null || cb.isBlank()) && !Boolean.FALSE.equals(p.getWebLoginEnabled())) {
+            cb = "https://intellihub.corp.internal/api/v1/auth/sso/callback/" + p.getId();
+        }
+        m.put("callbackUrl", cb != null ? cb : "");
+        Map<String, Object> attr = (p.getAttrMappingJson() != null && !p.getAttrMappingJson().isBlank())
+                ? fromJsonMap(p.getAttrMappingJson()) : new LinkedHashMap<>();
+        if (attr.isEmpty()) {
+            attr.put("username", "preferred_username");
+            attr.put("name", "name");
+            attr.put("email", "email");
+            attr.put("orgCode", "dept_code");
+        }
+        m.put("attrMapping", attr);
+        m.put("webLoginEnabled", !Boolean.FALSE.equals(p.getWebLoginEnabled()));
+        m.put("builtin", Boolean.TRUE.equals(p.getBuiltin()));
         m.put("enabled", Boolean.TRUE.equals(p.getEnabled()));
         m.put("isPrimary", Boolean.TRUE.equals(p.getIsPrimary()));
-        m.put("lastTest", p.getLastTest());
+        m.put("lastTest", p.getLastTest() != null ? p.getLastTest() : "尚未测试");
         return m;
+    }
+
+    public Map<String, Object> createAuthProvider(Map<String, Object> body, CryptoService crypto) {
+        String id = "idp_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        IamAuthProvider p = new IamAuthProvider();
+        p.setId(id);
+        p.setBuiltin(false);
+        p.setEnabled(body.get("enabled") == null || Boolean.TRUE.equals(body.get("enabled")));
+        p.setIsPrimary(Boolean.TRUE.equals(body.get("isPrimary")));
+        p.setLastTest("尚未测试");
+        applyProviderFields(p, body, crypto);
+        if (Boolean.TRUE.equals(p.getIsPrimary())) clearOtherPrimaryProviders(id);
+        authProviderMapper.insert(p);
+        return providerToMap(p);
+    }
+
+    public Map<String, Object> saveAuthProvider(String id, Map<String, Object> body, CryptoService crypto) {
+        IamAuthProvider p = authProviderMapper.selectById(id);
+        if (p == null) return null;
+        applyProviderFields(p, body, crypto);
+        if (body.containsKey("enabled")) p.setEnabled(Boolean.TRUE.equals(body.get("enabled")));
+        if (body.containsKey("isPrimary")) {
+            boolean prim = Boolean.TRUE.equals(body.get("isPrimary"));
+            p.setIsPrimary(prim);
+            if (prim) clearOtherPrimaryProviders(id);
+        }
+        authProviderMapper.updateById(p);
+        return providerToMap(p);
+    }
+
+    private void clearOtherPrimaryProviders(String keepId) {
+        for (IamAuthProvider other : authProviderMapper.selectList(null)) {
+            if (!keepId.equals(other.getId()) && Boolean.TRUE.equals(other.getIsPrimary())) {
+                other.setIsPrimary(false);
+                authProviderMapper.updateById(other);
+            }
+        }
+    }
+
+    private void applyProviderFields(IamAuthProvider p, Map<String, Object> body, CryptoService crypto) {
+        if (body.get("name") != null) p.setName(String.valueOf(body.get("name")).trim());
+        if (body.get("protocol") != null) p.setProtocol(String.valueOf(body.get("protocol")).trim());
+        if (body.get("issuerUrl") != null) p.setIssuerUrl(String.valueOf(body.get("issuerUrl")).trim());
+        if (body.get("clientId") != null) p.setClientId(String.valueOf(body.get("clientId")).trim());
+        if (body.containsKey("webLoginEnabled")) {
+            p.setWebLoginEnabled(Boolean.TRUE.equals(body.get("webLoginEnabled")));
+        } else if (p.getWebLoginEnabled() == null) {
+            String proto = String.valueOf(p.getProtocol() != null ? p.getProtocol() : "").toUpperCase();
+            p.setWebLoginEnabled(!proto.contains("LDAP"));
+        }
+        if (body.get("callbackUrl") != null && !String.valueOf(body.get("callbackUrl")).isBlank()) {
+            p.setCallbackUrl(String.valueOf(body.get("callbackUrl")).trim());
+        } else if (p.getCallbackUrl() == null || p.getCallbackUrl().isBlank()) {
+            p.setCallbackUrl(Boolean.TRUE.equals(p.getWebLoginEnabled())
+                    ? "https://intellihub.corp.internal/api/v1/auth/sso/callback/" + p.getId() : "");
+        }
+        if (body.get("clientSecret") != null && !String.valueOf(body.get("clientSecret")).trim().isBlank()) {
+            String rawSec = String.valueOf(body.get("clientSecret")).trim();
+            p.setClientSecretEnc(crypto != null ? crypto.encryptSecret(rawSec) : rawSec);
+        }
+        if (body.get("attrMapping") instanceof Map<?, ?> am) {
+            p.setAttrMappingJson(toJson(am));
+        }
+    }
+
+    public boolean deleteAuthProvider(String id) {
+        IamAuthProvider p = authProviderMapper.selectById(id);
+        if (p == null) return false;
+        authProviderMapper.deleteById(id);
+        return true;
     }
 
     public void updateAuthProvider(IamAuthProvider p) {
@@ -1115,10 +1223,24 @@ public class IamMemoryStore {
     }
 
     public Map<String, Object> getGatewayAuthConfig() {
-        IamGatewayAuthConfig cfg = gatewayAuthConfigMapper.selectById("default");
+        IamGatewayAuthConfig cfg = gatewayAuthConfigMapper == null ? null : gatewayAuthConfigMapper.selectById("default");
         Map<String, Object> map = cfg == null ? new LinkedHashMap<>() : new LinkedHashMap<>(fromJsonMap(cfg.getConfigJson()));
+        map.putIfAbsent("passwordLoginEnabled", true);
+        map.putIfAbsent("smsLoginEnabled", true);
+        map.putIfAbsent("enforceSsoOnly", false);
+        map.putIfAbsent("ssoAutoProvision", true);
+        map.putIfAbsent("ssoDefaultRole", "CONSUMER");
+        map.putIfAbsent("persistentSession", true);
+        map.putIfAbsent("sessionTtlHours", 24);
+        map.putIfAbsent("jwtTtlMin", 15);
+        map.putIfAbsent("maxFailedAttempts", 5);
+        map.putIfAbsent("lockMinutes", 15);
         map.putIfAbsent("keyRotationEnabled", true);
         map.putIfAbsent("keyRotationGraceHours", 24);
+        map.putIfAbsent("requireMfaHighRisk", true);
+        map.putIfAbsent("enforcePkce", true);
+        map.putIfAbsent("defaultObo", true);
+        map.putIfAbsent("rfc9728Endpoint", "https://mcp.corp.internal/.well-known/oauth-protected-resource");
         return map;
     }
 
@@ -1132,6 +1254,17 @@ public class IamMemoryStore {
         graceHours = Math.max(0, Math.min(168, graceHours));
         current.put("keyRotationGraceHours", graceHours);
         current.put("keyRotationEnabled", Boolean.TRUE.equals(current.get("keyRotationEnabled")) && graceHours > 0);
+        int ttlHours = 24;
+        try {
+            ttlHours = Integer.parseInt(String.valueOf(current.getOrDefault("sessionTtlHours", 24)));
+        } catch (Exception ignored) {}
+        ttlHours = Math.max(1, Math.min(720, ttlHours));
+        current.put("sessionTtlHours", ttlHours);
+        int maxFail = 5;
+        try {
+            maxFail = Integer.parseInt(String.valueOf(current.getOrDefault("maxFailedAttempts", 5)));
+        } catch (Exception ignored) {}
+        current.put("maxFailedAttempts", Math.max(3, Math.min(20, maxFail)));
         IamGatewayAuthConfig cfg = new IamGatewayAuthConfig();
         cfg.setConfigKey("default");
         cfg.setConfigJson(toJson(current));
@@ -1144,19 +1277,98 @@ public class IamMemoryStore {
     }
 
     public List<Map<String, Object>> listActiveSessions() {
+        return listActiveSessions(null);
+    }
+
+    public List<Map<String, Object>> listActiveSessions(String currentJti) {
+        if (sessionMapper == null) return List.of();
+        Map<String, IamUser> userMap = new HashMap<>();
+        if (userMapper != null) {
+            for (IamUser u : userMapper.selectList(null)) userMap.put(u.getUserId(), u);
+        }
         return sessionMapper.selectList(new LambdaQueryWrapper<IamSession>().eq(IamSession::getRevoked, false))
                 .stream().map(s -> {
                     Map<String, Object> m = new LinkedHashMap<>();
+                    boolean isCur = currentJti != null && currentJti.equals(s.getSessionId());
+                    IamUser u = userMap.get(s.getUserId());
+                    String dev = s.getDevice() != null ? s.getDevice() : "";
+                    String[] parsed = classifyDevice(dev);
                     m.put("sessionId", s.getSessionId());
                     m.put("userId", s.getUserId());
                     m.put("userName", s.getUserName());
-                    m.put("loginType", s.getLoginType());
-                    m.put("ip", s.getIp());
-                    m.put("device", s.getDevice());
-                    m.put("lastActiveAt", s.getLastActiveAt());
+                    m.put("empNo", u != null && u.getEmpNo() != null ? u.getEmpNo() : "");
+                    m.put("orgName", u != null && u.getOrgName() != null ? u.getOrgName() : "");
+                    m.put("roles", u != null ? fromJsonStringList(u.getRolesJson()) : List.of());
+                    m.put("loginType", s.getLoginType() != null ? s.getLoginType() : "SSO");
+                    m.put("ip", s.getIp() != null ? s.getIp() : "127.0.0.1");
+                    m.put("device", dev);
+                    m.put("clientCategory", parsed[0]);
+                    m.put("clientDisplay", parsed[1]);
+                    m.put("lastActiveAt", s.getLastActiveAt() != null ? s.getLastActiveAt() : "");
+                    m.put("isCurrent", isCur);
                     m.put("revoked", Boolean.TRUE.equals(s.getRevoked()));
                     return m;
-                }).toList();
+                })
+                .sorted((a, b) -> {
+                    boolean ca = Boolean.TRUE.equals(a.get("isCurrent"));
+                    boolean cb = Boolean.TRUE.equals(b.get("isCurrent"));
+                    if (ca != cb) return ca ? -1 : 1;
+                    return String.valueOf(b.get("lastActiveAt")).compareTo(String.valueOf(a.get("lastActiveAt")));
+                })
+                .toList();
+    }
+
+    private String[] classifyDevice(String ua) {
+        String low = ua == null ? "" : ua.toLowerCase();
+        if (low.contains("python") || low.contains("urllib") || low.contains("curl") || low.contains("postman") || low.contains("httpclient") || low.contains("java/")) {
+            String tool = low.contains("python") || low.contains("urllib") ? "Python"
+                    : low.contains("curl") ? "curl"
+                    : low.contains("postman") ? "Postman" : "HTTP";
+            return new String[]{"API_SCRIPT", "API 客户端 · " + tool};
+        }
+        if (low.contains("cursor") || low.contains("claude") || low.contains("mcp")) {
+            return new String[]{"MCP_CLIENT", ua.isBlank() ? "MCP 客户端" : ua};
+        }
+        String browser = low.contains("edg") ? "Edge"
+                : low.contains("chrome") ? "Chrome"
+                : low.contains("firefox") ? "Firefox"
+                : low.contains("safari") ? "Safari" : "桌面浏览器";
+        String os = low.contains("mac") ? "macOS"
+                : low.contains("win") ? "Windows"
+                : low.contains("linux") ? "Linux"
+                : low.contains("iphone") || low.contains("ipad") ? "iOS"
+                : low.contains("android") ? "Android" : "";
+        return new String[]{"BROWSER", os.isBlank() ? browser : (browser + " · " + os)};
+    }
+
+    public int revokeSessionsByUserExcept(String userId, String keepJti) {
+        if (sessionMapper == null) return 0;
+        int cnt = 0;
+        List<IamSession> list = sessionMapper.selectList(
+                new LambdaQueryWrapper<IamSession>().eq(IamSession::getUserId, userId).eq(IamSession::getRevoked, false));
+        for (IamSession s : list) {
+            if (keepJti != null && keepJti.equals(s.getSessionId())) continue;
+            s.setRevoked(true);
+            sessionMapper.updateById(s);
+            cnt++;
+        }
+        return cnt;
+    }
+
+    public int cleanupScriptSessions(String keepJti) {
+        if (sessionMapper == null) return 0;
+        int cnt = 0;
+        List<IamSession> list = sessionMapper.selectList(
+                new LambdaQueryWrapper<IamSession>().eq(IamSession::getRevoked, false));
+        for (IamSession s : list) {
+            if (keepJti != null && keepJti.equals(s.getSessionId())) continue;
+            if ("API_SCRIPT".equals(classifyDevice(s.getDevice())[0])) {
+                s.setRevoked(true);
+                sessionMapper.updateById(s);
+                cnt++;
+            }
+        }
+        return cnt;
     }
 
     public void revokeSessionsByUser(String userId) {

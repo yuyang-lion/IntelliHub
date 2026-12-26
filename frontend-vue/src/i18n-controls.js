@@ -483,6 +483,26 @@ const DICT = {
   "回切至该版本": ["Rollback Here", "Откатить к версии", "この版へロールバック", "이 버전으로 롤백", "Auf Version zurückrollen"],
   "离职": ["Resign", "Уволить", "退職", "퇴직 처리", "Austritt"],
   "激活": ["Activate", "Активировать", "有効化", "활성화", "Aktivieren"],
+  // v4.2 Login & Security + Dynamic Login Page
+  "登录与安全": ["Login & Security", "Вход и безопасность", "ログインとセキュリティ", "로그인 및 보안", "Anmeldung & Sicherheit"],
+  "登录方式与单点登录": ["Login Methods & SSO", "Способы входа и SSO", "ログイン方式・SSO", "로그인 방식 및 SSO", "Anmeldung & SSO"],
+  "安全与令牌策略": ["Security & Token Policies", "Политики безопасности", "セキュリティ・トークン方針", "보안 및 토큰 정책", "Sicherheitsrichtlinien"],
+  "在线会话管理": ["Active Sessions", "Активные сессии", "アクティブセッション", "활성 세션 관리", "Aktive Sitzungen"],
+  "+ 添加单点登录": ["+ Add SSO", "+ Добавить SSO", "+ SSO を追加", "+ SSO 추가", "+ SSO hinzufügen"],
+  "保存策略更改": ["Save Policy Changes", "Сохранить политики", "ポリシーを保存", "정책 변경 저장", "Richtlinien speichern"],
+  "基础登录方式与准入控制": ["Login Methods & Access Control", "Способы входа и доступ", "基本ログイン方式と制御", "기본 로그인 방식 및 접근 제어", "Anmeldemethoden & Zugriff"],
+  "账号密码登录": ["Password Login", "Логин и пароль", "パスワードログイン", "비밀번호 로그인", "Passwort-Anmeldung"],
+  "手机短信验证码": ["SMS Verification", "SMS-код", "SMS 認証コード", "SMS 인증 코드", "SMS-Code"],
+  "手机短信验证码登录": ["SMS Verification Login", "Вход по SMS", "SMS 認証ログイン", "SMS 인증 로그인", "SMS-Anmeldung"],
+  "账号登录与会话安全": ["Account Login & Session Security", "Вход и безопасность сессий", "アカウント・セッション安全", "계정 로그인 및 세션 보안", "Login- & Sitzungssicherheit"],
+  "MCP 网关调用与密钥安全": ["MCP Gateway & Key Security", "Шлюз MCP и ключи", "MCP ゲートウェイ・鍵管理", "MCP 게이트웨이 및 키 보안", "MCP-Gateway & Schlüssel"],
+  "● 当前会话": ["● Current Session", "● Текущая сессия", "● 現在のセッション", "● 현재 세션", "● Aktuelle Sitzung"],
+  "● 活跃中": ["● Active", "● Активна", "● アクティブ", "● 활성", "● Aktiv"],
+  "受保护": ["Protected", "Защищено", "保護対象", "보호됨", "Geschützt"],
+  "强制下线": ["Revoke", "Завершить", "強制ログアウト", "강제 로그아웃", "Widerrufen"],
+  "强制下线此会话": ["Revoke Session", "Завершить сессию", "このセッションを終了", "이 세션 강제 종료", "Sitzung widerrufen"],
+  "使用企业单点登录": ["Sign in with Enterprise SSO", "Единый вход (SSO)", "企業 SSO でログイン", "기업 SSO로 로그인", "Mit Enterprise-SSO anmelden"],
+  "超级管理员应急登录通道": ["Super Admin Emergency Access", "Экстренный вход админа", "特権管理者緊急ログイン", "최고 관리자 비상 로그인", "Admin-Notfallzugang"],
 };
 
 const LANG_INDEX = { en: 0, ru: 1, ja: 2, ko: 3, de: 4 };

@@ -137,7 +137,6 @@ const fallbackMenuGroups = [
       { code: "I01", path: "/console/i01", exact: true, icon: "🏢", labelKey: "menuI01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "SECURITY_AUDITOR"] },
       { code: "I02", path: "/console/i02", exact: true, icon: "👤", labelKey: "menuI02", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
       { code: "I03", path: "/console/i03", exact: true, icon: "🛡", labelKey: "menuI03", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
-      { code: "I04", path: "/console/i04", exact: true, icon: "🔐", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
       { code: "C01", path: "/console/c01", exact: false, icon: "🧩", labelKey: "menuC01", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
     ],
   },
@@ -165,6 +164,7 @@ const fallbackMenuGroups = [
     labelKey: "consoleGroupSecOps",
     dotColor: "#34d399",
     items: [
+      { code: "I04", path: "/console/i04", exact: true, icon: "🔐", labelKey: "menuI04", roles: ["PLATFORM_ADMIN", "SECURITY_AUDITOR"] },
       { code: "C05", path: "/console/c05", exact: false, icon: "🌐", labelKey: "menuC05", roles: ["PLATFORM_ADMIN", "OPS_VERIFIER", "TECH_REVIEWER"] },
       { code: "C06", path: "/console/c06", exact: false, icon: "📊", labelKey: "menuC06", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR"] },
     ],

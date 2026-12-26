@@ -105,6 +105,7 @@ public class DataSeeder implements CommandLineRunner {
         if (sodRuleMapper.selectCount(null) == 0) seedSodRules();
         ensureSodAndRoleNamingUpgrade();
         if (authProviderMapper.selectCount(null) == 0) seedAuthProviders();
+        ensureLoginSecurityUpgrade();
         if (gatewayAuthConfigMapper.selectCount(null) == 0) seedGatewayAuthConfig();
         if (sessionMapper.selectCount(null) == 0) seedSessions();
         if (legacyApiMapper.selectCount(null) == 0) seedLegacyApis();
@@ -973,7 +974,6 @@ public class DataSeeder implements CommandLineRunner {
             insertPermissionMenuIfMissing("I01", "企业级组织架构", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i01", "🏢", "#38bdf8", 110, "管理企业多级行政组织树与服务机构映射");
             insertPermissionMenuIfMissing("I02", "账户与4A从账号", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i02", "👤", "#38bdf8", 120, "账户开户、编辑、角色分配、密码重置与离职/激活");
             insertPermissionMenuIfMissing("I03", "角色与权限", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i03", "🛡", "#38bdf8", 130, "管理岗位角色、菜单可见范围及权限互斥风控规则");
-            insertPermissionMenuIfMissing("I04", "认证体系与IdP", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/i04", "🔐", "#38bdf8", 140, "配置企业认证源、网关安全基线与活跃会话踢出");
             insertPermissionMenuIfMissing("C01", "机构与应用管理", "IAM", "组织与身份治理 (IAM)", "CONSOLE", "/console/c01", "🧩", "#38bdf8", 150, "管理服务机构、接入应用与应用级 API Key 轮换");
 
             // 3. AI 能力与资产中心 (ASSETS)
@@ -986,6 +986,7 @@ public class DataSeeder implements CommandLineRunner {
             insertPermissionMenuIfMissing("C07", "审批流程设计器", "WORKFLOW", "审批与流程编排", "CONSOLE", "/console/c07", "🔄", "#fbbf24", 310, "可视化编排发布、变更、网络开通等 BPMN 2.0 审批流");
 
             // 5. 安全、网络与可观测 (SECOPS)
+            insertPermissionMenuIfMissing("I04", "登录与安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/i04", "🔐", "#34d399", 405, "管理员工登录方式与单点登录（SSO）、账号与网关安全策略及在线会话");
             insertPermissionMenuIfMissing("C05", "网络与外联安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c05", "🌐", "#34d399", 410, "管理允许平台调用的外部地址、域名证书与网络开通申请");
             insertPermissionMenuIfMissing("C06", "监控与全链路审计", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c06", "📊", "#34d399", 420, "查阅 MCP 调用监控、管理操作留痕与安全拦截审计日志");
 
@@ -1100,19 +1101,56 @@ public class DataSeeder implements CommandLineRunner {
         } catch (Exception ignored) {}
     }
 
-    private void seedAuthProviders() {
-        insertProvider("idp_4a", "集团 4A 统一账号平台", "4A SSO + 主从同步", "https://4a.corp.internal/oauth", "mcp-platform-prod", true, true, "2026-12-04 09:00 · 正常 (22ms)");
-        insertProvider("idp_oidc", "企业 OIDC (Keycloak)", "OAuth 2.1 / OIDC", "https://sso.corp.internal/realms/mcp", "mcp-gateway-as", true, false, "2026-12-04 09:00 · 正常 (15ms)");
-        insertProvider("idp_ldap", "企业 LDAP / AD 目录", "LDAPS 组织同步", "ldaps://ad.corp.internal:636", "cn=mcp-sync,dc=corp", true, false, "今日 02:00 同步成功");
+    private void ensureLoginSecurityUpgrade() {
+        String[] alters = {
+                "ALTER TABLE iam_auth_provider ADD COLUMN client_secret_enc TEXT",
+                "ALTER TABLE iam_auth_provider ADD COLUMN callback_url VARCHAR(300) DEFAULT ''",
+                "ALTER TABLE iam_auth_provider ADD COLUMN attr_mapping_json TEXT",
+                "ALTER TABLE iam_auth_provider ADD COLUMN web_login_enabled TINYINT(1) NOT NULL DEFAULT 1",
+                "ALTER TABLE iam_auth_provider ADD COLUMN builtin TINYINT(1) NOT NULL DEFAULT 0"
+        };
+        for (String sql : alters) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+        try {
+            jdbcTemplate.execute("UPDATE iam_permission_menu SET menu_name = '登录与安全', group_code = 'SECOPS', group_name = '安全、网络与可观测', dot_color = '#34d399', sort_order = 405, description = '管理员工登录方式与单点登录（SSO）、账号与网关安全策略及在线会话' WHERE perm_code = 'I04'");
+            jdbcTemplate.execute("UPDATE iam_auth_provider SET protocol = '4A SSO' WHERE id = 'idp_4a' AND protocol LIKE '4A SSO%'");
+            jdbcTemplate.execute("UPDATE iam_auth_provider SET protocol = 'OIDC' WHERE id = 'idp_oidc' AND protocol LIKE '%OIDC%'");
+            jdbcTemplate.execute("UPDATE iam_auth_provider SET protocol = 'LDAPS' WHERE id = 'idp_ldap' AND protocol LIKE 'LDAPS%'");
+            jdbcTemplate.execute("UPDATE iam_auth_provider SET builtin = 1, web_login_enabled = 1, callback_url = 'https://intellihub.corp.internal/api/v1/auth/sso/callback/4a', attr_mapping_json = '{\"username\":\"account_4a\",\"name\":\"display_name\",\"email\":\"email\",\"orgCode\":\"dept_code\"}' WHERE id = 'idp_4a' AND (callback_url IS NULL OR callback_url = '')");
+            jdbcTemplate.execute("UPDATE iam_auth_provider SET builtin = 1, web_login_enabled = 1, callback_url = 'https://intellihub.corp.internal/api/v1/auth/sso/callback/oidc', attr_mapping_json = '{\"username\":\"preferred_username\",\"name\":\"name\",\"email\":\"email\",\"orgCode\":\"dept_code\"}' WHERE id = 'idp_oidc' AND (callback_url IS NULL OR callback_url = '')");
+            jdbcTemplate.execute("UPDATE iam_auth_provider SET builtin = 1, web_login_enabled = 0, callback_url = '', attr_mapping_json = '{\"username\":\"sAMAccountName\",\"name\":\"cn\",\"email\":\"mail\",\"orgCode\":\"departmentNumber\"}' WHERE id = 'idp_ldap' AND builtin = 0");
+        } catch (Exception ignored) {}
     }
 
-    private void insertProvider(String id, String name, String proto, String issuer, String cid, boolean enabled, boolean primary, String lastTest) {
+    private void seedAuthProviders() {
+        insertProvider("idp_4a", "集团 4A 统一账号平台", "4A SSO", "https://4a.corp.internal/oauth", "mcp-platform-prod",
+                "https://intellihub.corp.internal/api/v1/auth/sso/callback/4a",
+                "{\"username\":\"account_4a\",\"name\":\"display_name\",\"email\":\"email\",\"orgCode\":\"dept_code\"}",
+                true, true, true, true, "2026-12-04 09:00 · 正常 (22ms)");
+        insertProvider("idp_oidc", "企业 OIDC (Keycloak)", "OIDC", "https://sso.corp.internal/realms/mcp", "mcp-gateway-as",
+                "https://intellihub.corp.internal/api/v1/auth/sso/callback/oidc",
+                "{\"username\":\"preferred_username\",\"name\":\"name\",\"email\":\"email\",\"orgCode\":\"dept_code\"}",
+                true, true, true, false, "2026-12-04 09:00 · 正常 (15ms)");
+        insertProvider("idp_ldap", "企业 LDAP / AD 目录", "LDAPS", "ldaps://ad.corp.internal:636", "cn=mcp-sync,dc=corp",
+                "",
+                "{\"username\":\"sAMAccountName\",\"name\":\"cn\",\"email\":\"mail\",\"orgCode\":\"departmentNumber\"}",
+                false, true, true, false, "今日 02:00 同步成功");
+    }
+
+    private void insertProvider(String id, String name, String proto, String issuer, String cid,
+                                String callbackUrl, String attrMappingJson,
+                                boolean webLoginEnabled, boolean builtin, boolean enabled, boolean primary, String lastTest) {
         IamAuthProvider p = new IamAuthProvider();
         p.setId(id);
         p.setName(name);
         p.setProtocol(proto);
         p.setIssuerUrl(issuer);
         p.setClientId(cid);
+        p.setCallbackUrl(callbackUrl);
+        p.setAttrMappingJson(attrMappingJson);
+        p.setWebLoginEnabled(webLoginEnabled);
+        p.setBuiltin(builtin);
         p.setEnabled(enabled);
         p.setIsPrimary(primary);
         p.setLastTest(lastTest);

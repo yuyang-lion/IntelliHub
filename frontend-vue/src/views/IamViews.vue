@@ -208,65 +208,9 @@
       <ConsoleRolesI03 />
     </template>
 
-    <!-- I04 认证体系与 IdP -->
+    <!-- I04 登录与安全 -->
     <template v-else>
-      <h2 style="font-size:20px;margin-bottom:18px">企业认证体系（IdP / OAuth 2.1）与活跃会话管控</h2>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px">
-        <div v-for="p in providers" :key="p.id" class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <strong>{{ p.name }}</strong>
-            <span class="badge" :class="p.enabled ? 'badge-green' : 'badge-gray'">{{ p.enabled ? '已启用' : '已停用' }}</span>
-          </div>
-          <div style="font-size:12px;color:#6b7280;margin-bottom:8px">{{ p.protocol }} · {{ p.lastTest }}</div>
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-outline btn-sm" @click="idpAct(p.id, 'test')">⚡ 测试连通</button>
-            <button class="btn btn-secondary btn-sm" @click="idpAct(p.id, 'toggle')">{{ p.enabled ? '停用' : '启用' }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom:18px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <h3 style="font-size:15px">MCP 网关 OAuth 2.1 与全局安全基线</h3>
-          <button class="btn btn-primary btn-sm" @click="saveAuthCfg">保存并热更新基线</button>
-        </div>
-        <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:10px">
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">RFC 9728 Protected Resource Metadata</label><input v-model="authCfg.rfc9728Endpoint" class="form-input" /></div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">JWT 令牌有效期 (分钟)</label><input v-model.number="authCfg.jwtTtlMin" type="number" class="form-input" /></div>
-          <div class="form-group" style="margin-bottom:0"><label class="form-label">密码连续失败锁定次数</label><input v-model.number="authCfg.maxFailedAttempts" type="number" class="form-input" /></div>
-        </div>
-        <div style="display:grid;grid-template-columns:1.2fr 1.8fr;gap:12px;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;align-items:center">
-          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#1e3a8a;cursor:pointer">
-            <input type="checkbox" v-model="authCfg.keyRotationEnabled" />
-            启用 MCP 密钥轮换双活过渡期（P05 联动）
-          </label>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px">
-            <span style="color:#4b5563">双活过渡窗口：</span>
-            <input v-model.number="authCfg.keyRotationGraceHours" type="number" min="0" max="168" :disabled="!authCfg.keyRotationEnabled" class="form-input" style="width:84px;padding:4px 8px" />
-            <span style="color:#6b7280">小时（0 表示立即失效，最大 168h）</span>
-            <button v-for="h in [12, 24, 48, 72]" :key="h" type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" @click="authCfg.keyRotationEnabled = true; authCfg.keyRotationGraceHours = h">{{ h }}h</button>
-          </div>
-        </div>
-        <div style="display:flex;gap:20px;font-size:12.5px;padding-top:6px;flex-wrap:wrap">
-          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" v-model="authCfg.enforcePkce" /> 强制 OAuth 2.1 PKCE (S256)</label>
-          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" v-model="authCfg.defaultObo" /> 默认启用 OBO 令牌隔离</label>
-          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" v-model="authCfg.requireMfaHighRisk" /> 高危工具强制 MFA/HITL 二次确认</label>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="font-size:15px;margin-bottom:12px">全站活跃会话列表（强制踢出即时吊销）</h3>
-        <table class="data-table">
-          <thead><tr><th>会话 ID</th><th>用户</th><th>认证方式</th><th>IP / 设备</th><th>活跃状态</th><th>操作</th></tr></thead>
-          <tbody>
-            <tr v-for="s in sessionsPager.pagedItems.value" :key="s.sessionId">
-              <td><code>{{ s.sessionId }}</code></td><td><strong>{{ s.userName }}</strong></td><td>{{ s.loginType }}</td><td>{{ s.ip }} · {{ s.device }}</td><td>{{ s.lastActiveAt }}</td>
-              <td><button class="btn-link danger" @click="kickSession(s.sessionId)">强制踢出</button></td>
-            </tr>
-          </tbody>
-        </table>
-        <PaginationBar v-model:page="sessionsPager.page.value" v-model:page-size="sessionsPager.pageSize.value" :total="sessionsPager.total.value" :page-sizes="sessionsPager.pageSizes" />
-      </div>
+      <ConsoleLoginSecurityI04 />
     </template>
 
     <!-- 共享弹窗 1：新建账户 / 4A 开户（I01 & I02 共用） -->
@@ -408,6 +352,7 @@ import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import ConsoleRolesI03 from "./ConsoleRolesI03.vue";
+import ConsoleLoginSecurityI04 from "./ConsoleLoginSecurityI04.vue";
 import PaginationBar from "../components/PaginationBar.vue";
 import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
