@@ -21,32 +21,32 @@
 
 ---
 
-**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, and distribution platform for **MCP (Model Context Protocol)** tools and **AI Skills (`SKILL.md`)**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0, and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
+**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, SSRF egress firewall, and distribution platform for **MCP (Model Context Protocol)** tools and **AI Skills (`SKILL.md`)**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (32 tables), and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
 
-## Key Capabilities
+## Key Capabilities (v4.1)
 
-- **Zero-Trust MCP Gateway & Publish Hard-Lock**: Streamable HTTP / SSE & JSON-RPC 2.0 with OAuth 2.1 + OBO isolation, Context Narrowing, **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` marketplace/gateway enforcement.
-- **Dynamic Categories & Bi-Directional App Governance**: Manage `sys_category` live across `C02`/`C08`, inspect provided/subscribed MCPs per app in `C01`, filter by app in `P01`, and install `SKILL.md` bundles in 1 click (**CLI / IDE JSON / Git / Zip**).
-- **2-Layer BPMN 2.0 Governance & Unified Process Center**: Streamlined `CATEGORY > ORG > GLOBAL` routing with built-in route simulator (`C07`), unified inbox (`P06`, merged with `C04` 4-step gateway probe), and SoD enforcement.
-- **Dual-Engine AI Playground + HITL**: Mount up to 3 Skills and 5 Remote MCPs together across AES-256 encrypted LLM providers (`C09`), with mandatory **Human-in-the-Loop** approval for high-risk actions.
-- **Enterprise IAM & 3-Tab Full-Stack Audit Center**: Real-time DB org member counts (`I01`/`I02`), strict JWT Bearer filter (`AuthSessionFilter`), append-only `sys_audit_log` with recursive secret masking, **Before/After JSON Diff drawer**, and CSV/JSON export (`C06`).
-- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **22 JUnit 5 unit tests + 12 E2E suites**.
+- **Zero-Trust MCP Gateway & Layered Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 with enterprise App API Keys (`app_live_*`), Personal Access Tokens (`ih_pat_*`), **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` enforcement.
+- **Network & Outbound Egress Security (SSRF Protection)**: Built-in `OutboundUrlGuard` with 4 non-bypassable SSRF baselines, Default-Safe / Allowlist-Only modes, Enforce vs. Dry-Run switching, live URL tester, domain & HTTPS certificate registry, and BPMN-approved network access requests.
+- **Zero-Code API-to-MCP Engine & Multi-Version Workbench**: Import OpenAPI / manual HTTP / gateway APIs with AES-256 encrypted upstream credentials and real HTTP proxy forwarding under `/mcp/v1/{mcpCode}`; unified `asset_version` workbench for atomic BPMN upgrades and 1-click rollback across MCPs & Skills.
+- **Dynamic RBAC, Structured SoD & Org-Tree Member Picker**: DB-driven dynamic permission menus (`iam_permission_menu`), redesigned Roles & Permissions workspace with a dual-pane org-tree multi-select picker (live SoD conflict blocking & department select-all), structured SoD rules (`BLOCK` / `WARN`), and Active/Resigned lifecycle governance.
+- **Enterprise Table UX & 3-Tab Full-Stack Audit**: Unified pagination across all 23 tables plus global column pinning (left/right freeze), drag-to-resize column widths, `⚙ Column Settings` persistence; append-only `sys_audit_log` with recursive secret masking, **Before/After JSON Diff drawer**, and CSV/JSON export.
+- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **40 JUnit 5 unit tests + 12 E2E suites**.
 
 ## Full-Stack System Architecture
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.0 Full-Stack Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Full-Stack Architecture" width="100%" />
   </a>
 </p>
 
-## Documentation & Interactive Assets (v4.0)
+## Documentation & Interactive Assets (v4.1)
 
 | Asset | Description | Link |
 | :--- | :--- | :--- |
 | **Official Website (6 Languages)** | GitHub Pages product homepage | <https://yuyang-lion.github.io/IntelliHub/> |
-| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (28 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
-| **Product User Manual (v4.0)** | End-to-end Portal/Console guides & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
+| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (32 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
+| **Product User Manual** | End-to-end Portal/Console guides & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## Quick Start
 

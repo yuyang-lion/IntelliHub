@@ -10,6 +10,7 @@
 
 [Веб-сайт](https://yuyang-lion.github.io/IntelliHub/) · [Интерактивная архитектура](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [Руководство](./docs/intellihub_user_manual.md)
 
+[![CI](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)
 [![Spring Boot 3](https://img.shields.io/badge/Backend-Spring_Boot_3_+_Java_17-6db33f.svg)](./backend-java)
@@ -20,21 +21,21 @@
 
 ---
 
-**IntelliHub (智枢)** — корпоративная платформа единого реестра, Zero-Trust шлюза, оркестрации согласований BPMN 2.0 и дистрибуции **MCP (Model Context Protocol)** и **AI Skill (`SKILL.md`)**. Построена на Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 и `bpmn-js` с поставкой на одном порту (`8080`).
+**IntelliHub (智枢)** — корпоративная платформа единого реестра, Zero-Trust шлюза, защиты от SSRF, оркестрации согласований BPMN 2.0 и дистрибуции **MCP (Model Context Protocol)** и **AI Skill (`SKILL.md`)**. Построена на Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (32 таблицы) и `bpmn-js` с поставкой на одном порту (`8080`).
 
-## Ключевые возможности
+## Ключевые возможности (v4.1)
 
-- **Zero-Trust MCP Шлюз и строгий контроль публикации**: Streamable HTTP / SSE и JSON-RPC 2.0, OAuth 2.1 + OBO, **24-часовая ротация ключей** и жёсткая проверка `PUBLISHED && LISTED`.
-- **Динамические категории и каталог Skill (`SKILL.md`)**: управление `sys_category`, двусторонний обзор приложений↔MCP (`C01`), сканирование AST и установка в 1 клик (**CLI / IDE JSON / Git / Zip**).
-- **2-уровневый BPMN 2.0 и Центр процессов (`P06`)**: маршрутизация `CATEGORY > ORG > GLOBAL` со встроенным симулятором (`C07`), объединённый центр согласований (`P06` + 4-шаговая проверка шлюза из `C04`) и контроль SoD.
-- **AI Полигон + HITL**: совместный запуск до 3 Skills и 5 Remote MCP с LLM-провайдерами (AES-256, `C09`) и подтверждением опасных действий (Human-in-the-Loop).
-- **Корпоративный IAM и 3-вкладочный центр аудита (`C06`)**: реальный подсчёт сотрудников в оргструктуре (`I01`/`I02`), строгий JWT Bearer, `sys_audit_log` с рекурсивным маскированием, **Diff до/после** и экспорт CSV/JSON; 6 языков (`APP_DEFAULT_LOCALE=auto`), **22 Unit + 12 E2E**.
+- **Zero-Trust MCP Шлюз и двухуровневые ключи**: Streamable HTTP / SSE и JSON-RPC 2.0, корпоративные ключи приложений (`app_live_*`), персональные PAT (`ih_pat_*`), 24-часовая ротация и жёсткая проверка `PUBLISHED && LISTED`.
+- **Сетевая безопасность и защита от SSRF**: движок `OutboundUrlGuard` с 4 нерушимыми правилами SSRF, режимы Default-Safe / Allowlist-Only, блокировка или аудит (Dry-Run), симулятор URL, реестр доменов/HTTPS-сертификатов и сетевые заявки через BPMN 2.0.
+- **No-Code API-в-MCP и единый центр версий**: импорт OpenAPI / ручных HTTP / шлюзовых API с шифрованием учётных данных AES-256 и реальным прокси `/mcp/v1/{mcpCode}`; единое управление версиями MCP и Skill с переключением через BPMN и откатом в 1 клик.
+- **Динамический RBAC, структурированный SoD и дерево оргструктуры**: меню прав из БД (`iam_permission_menu`), двухпанельный выбор участников по дереву подразделений с проверкой конфликтов SoD в реальном времени, единая пагинация, закрепление столбцов и изменение их ширины перетаскиванием во всех таблицах.
+- **3-вкладочный аудит и 6 языков**: `sys_audit_log` с рекурсивным маскированием, **Diff до/после**, экспорт CSV/JSON, автоопределение 6 языков (`APP_DEFAULT_LOCALE=auto`), **40 Unit + 12 E2E** тестов.
 
 ## Быстрый старт
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.0 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Architecture" width="100%" />
   </a>
 </p>
 

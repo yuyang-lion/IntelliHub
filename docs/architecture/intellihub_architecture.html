@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IntelliHub 智枢 v4.0 · 全栈动态交互式系统架构图</title>
+  <title>IntelliHub 智枢 v4.1 · 全栈动态交互式系统架构图</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -188,9 +188,9 @@
           <div class="logo">枢</div>
           <div>
             <div class="title-row">
-              <h1>IntelliHub · 智枢 v4.0 全栈动态交互架构图</h1>
+              <h1>IntelliHub · 智枢 v4.1 全栈动态交互架构图</h1>
               <span class="pill">Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 22 Unit + 12 E2E PASS</span>
+              <span class="pill pill-ok">CI · 40 Unit + 12 E2E PASS</span>
             </div>
             <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 6 条动态业务链路实时观察光点流转</p>
           </div>
@@ -200,7 +200,7 @@
             <div class="metric"><div class="metric-val">5</div><div class="metric-lbl">系统分层</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--cyan)">27</div><div class="metric-lbl">真实节点</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">全栈语种</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--success)">28</div><div class="metric-lbl">MySQL 表</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--success)">32</div><div class="metric-lbl">MySQL 表</div></div>
           </div>
           <button id="themeBtn" class="btn" title="切换浅色/深色主题">🌓 主题</button>
           <a href="../index.html" class="btn">← 返回官网</a>
@@ -273,7 +273,7 @@
       { id: "t2", code: "02", name: "前端呈现层 · Vue 3 + Vite 6 + bpmn-js + 6 语言自动探测", accent: "#0891b2" },
       { id: "t3", code: "03", name: "统一接入、审计拦截与零信任安全网关 · Spring Boot (:8080)", accent: "#1677ff" },
       { id: "t4", code: "04", name: "核心业务控制器与领域治理引擎 · Java 17", accent: "#7c3aed" },
-      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 28 张表) & 单端口交付", accent: "#10b981" },
+      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 32 张表) & 单端口交付", accent: "#10b981" },
     ];
 
     const NODES = [
@@ -289,9 +289,9 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "上游 MCP / LLM / Webhook", sub: "业务 API · 多模型 · 通知",
         summary: "承载上游真实 REST/MCP 服务、多供应商大模型（DashScope/DeepSeek/GLM/Kimi/OpenAI 兼容）及审批催办 Webhook。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/ModelConfigController.java"], specs: ["REST Proxy", "OpenAI-Compatible", "Webhook Alert"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "22 单测 · 12 E2E · i18n 校验",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含后端 42×6 properties）、Compose 校验、22 项 Maven 单测与 12 套件 E2E 回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "22 JUnit + 12 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "40 单测 · 12 E2E · i18n 校验",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含后端 42×6 properties）、Compose 校验、40 项 Maven 单测与 12 套件 E2E 回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "40 JUnit + 12 E2E"] },
 
       { id: "portal", tier: "t2", icon: "🏪", title: "门户广场 (P01–P05)", sub: "应用筛选 · 上架硬锁 · 凭证",
         summary: "提供 MCP 服务动态分类与归属应用双维度检索、自助试用、正式授权申请、24h 双活密钥轮换，全栈强锁仅 PUBLISHED && LISTED 可见可调。",
@@ -401,9 +401,9 @@
       ] },
       { id: "ci", label: "🚀 单端口 CI/CD (22+12)", color: "#10b981", steps: [
         { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 103×6 / 307×5、官网 53×6 及后端 42×6 全栈对齐" },
-        { from: "ci", to: "audit_svc", text: "2. Maven 执行 22 项 JUnit 5 单测（IAM 实数、审计脱敏、2 层审批、安全过滤）" },
+        { from: "ci", to: "audit_svc", text: "2. Maven 执行 40 项 JUnit 5 单测（IAM/RBAC/SoD、SSRF 外联防护、审计脱敏、2 层审批、安全过滤）" },
         { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.0.0.jar" },
-        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（28 张表），12 套件 E2E 全链路回归验收" },
+        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（32 张表），12 套件 E2E 全链路回归验收" },
       ] },
     ];
 
@@ -563,8 +563,8 @@
       if (!activeFlowId) {
         cards.forEach((c) => c.classList.remove("node-active", "node-in-flow", "node-dim"));
         document.getElementById("stepBadge").textContent = "总览模式";
-        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.0 全部 5 层架构与 27 个核心组件；点击任意节点查看详情，或选择上方 6 条链路播放动画。";
-        document.getElementById("stepCounter").textContent = "27 Nodes · 28 Tables";
+        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.1 全部 5 层架构与 27 个核心组件；点击任意节点查看详情，或选择上方 6 条链路播放动画。";
+        document.getElementById("stepCounter").textContent = "27 Nodes · 32 Tables";
         timelineBox.style.display = "none";
         drawEdges();
         return;

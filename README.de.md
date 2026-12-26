@@ -10,6 +10,7 @@
 
 [Website](https://yuyang-lion.github.io/IntelliHub/) · [Interaktive Architektur](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [Benutzerhandbuch](./docs/intellihub_user_manual.md)
 
+[![CI](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)
 [![Spring Boot 3](https://img.shields.io/badge/Backend-Spring_Boot_3_+_Java_17-6db33f.svg)](./backend-java)
@@ -20,21 +21,21 @@
 
 ---
 
-**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools und **AI-Skills (`SKILL.md`)**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
+**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools und **AI-Skills (`SKILL.md`)**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (32 Tabellen) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
 
-## Kernfunktionen
+## Kernfunktionen (v4.1)
 
-- **Zero-Trust MCP-Gateway & Publish-Sperre**: Streamable HTTP / SSE & JSON-RPC 2.0 mit OAuth 2.1 + OBO, **24h-Dual-Key-Rotation** und strikter `PUBLISHED && LISTED`-Freigabeprüfung.
-- **Dynamische Kategorien & Skill-Hub (`SKILL.md`)**: Live-Verwaltung über `sys_category`, bidirektionale App↔MCP-Ansicht (`C01`), AST-Scans sowie 1-Klick-Installation (**CLI / IDE JSON / Git / Zip**).
-- **2-Stufen-BPMN-2.0 & Prozesszentrum (`P06`)**: `CATEGORY > ORG > GLOBAL`-Routing mit Simulator (`C07`), zusammengeführte Inbox (`P06` inkl. 4-Stufen-Gateway-Probe aus `C04`) und SoD-Prüfung.
-- **Dual-Engine AI-Playground + HITL**: Bis zu 3 Skills und 5 Remote-MCPs gemeinsam mit AES-256-verschlüsselten LLM-Anbietern (`C09`) testen – inklusive Human-in-the-Loop-Freigabe.
-- **Enterprise-IAM & 3-Tab-Audit-Center (`C06`)**: Live-DB-Organisationszählung (`I01`/`I02`), strikter JWT-Filter, rekursive Maskierung, **Before/After-Diff-Drawer** und CSV/JSON-Export; 6 Sprachen (`APP_DEFAULT_LOCALE=auto`), **22 Unit + 12 E2E** grün.
+- **Zero-Trust MCP-Gateway & Stufen-Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 mit App-API-Keys (`app_live_*`), persönlichen PATs (`ih_pat_*`), 24h-Dual-Key-Rotation und strikter `PUBLISHED && LISTED`-Freigabeprüfung.
+- **Netzwerk- & Outbound-SSRF-Schutz**: `OutboundUrlGuard` mit 4 nicht umgehbaren SSRF-Baselines, Default-Safe / Allowlist-Only-Richtlinien, Block- vs. Dry-Run-Modus, Live-URL-Tester, Domain-/HTTPS-Zertifikatsverwaltung und BPMN-2.0-genehmigten Netzwerkanträgen.
+- **No-Code API-zu-MCP & Multi-Version-Workbench**: OpenAPI-, manuelle HTTP- und Gateway-APIs mit AES-256-verschlüsselten Zugangsdaten als echte HTTP-Proxys unter `/mcp/v1/{mcpCode}`; einheitliche Versionsverwaltung mit BPMN-Umschaltung und 1-Klick-Rollback für MCPs & Skills.
+- **Dynamisches RBAC, strukturiertes SoD & Org-Baum-Auswahl**: DB-gesteuerte Berechtigungsmenüs (`iam_permission_menu`), zweispaltige Org-Baum-Mehrfachauswahl mit Live-SoD-Konfliktprüfung, globale Tabellen-Pagination, Spalten-Pinning (links/rechts) und Drag-to-Resize-Spaltenbreiten.
+- **3-Tab-Audit-Center & 6-Sprachen-Auto-Erkennung**: Rekursive Maskierung, **Before/After-Diff-Drawer**, CSV/JSON-Export, `APP_DEFAULT_LOCALE=auto` über 6 Sprachen und **40 JUnit-5-Tests + 12 E2E-Suites**.
 
 ## Schnellstart
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.0 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Architecture" width="100%" />
   </a>
 </p>
 

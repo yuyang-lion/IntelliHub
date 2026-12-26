@@ -10,6 +10,7 @@
 
 [公式サイト](https://yuyang-lion.github.io/IntelliHub/) · [動的アーキテクチャ図](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [利用マニュアル](./docs/intellihub_user_manual.md)
 
+[![CI](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)
 [![Spring Boot 3](https://img.shields.io/badge/Backend-Spring_Boot_3_+_Java_17-6db33f.svg)](./backend-java)
@@ -20,21 +21,21 @@
 
 ---
 
-**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）** ツールおよび **AI Skill（`SKILL.md`）** を統合管理するゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
+**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）** ツールおよび **AI Skill（`SKILL.md`）** を統合管理するゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（32テーブル）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
 
-## 主な機能
+## 主な機能（v4.1）
 
-- **ゼロトラスト MCP ゲートウェイ & 公開ハードロック**：Streamable HTTP / SSE・JSON-RPC 2.0、OAuth 2.1 + OBO 分離、**24時間デュアルアクティブ鍵ローテーション**、`PUBLISHED && LISTED` 厳格制御を標準搭載。
-- **動的カテゴリ & Skill 段階的配布（`SKILL.md`）**：`sys_category` 動的管理、`C01` アプリ↔MCP 双方向可視化、AST スキャン、**CLI / IDE JSON / Git / Zip** ワンクリック導入。
-- **2層 BPMN 2.0 承認 & 統合プロセスセンター（`P06`）**：`CATEGORY > ORG > GLOBAL` ルーティングとシミュレーター（`C07`）、旧 `C04` 4段階ゲートウェイ検証を統合した `P06`、職務分掌（SoD）強制。
-- **AI デュアルエンジン・プレイグラウンド + HITL**：Skill と Remote MCP を同時マウントし、AES-256 暗号化 LLM（`C09`）と連携。高リスク操作は人的確認（HITL）を強制。
-- **企業 IAM & 3タブ全経路監査センター（`C06`）**：DB 実数集計の組織ツリー（`I01`/`I02`）、厳格な JWT 認証、再帰マスキング＋**Before/After Diff ドロワー**、CSV/JSON エクスポート。6言語自動検出（`APP_DEFAULT_LOCALE=auto`）、**22単体 + 12 E2E** 検証済み。
+- **ゼロトラスト MCP ゲートウェイ & 階層型クレデンシャル**：Streamable HTTP / SSE・JSON-RPC 2.0、アプリ API Key（`app_live_*`）＋個人 PAT（`ih_pat_*`）の二層認証、24時間鍵ローテーション、`PUBLISHED && LISTED` 厳格制御を標準搭載。
+- **ネットワーク & 外部接続セキュリティ（SSRF 対策）**：`OutboundUrlGuard` による4つの必須ベースライン、安全デフォルト／許可リスト限定モード、即時遮断／ドライラン切替、URL 疎通シミュレーター、ドメイン・HTTPS 証明書管理、BPMN 2.0 承認付きネットワーク開通申請を提供。
+- **既存 API ノーコード MCP 化 & 統合マルチバージョン管理**：OpenAPI／手動 HTTP／ゲートウェイ同期を AES-256 暗号化認証付きで `/mcp/v1/{mcpCode}` へ実プロキシ変換。MCP・Skill 共通の監査メタデータ、BPMN 承認切替、ワンクリック・ロールバックに対応。
+- **動的 RBAC・構造化 SoD・組織ツリー一括メンバー選択**：DB 駆動の動的権限メニュー（`iam_permission_menu`）、2ペイン組織ツリー一括ピッカー（部門一括選択＋SoD 競合の即時遮断表示）、構造化 SoD ルール、全テーブル共通ページネーション・列固定・列幅ドラッグ調整を実装。
+- **3タブ全経路監査 & 6言語自動検出**：再帰マスキング＋**Before/After Diff ドロワー**、CSV/JSON エクスポート、6言語自動検出（`APP_DEFAULT_LOCALE=auto`）、**40単体テスト + 12 E2E** 検証済み。
 
 ## クイックスタート
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.0 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Architecture" width="100%" />
   </a>
 </p>
 
