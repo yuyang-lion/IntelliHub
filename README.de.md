@@ -29,7 +29,7 @@
 - **Netzwerk- & Outbound-SSRF-Schutz**: `OutboundUrlGuard` mit 4 nicht umgehbaren SSRF-Baselines, Default-Safe / Allowlist-Only-Richtlinien, Block- vs. Dry-Run-Modus, Live-URL-Tester, Domain-/HTTPS-Zertifikatsverwaltung und BPMN-2.0-genehmigten Netzwerkanträgen.
 - **No-Code API-zu-MCP & Multi-Version-Workbench**: OpenAPI-, manuelle HTTP- und Gateway-APIs mit AES-256-verschlüsselten Zugangsdaten als echte HTTP-Proxys unter `/mcp/v1/{mcpCode}`; einheitliche Versionsverwaltung mit BPMN-Umschaltung und 1-Klick-Rollback für MCPs & Skills.
 - **Dynamisches RBAC, strukturiertes SoD & Org-Baum-Auswahl**: DB-gesteuerte Berechtigungsmenüs (`iam_permission_menu`), zweispaltige Org-Baum-Mehrfachauswahl mit Live-SoD-Konfliktprüfung, globale Tabellen-Pagination, Spalten-Pinning (links/rechts) und Drag-to-Resize-Spaltenbreiten.
-- **3-Tab-Audit-Center & 6-Sprachen-Auto-Erkennung**: Rekursive Maskierung, **Before/After-Diff-Drawer**, CSV/JSON-Export, `APP_DEFAULT_LOCALE=auto` über 6 Sprachen und **41 JUnit-5-Tests + 15 E2E-Suites**.
+- **Anmeldung & Sicherheit, 3-Tab-Audit & 6 Sprachen**: Dynamisches SSO-CRUD, Enforce-SSO + Admin-Notfallzugang, geschützte aktive Sitzungen, Before/After-Diff-Audit, `APP_DEFAULT_LOCALE=auto` und **41 JUnit-5-Tests + 16 E2E-Suites**.
 
 ## Schnellstart
 

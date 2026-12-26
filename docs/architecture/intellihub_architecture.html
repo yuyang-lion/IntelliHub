@@ -190,7 +190,7 @@
             <div class="title-row">
               <h1>IntelliHub · 智枢 v4.1 全栈动态交互架构图</h1>
               <span class="pill">Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 41 Unit + 15 E2E PASS</span>
+              <span class="pill pill-ok">CI · 41 Unit + 16 E2E PASS</span>
             </div>
             <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 6 条动态业务链路实时观察光点流转</p>
           </div>
@@ -289,9 +289,9 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "上游 MCP / LLM / Webhook", sub: "业务 API · 多模型 · 通知",
         summary: "承载上游真实 REST/MCP 服务、多供应商大模型（DashScope/DeepSeek/GLM/Kimi/OpenAI 兼容）及审批催办 Webhook。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/ModelConfigController.java"], specs: ["REST Proxy", "OpenAI-Compatible", "Webhook Alert"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "41 单测 · 15 E2E · i18n 校验",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含后端 42×6 properties）、Compose 校验、41 项 Maven 单测与 15 套件 E2E 回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "41 JUnit + 15 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "41 单测 · 16 E2E · i18n 校验",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含后端 42×6 properties）、Compose 校验、41 项 Maven 单测与 16 套件 E2E 回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "41 JUnit + 16 E2E"] },
 
       { id: "portal", tier: "t2", icon: "🏪", title: "门户广场 (P01–P05)", sub: "应用筛选 · 上架硬锁 · 凭证",
         summary: "提供 MCP 服务动态分类与归属应用双维度检索、自助试用、正式授权申请、24h 双活密钥轮换，全栈强锁仅 PUBLISHED && LISTED 可见可调。",
@@ -403,7 +403,7 @@
         { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 103×6 / 307×5、官网 53×6 及后端 42×6 全栈对齐" },
         { from: "ci", to: "audit_svc", text: "2. Maven 执行 41 项 JUnit 5 单测（动态 RBAC/SoD、SSRF 外联防护、审计脱敏、2 层审批、安全过滤）" },
         { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.0.0.jar" },
-        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（32 张表），15 套件 E2E 全链路回归验收" },
+        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（32 张表），16 套件 E2E 全链路回归验收" },
       ] },
     ];
 

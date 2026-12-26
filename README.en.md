@@ -28,9 +28,9 @@
 - **Zero-Trust MCP Gateway & Layered Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 with enterprise App API Keys (`app_live_*`), Personal Access Tokens (`ih_pat_*`), **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` enforcement.
 - **Network & Outbound Egress Security (SSRF Protection)**: Built-in `OutboundUrlGuard` with 4 non-bypassable SSRF baselines, Default-Safe / Allowlist-Only modes, Enforce vs. Dry-Run switching, live URL tester, domain & HTTPS certificate registry, and BPMN-approved network access requests.
 - **Zero-Code API-to-MCP Engine & Multi-Version Workbench**: Import OpenAPI / manual HTTP / gateway APIs with AES-256 encrypted upstream credentials and real HTTP proxy forwarding under `/mcp/v1/{mcpCode}`; unified `asset_version` workbench for atomic BPMN upgrades and 1-click rollback across MCPs & Skills.
-- **Dynamic RBAC, Structured SoD & Org-Tree Member Picker**: DB-driven dynamic permission menus (`iam_permission_menu`), redesigned Roles & Permissions workspace with a dual-pane org-tree multi-select picker (live SoD conflict blocking & department select-all), structured SoD rules (`BLOCK` / `WARN`), and Active/Resigned lifecycle governance.
+- **Dynamic RBAC, Login & Security, & Org-Tree Picker**: DB-driven permission menus (`iam_permission_menu`) enforced end-to-end across router, filter, controllers & `dataScope`; Roles & Permissions with org-tree batch member picker & structured SoD; 3-Tab **Login & Security** (SSO CRUD with AES-256 secrets, enforce-SSO + super-admin emergency login, self-kick protected active sessions) synced live to `/login`.
 - **Enterprise Table UX & 3-Tab Full-Stack Audit**: Unified pagination across all 23 tables plus global column pinning (left/right freeze), drag-to-resize column widths, `⚙ Column Settings` persistence; append-only `sys_audit_log` with recursive secret masking, **Before/After JSON Diff drawer**, and CSV/JSON export.
-- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **41 JUnit 5 unit tests + 15 E2E suites**.
+- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **41 JUnit 5 unit tests + 16 E2E suites**.
 
 ## Full-Stack System Architecture
 
