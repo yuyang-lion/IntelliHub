@@ -55,7 +55,7 @@ public class AuthSessionFilter extends OncePerRequestFilter {
                 return;
             }
             String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
-            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status) || "RESIGNED".equalsIgnoreCase(status)) {
                 sessionContext.revokeByJti(verified.jti());
                 writeUnauthorized(response, i18n.get(request, "auth.account.locked"));
                 return;
@@ -68,8 +68,7 @@ public class AuthSessionFilter extends OncePerRequestFilter {
             cur.put("orgName", matched.get("orgName"));
             cur.put("roles", matched.get("roles"));
             sessionContext.setRequestContext(token, verified.jti(), cur);
-            if (isConsolePath(path) && !sessionContext.hasAnyRole(iam,
-                    "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR")) {
+            if (isConsolePath(path) && !sessionContext.hasAnyConsolePermission(iam)) {
                 writeForbidden(response, i18n.localizeMessage(request, "RBAC 拦截：普通消费者无权访问管控台接口"));
                 return;
             }

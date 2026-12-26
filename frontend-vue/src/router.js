@@ -17,25 +17,40 @@ const router = createRouter({
     { path: "/portal/playground", component: PlaygroundP04 },
     { path: "/portal/mine", component: MyServicesP05 },
     { path: "/portal/process-center", component: () => import("./views/ProcessCenterP06.vue") },
-    { path: "/console/i01", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I01" } },
-    { path: "/console/i02", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I02" } },
-    { path: "/console/i03", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I03" } },
-    { path: "/console/i04", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I04" } },
-    { path: "/console/c01", component: () => import("./views/ConsoleC01.vue") },
-    { path: "/console/c02", component: () => import("./views/ConsoleMcpsView.vue") },
-    { path: "/console/c03", component: () => import("./views/ConsoleC03.vue") },
+    { path: "/console/i01", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I01", permCode: "I01" } },
+    { path: "/console/i02", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I02", permCode: "I02" } },
+    { path: "/console/i03", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I03", permCode: "I03" } },
+    { path: "/console/i04", component: () => import("./views/IamViews.vue"), meta: { iamMode: "I04", permCode: "I04" } },
+    { path: "/console/c01", component: () => import("./views/ConsoleC01.vue"), meta: { permCode: "C01" } },
+    { path: "/console/c02", component: () => import("./views/ConsoleMcpsView.vue"), meta: { permCode: "C02" } },
+    { path: "/console/c03", component: () => import("./views/ConsoleC03.vue"), meta: { permCode: "C03" } },
     { path: "/console/c04", redirect: "/portal/process-center" },
-    { path: "/console/c05", component: () => import("./views/ConsoleC05.vue") },
-    { path: "/console/c06", component: () => import("./views/ConsoleC06.vue") },
-    { path: "/console/c07", component: () => import("./views/WorkflowListView.vue") },
-    { path: "/console/c07/:id", component: () => import("./views/WorkflowDesignerView.vue") },
-    { path: "/console/c08", component: () => import("./views/ConsoleC08Skills.vue") },
-    { path: "/console/c09", component: () => import("./views/ConsoleC09Models.vue") },
-    { path: "/console/versions/:type/:code", component: () => import("./views/AssetVersionWorkbench.vue") },
+    { path: "/console/c05", component: () => import("./views/ConsoleC05.vue"), meta: { permCode: "C05" } },
+    { path: "/console/c06", component: () => import("./views/ConsoleC06.vue"), meta: { permCode: "C06" } },
+    { path: "/console/c07", component: () => import("./views/WorkflowListView.vue"), meta: { permCode: "C07" } },
+    { path: "/console/c07/:id", component: () => import("./views/WorkflowDesignerView.vue"), meta: { permCode: "C07" } },
+    { path: "/console/c08", component: () => import("./views/ConsoleC08Skills.vue"), meta: { permCode: "C08" } },
+    { path: "/console/c09", component: () => import("./views/ConsoleC09Models.vue"), meta: { permCode: "C09" } },
+    { path: "/console/versions/:type/:code", component: () => import("./views/AssetVersionWorkbench.vue"), meta: { permCodes: ["C02", "C03", "C08"] } },
   ],
 });
 
-const CONSOLE_ROLES = new Set([
+const CONSOLE_ROUTE_ORDER = [
+  { code: "C02", path: "/console/c02" },
+  { code: "C01", path: "/console/c01" },
+  { code: "C03", path: "/console/c03" },
+  { code: "C08", path: "/console/c08" },
+  { code: "C09", path: "/console/c09" },
+  { code: "C07", path: "/console/c07" },
+  { code: "C05", path: "/console/c05" },
+  { code: "C06", path: "/console/c06" },
+  { code: "I01", path: "/console/i01" },
+  { code: "I02", path: "/console/i02" },
+  { code: "I03", path: "/console/i03" },
+  { code: "I04", path: "/console/i04" },
+];
+const CONSOLE_PERM_CODES = new Set(CONSOLE_ROUTE_ORDER.map((r) => r.code));
+const LEGACY_CONSOLE_ROLES = new Set([
   "PLATFORM_ADMIN",
   "ORG_ADMIN",
   "PROVIDER",
@@ -44,6 +59,26 @@ const CONSOLE_ROLES = new Set([
   "SECURITY_AUDITOR",
 ]);
 
+function readCachedArray(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getFirstAllowedConsolePath(roles, permissions) {
+  if (Array.isArray(roles) && roles.includes("PLATFORM_ADMIN")) return "/console/c02";
+  if (Array.isArray(permissions)) {
+    for (const item of CONSOLE_ROUTE_ORDER) {
+      if (permissions.includes(item.code)) return item.path;
+    }
+  }
+  return "/console/c02";
+}
+
 router.beforeEach((to) => {
   if (to.meta?.public) return true;
   const token = localStorage.getItem("mcp_vue_token");
@@ -51,17 +86,33 @@ router.beforeEach((to) => {
     return { path: "/login", query: { redirect: to.fullPath } };
   }
   if (to.path.startsWith("/console")) {
-    try {
-      const raw = localStorage.getItem("mcp_vue_roles");
-      if (raw) {
-        const roles = JSON.parse(raw);
-        if (Array.isArray(roles) && !roles.some((r) => CONSOLE_ROLES.has(r))) {
-          toast("RBAC 拦截：当前账号（普通消费者）无权访问管控台");
-          return "/portal/mcp";
-        }
+    const roles = readCachedArray("mcp_vue_roles") || [];
+    if (roles.includes("PLATFORM_ADMIN")) return true;
+    const perms = readCachedArray("mcp_vue_permissions");
+    if (perms !== null) {
+      const hasAnyConsolePerm = perms.some((p) => CONSOLE_PERM_CODES.has(p));
+      if (!hasAnyConsolePerm) {
+        toast("权限拦截：当前账号无管控台访问权限");
+        return "/portal/mcp";
       }
-    } catch {
-      // ignore malformed cache
+      const requiredList = Array.isArray(to.meta?.permCodes)
+        ? to.meta.permCodes
+        : to.meta?.permCode
+          ? [to.meta.permCode]
+          : [];
+      if (requiredList.length > 0 && !requiredList.some((c) => perms.includes(c))) {
+        const fallback = getFirstAllowedConsolePath(roles, perms);
+        if (fallback !== to.path) {
+          toast("权限拦截：当前账号无权访问该模块，已跳转至已授权页面");
+          return fallback;
+        }
+        return "/portal/mcp";
+      }
+      return true;
+    }
+    if (roles.length > 0 && !roles.some((r) => LEGACY_CONSOLE_ROLES.has(r))) {
+      toast("权限拦截：当前账号无管控台访问权限");
+      return "/portal/mcp";
     }
   }
   return true;

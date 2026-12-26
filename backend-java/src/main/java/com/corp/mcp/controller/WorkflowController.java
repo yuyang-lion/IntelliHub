@@ -40,10 +40,7 @@ public class WorkflowController {
     }
 
     private boolean canManageWorkflow(String scopeType) {
-        if ("USER".equalsIgnoreCase(scopeType)) {
-            return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER");
-        }
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN");
+        return sessionContext.hasWritePermission(iam, "C07");
     }
 
     private Map<String, Object> toDto(WfProcessDef w, List<WfProcessInstance> running) {

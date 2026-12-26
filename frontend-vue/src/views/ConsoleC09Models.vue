@@ -2,7 +2,7 @@
   <ConsoleShell>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px">
       <div>
-        <h2 style="font-size:20px;margin:0">C09 模型管理（模型供应商 · API Key · 模型接入）</h2>
+        <h2 style="font-size:20px;margin:0">模型管理（模型供应商 · API Key · 模型接入）</h2>
         <div style="font-size:12px;color:#6b7280;margin-top:3px">配置大模型供应商 API Key 并勾选开放的模型，保存后即可在 P04 AI 实验场对话框中直接选用</div>
       </div>
       <div style="display:flex;gap:10px">

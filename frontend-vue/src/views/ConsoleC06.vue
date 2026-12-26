@@ -2,7 +2,7 @@
   <ConsoleShell>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <h2 style="font-size:20px;margin:0">C06 监控大盘与全链路日志审计中心</h2>
+        <h2 style="font-size:20px;margin:0">监控大盘与全链路日志审计中心</h2>
         <span class="badge badge-green">只读防篡改 · 自动脱敏</span>
       </div>
       <div style="display:flex;gap:8px">

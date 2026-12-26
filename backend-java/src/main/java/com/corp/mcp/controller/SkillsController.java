@@ -125,8 +125,8 @@ public class SkillsController {
 
     @PostMapping("/api/v1/console/skills")
     public ResponseEntity<?> createSkill(@RequestBody Map<String, Object> body) {
-        if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权发布 Skill（需服务提供者或管理员角色）"));
+        if (!sessionContext.hasWritePermission(iam, "C08")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「Skill 连接器管理」权限"));
         }
         String nameCn = body.get("nameCn") != null ? String.valueOf(body.get("nameCn")).trim() : "";
         String slug = body.get("slug") != null ? String.valueOf(body.get("slug")).trim() : "";
@@ -155,8 +155,8 @@ public class SkillsController {
     @PostMapping("/api/v1/console/skills/{code}/{action}")
     public ResponseEntity<?> skillAction(@PathVariable String code, @PathVariable String action) {
         if ("publish".equals(action)) {
-            if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权提交 Skill 发布审批"));
+            if (!sessionContext.hasWritePermission(iam, "C08")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「Skill 连接器管理」权限"));
             }
             SkillAsset s = iam.findSkillEntity(code);
             if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
@@ -173,8 +173,8 @@ public class SkillsController {
                     "message", "已提交 Skill 发布 BPMN 审批，工单号：" + order.getOrderNo()
             ));
         }
-        if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "OPS_VERIFIER")) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台/机构管理员或运维验证员可执行 Skill 上下架与精选操作"));
+        if (!sessionContext.hasWritePermission(iam, "C08")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「Skill 连接器管理」权限"));
         }
         SkillAsset s = iam.findSkillEntity(code);
         if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
@@ -198,8 +198,8 @@ public class SkillsController {
 
     @PostMapping("/api/v1/console/skills/{code}/versions")
     public ResponseEntity<?> publishSkillVersion(@PathVariable String code, @RequestBody Map<String, Object> body) {
-        if (!sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER")) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：无权维护 Skill 版本"));
+        if (!sessionContext.hasWritePermission(iam, "C08")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「Skill 连接器管理」权限"));
         }
         String version = body.get("version") != null ? String.valueOf(body.get("version")).trim() : "";
         if (!version.matches("^v?\\d+\\.\\d+\\.\\d+$")) {

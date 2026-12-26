@@ -25,7 +25,7 @@
       </div>
       <div class="topnav-right">
         <LanguageSwitcher />
-        <button v-if="route.path.startsWith('/portal') && canAccessConsole" class="btn btn-outline btn-sm" @click="router.push('/console/c02')">
+        <button v-if="route.path.startsWith('/portal') && canAccessConsole" class="btn btn-outline btn-sm" @click="enterConsole">
           {{ t('enterConsole') }}
           <span v-if="pendingOrders" class="badge badge-amber">{{ pendingOrders }}</span>
         </button>
@@ -95,17 +95,29 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, toast, toastState } from "./api.js";
 import { t } from "./i18n.js";
+import { getFirstAllowedConsolePath } from "./router.js";
 import LanguageSwitcher from "./components/LanguageSwitcher.vue";
+
+const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09"]);
 
 const route = useRoute();
 const router = useRouter();
 const pendingOrders = ref(0);
 const myTodoCount = ref(0);
-const currentUser = ref({ userId: "u_zhangwei", name: "张伟", orgName: "信息技术中心能力运营中心", roles: ["PLATFORM_ADMIN"] });
+const currentUser = ref({ userId: "u_zhangwei", name: "张伟", orgName: "信息技术中心能力运营中心", roles: ["PLATFORM_ADMIN"], permissions: [] });
 const canAccessConsole = computed(() => {
   const roles = currentUser.value?.roles || [];
-  return roles.some((r) => ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "PROVIDER", "SECURITY_AUDITOR"].includes(r));
+  if (roles.includes("PLATFORM_ADMIN")) return true;
+  const perms = currentUser.value?.permissions;
+  if (Array.isArray(perms) && perms.length > 0) {
+    return perms.some((p) => CONSOLE_PERM_SET.has(p));
+  }
+  return roles.some((r) => ["ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "PROVIDER", "SECURITY_AUDITOR"].includes(r));
 });
+
+function enterConsole() {
+  router.push(getFirstAllowedConsolePath(currentUser.value?.roles, currentUser.value?.permissions));
+}
 const showUserMenu = ref(false);
 const showNotifMenu = ref(false);
 const notifications = ref([]);
@@ -132,6 +144,9 @@ async function refreshCounts() {
       currentUser.value = b.user;
       if (Array.isArray(b.user.roles)) {
         localStorage.setItem("mcp_vue_roles", JSON.stringify(b.user.roles));
+      }
+      if (Array.isArray(b.user.permissions)) {
+        localStorage.setItem("mcp_vue_permissions", JSON.stringify(b.user.permissions));
       }
     }
     demoMode.value = Boolean(b?.demoMode);
@@ -173,7 +188,12 @@ async function switchAccount(userId) {
   try {
     const r = await api("/api/v1/auth/switch-user", { method: "POST", body: { userId } });
     if (r?.sessionToken) localStorage.setItem("mcp_vue_token", r.sessionToken);
-    if (r?.user) currentUser.value = r.user;
+    if (r?.user) {
+      currentUser.value = r.user;
+      if (Array.isArray(r.user.roles)) localStorage.setItem("mcp_vue_roles", JSON.stringify(r.user.roles));
+      if (Array.isArray(r.user.permissions)) localStorage.setItem("mcp_vue_permissions", JSON.stringify(r.user.permissions));
+      else localStorage.removeItem("mcp_vue_permissions");
+    }
     toast("✓ " + r.message);
     await refreshCounts();
     userVersion.value++;
@@ -186,6 +206,7 @@ async function logout() {
   await api("/api/v1/auth/logout", { method: "POST" }).catch(() => {});
   localStorage.removeItem("mcp_vue_token");
   localStorage.removeItem("mcp_vue_roles");
+  localStorage.removeItem("mcp_vue_permissions");
   toast("已安全退出登录");
   router.push("/login");
 }

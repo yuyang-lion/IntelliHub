@@ -118,15 +118,15 @@ public class ConsoleController {
     }
 
     private boolean canProvide() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER");
+        return sessionContext.hasWritePermission(iam, "C01", "C02", "C03");
     }
 
     private boolean canOperateMarket() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "OPS_VERIFIER");
+        return sessionContext.hasWritePermission(iam, "C02", "C08");
     }
 
     private boolean canReviewOrder() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER");
+        return sessionContext.hasWritePermission(iam, "C02", "C07", "P06");
     }
 
     @GetMapping("/orgs-apps")
@@ -167,9 +167,18 @@ public class ConsoleController {
             return copy;
         }).toList();
 
+        List<Map<String, Object>> orgs = iam.listServiceOrgs();
+        if (!sessionContext.isFullDataScope(iam)) {
+            enrichedApps = enrichedApps.stream()
+                    .filter(a -> sessionContext.matchesDataScope(iam, String.valueOf(a.getOrDefault("orgCode", "")), String.valueOf(a.getOrDefault("orgName", ""))))
+                    .toList();
+            orgs = orgs.stream()
+                    .filter(o -> sessionContext.matchesDataScope(iam, String.valueOf(o.getOrDefault("orgCode", "")), String.valueOf(o.getOrDefault("orgName", ""))))
+                    .toList();
+        }
         int globalGrace = iam.globalGraceHours();
         return Map.of(
-                "orgs", iam.listServiceOrgs(),
+                "orgs", orgs,
                 "apps", enrichedApps,
                 "globalKeyRotationPolicy", Map.of("enabled", globalGrace > 0, "graceHours", globalGrace)
         );
@@ -224,6 +233,11 @@ public class ConsoleController {
     @GetMapping("/mcps")
     public Map<String, Object> listMcps() {
         List<McpService> list = mcpMapper.selectList(null);
+        if (!sessionContext.isFullDataScope(iam)) {
+            list = list.stream()
+                    .filter(m -> sessionContext.matchesDataScope(iam, "", m.getOrgName()))
+                    .toList();
+        }
         return Map.of("items", list.stream().map(this::mcpToMap).toList());
     }
 
@@ -563,13 +577,16 @@ public class ConsoleController {
     }
 
     @GetMapping("/network")
-    public Map<String, Object> network() {
-        return Map.of(
+    public ResponseEntity<?> network() {
+        if (!sessionContext.hasPermission(iam, "C05", "C03")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号无权访问网络与外联安全"));
+        }
+        return ResponseEntity.ok(Map.of(
                 "domains", iam.listDomains(),
                 "netPolicies", iam.listNetPolicies(),
                 "apps", iam.listApps(),
                 "canManage", canManageEgress()
-        );
+        ));
     }
 
     @PostMapping("/network/domains/parse-cert")
@@ -720,7 +737,7 @@ public class ConsoleController {
     // ===================== 网络与外联安全（出网访问控制与允许名单 v2.1） =====================
 
     private boolean canManageEgress() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "OPS_VERIFIER");
+        return sessionContext.hasWritePermission(iam, "C05");
     }
 
     private List<Map<String, Object>> findLinkedSourcesForRule(NetEgressRule rule, List<ApiDataSource> sources, List<McpService> wrappers) {
@@ -765,7 +782,10 @@ public class ConsoleController {
     }
 
     @GetMapping("/network/egress")
-    public Map<String, Object> getEgressPolicy() {
+    public ResponseEntity<?> getEgressPolicy() {
+        if (!sessionContext.hasPermission(iam, "C05", "C03")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号无权查看外部调用控制策略"));
+        }
         String mode = outboundUrlGuard != null ? outboundUrlGuard.getEffectiveMode() : OutboundUrlGuard.MODE_STANDARD;
         String enforcement = outboundUrlGuard != null ? outboundUrlGuard.getEffectiveEnforcement() : OutboundUrlGuard.ENFORCE;
         List<NetEgressRule> rules = netEgressRuleMapper != null ? netEgressRuleMapper.selectList(null) : List.of();
@@ -822,7 +842,7 @@ public class ConsoleController {
         res.put("unmanagedSourceCount", unmanaged.size());
         res.put("envBaseline", outboundUrlGuard != null ? outboundUrlGuard.getEnvBaselineSummary() : Map.of());
         res.put("canManage", canManageEgress());
-        return res;
+        return ResponseEntity.ok(res);
     }
 
     @PutMapping("/network/egress/mode")
@@ -1064,7 +1084,10 @@ public class ConsoleController {
     }
 
     @GetMapping("/audit/logs")
-    public Map<String, Object> auditLogs(@RequestParam(required = false) String q) {
+    public ResponseEntity<?> auditLogs(@RequestParam(required = false) String q) {
+        if (!sessionContext.hasPermission(iam, "C06")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号无权访问监控与全链路审计"));
+        }
         List<McpAuditLog> allLogs = auditMapper.selectList(new LambdaQueryWrapper<McpAuditLog>().orderByDesc(McpAuditLog::getId));
         List<McpAuditLog> logs = allLogs;
         if (q != null && !q.isBlank()) {
@@ -1074,19 +1097,22 @@ public class ConsoleController {
                     (l.getMcpName() != null && l.getMcpName().toLowerCase().contains(kw)) ||
                     (l.getToolName() != null && l.getToolName().toLowerCase().contains(kw))).toList();
         }
-        return Map.of(
+        return ResponseEntity.ok(Map.of(
                 "kpi", sysAuditLogService.computeRealKpi(allLogs),
                 "items", logs
-        );
+        ));
     }
 
     @GetMapping("/audit/sys-logs")
-    public Map<String, Object> sysAuditLogs(
+    public ResponseEntity<?> sysAuditLogs(
             @RequestParam(required = false, defaultValue = "OPERATION") String tab,
             @RequestParam(required = false) String module,
             @RequestParam(required = false) String riskLevel,
             @RequestParam(required = false) String q) {
-        return sysAuditLogService.querySysLogs(tab, module, riskLevel, q);
+        if (!sessionContext.hasPermission(iam, "C06")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号无权查看系统审计日志"));
+        }
+        return ResponseEntity.ok(sysAuditLogService.querySysLogs(tab, module, riskLevel, q));
     }
 
     // ===================== 能力分类字典维护 =====================

@@ -72,8 +72,20 @@ public class AuthIamController {
         );
     }
 
-    private boolean isIamAdmin() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN");
+    private boolean canManageOrgs() {
+        return sessionContext.hasWritePermission(iam, "I01");
+    }
+
+    private boolean canManageUsers() {
+        return sessionContext.hasWritePermission(iam, "I02");
+    }
+
+    private boolean canManageRoles() {
+        return sessionContext.hasWritePermission(iam, "I03");
+    }
+
+    private boolean canManageIdp() {
+        return sessionContext.hasWritePermission(iam, "I04");
     }
 
     private Map<String, Object> buildUserView(Map<String, Object> matched) {
@@ -84,6 +96,11 @@ public class AuthIamController {
         cur.put("orgCode", matched.get("orgId"));
         cur.put("orgName", matched.get("orgName"));
         cur.put("roles", matched.get("roles"));
+        @SuppressWarnings("unchecked")
+        List<String> roleList = matched.get("roles") instanceof List<?> rl
+                ? rl.stream().map(String::valueOf).toList() : List.of();
+        cur.put("permissions", iam.resolveUserPermissions(roleList));
+        cur.put("dataScope", iam.resolveUserDataScope(roleList));
         return cur;
     }
 
@@ -94,6 +111,7 @@ public class AuthIamController {
         List<String> roleList = activeUser.get("roles") instanceof List<?> rl
                 ? rl.stream().map(String::valueOf).toList() : List.of();
         activeUser.put("permissions", iam.resolveUserPermissions(roleList));
+        activeUser.put("dataScope", iam.resolveUserDataScope(roleList));
         String activeUid = String.valueOf(activeUser.get("userId"));
         long listed = mcpMapper.selectCount(new LambdaQueryWrapper<McpService>()
                 .eq(McpService::getStatus, "PUBLISHED")
@@ -322,7 +340,7 @@ public class AuthIamController {
 
     @PostMapping("/iam/orgs")
     public ResponseEntity<?> addOrg(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可创建组织"));
+        if (!canManageOrgs()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「组织架构」管理权限"));
         Map<String, Object> unit = iam.createOrgUnit(body);
         recordAudit("OPERATION", "IAM", "ORG_CREATE", "ORG", String.valueOf(unit.get("orgId")), String.valueOf(unit.get("orgName")),
                 "新建子组织「" + unit.get("orgName") + "」（" + unit.get("orgCode") + "）", null, unit, "MEDIUM", "SUCCESS", "");
@@ -331,14 +349,14 @@ public class AuthIamController {
 
     @PostMapping("/iam/orgs/sync-hr")
     public ResponseEntity<?> syncHr() {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可执行组织同步"));
+        if (!canManageOrgs()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「组织架构」管理权限"));
         iam.syncAllOrgUnits();
         return ResponseEntity.ok(Map.of("summary", "OA / LDAP 增量同步完成：新增 1 个团队、更新 6 条员工组织归属"));
     }
 
     @PostMapping("/iam/orgs/{orgId}/bind-service-org")
     public ResponseEntity<?> bindServiceOrg(@PathVariable String orgId, @RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可绑定服务机构"));
+        if (!canManageOrgs()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「组织架构」管理权限"));
         String soCode = String.valueOf(body.getOrDefault("serviceOrgCode", "00602"));
         String soName = String.valueOf(body.getOrDefault("serviceOrgName", "一级能力运营中心"));
         iam.bindServiceOrg(orgId, soCode, soName);
@@ -348,12 +366,20 @@ public class AuthIamController {
     // ===================== I02 账户生命周期 =====================
     @GetMapping("/iam/users")
     public Map<String, Object> users() {
-        return Map.of("items", iam.listUsers());
+        List<Map<String, Object>> list = iam.listUsers();
+        if (!sessionContext.isFullDataScope(iam)) {
+            list = list.stream().filter(u -> {
+                String orgId = u.get("orgId") != null ? String.valueOf(u.get("orgId")) : "";
+                String orgName = u.get("orgName") != null ? String.valueOf(u.get("orgName")) : "";
+                return orgId.isBlank() || sessionContext.matchesDataScope(iam, orgId, orgName);
+            }).toList();
+        }
+        return Map.of("items", list);
     }
 
     @PostMapping("/iam/users")
     public ResponseEntity<?> addUser(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可开户"));
+        if (!canManageUsers()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「账户管理」权限"));
         String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : "";
         String m4a = body.get("master4aId") != null ? String.valueOf(body.get("master4aId")).trim() : "";
         if (name.isBlank() || m4a.isBlank()) {
@@ -387,8 +413,8 @@ public class AuthIamController {
 
     @PutMapping("/iam/users/{uid}")
     public ResponseEntity<?> updateUser(@PathVariable String uid, @RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可编辑账户信息"));
+        if (!canManageUsers()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「账户管理」权限"));
         }
         IamUser u = iam.findUserEntity(uid);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
@@ -465,8 +491,8 @@ public class AuthIamController {
     @PostMapping("/iam/users/{uid}/{act}")
     public ResponseEntity<?> userAction(@PathVariable String uid, @PathVariable String act,
                                         @RequestBody(required = false) Map<String, Object> body) {
-        if (!isIamAdmin()) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可执行账户治理操作"));
+        if (!canManageUsers()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「账户管理」权限"));
         }
         IamUser u = iam.findUserEntity(uid);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
@@ -649,7 +675,7 @@ public class AuthIamController {
 
     @PostMapping("/iam/roles")
     public ResponseEntity<?> addRole(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可创建角色"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         String roleName = body.get("roleName") != null ? String.valueOf(body.get("roleName")).trim() : "";
         if (roleName.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "请填写角色名称"));
         if (body.get("permissions") instanceof List<?> rawPerms) {
@@ -667,7 +693,7 @@ public class AuthIamController {
 
     @PutMapping("/iam/roles/{roleCode}")
     public ResponseEntity<?> updateRole(@PathVariable String roleCode, @RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改角色配置"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         IamRole r = iam.findRoleEntity(roleCode);
         if (r == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
         Map<String, Object> beforeSnap = iam.roleToMap(r);
@@ -711,7 +737,7 @@ public class AuthIamController {
 
     @DeleteMapping("/iam/roles/{roleCode}")
     public ResponseEntity<?> deleteRole(@PathVariable String roleCode) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可删除角色"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         IamRole r = iam.findRoleEntity(roleCode);
         if (r == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
         if (Boolean.TRUE.equals(r.getBuiltin())) {
@@ -732,7 +758,7 @@ public class AuthIamController {
 
     @PostMapping("/iam/roles/{roleCode}/members")
     public ResponseEntity<?> addRoleMember(@PathVariable String roleCode, @RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可管理角色成员"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         IamRole role = iam.findRoleEntity(roleCode);
         if (role == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
 
@@ -840,7 +866,7 @@ public class AuthIamController {
 
     @DeleteMapping("/iam/roles/{roleCode}/members/{userId}")
     public ResponseEntity<?> removeRoleMember(@PathVariable String roleCode, @PathVariable String userId) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可移出角色成员"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         IamRole role = iam.findRoleEntity(roleCode);
         if (role == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
         IamUser u = iam.findUserEntity(userId);
@@ -861,7 +887,7 @@ public class AuthIamController {
 
     @PutMapping("/iam/sod-rules")
     public ResponseEntity<?> toggleSod(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改互斥规则"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         String id = String.valueOf(body.get("id"));
         boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
         iam.toggleSodRule(id, enabled);
@@ -873,7 +899,7 @@ public class AuthIamController {
 
     @PostMapping("/iam/sod-rules")
     public ResponseEntity<?> createSodRule(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可新增互斥规则"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : "";
         if (name.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "请填写规则名称"));
         List<String> left = body.get("leftRoles") instanceof List<?> l ? l.stream().map(String::valueOf).distinct().toList() : List.of();
@@ -893,7 +919,7 @@ public class AuthIamController {
 
     @PutMapping("/iam/sod-rules/{id}")
     public ResponseEntity<?> updateSodRule(@PathVariable String id, @RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可编辑互斥规则"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         IamSodRule existing = iam.findSodRuleEntity(id);
         if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "互斥规则不存在"));
         if (body.get("leftRoles") instanceof List<?> l && body.get("rightRoles") instanceof List<?> r) {
@@ -916,7 +942,7 @@ public class AuthIamController {
 
     @DeleteMapping("/iam/sod-rules/{id}")
     public ResponseEntity<?> deleteSodRule(@PathVariable String id) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可删除互斥规则"));
+        if (!canManageRoles()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「角色与权限」管理权限"));
         IamSodRule existing = iam.findSodRuleEntity(id);
         if (existing == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "互斥规则不存在"));
         if (Boolean.TRUE.equals(existing.getBuiltin())) {
@@ -930,24 +956,27 @@ public class AuthIamController {
 
     // ===================== I04 认证源与会话 =====================
     @GetMapping("/iam/auth-config")
-    public Map<String, Object> authConfig() {
-        return Map.of(
+    public ResponseEntity<?> authConfig() {
+        if (!sessionContext.hasPermission(iam, "I04")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号无权查看认证体系与会话配置"));
+        }
+        return ResponseEntity.ok(Map.of(
                 "providers", iam.listAuthProviders(),
                 "gatewayAuthConfig", iam.getGatewayAuthConfig(),
                 "sessions", iam.listActiveSessions()
-        );
+        ));
     }
 
     @PutMapping("/iam/auth-config")
     public ResponseEntity<?> saveAuthConfig(@RequestBody Map<String, Object> body) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可修改网关认证配置"));
+        if (!canManageIdp()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「认证体系与 IdP」管理权限"));
         Map<String, Object> saved = iam.saveGatewayAuthConfig(body);
         return ResponseEntity.ok(Map.of("gatewayAuthConfig", saved, "message", "MCP 网关 OAuth 2.1 与全局安全基线已保存并热更新"));
     }
 
     @PostMapping("/iam/providers/{id}/{act}")
     public ResponseEntity<?> providerAct(@PathVariable String id, @PathVariable String act) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可操作身份源"));
+        if (!canManageIdp()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「认证体系与 IdP」管理权限"));
         IamAuthProvider p = iam.findAuthProvider(id);
         if (p == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "身份源不存在"));
         if ("test".equals(act)) {
@@ -963,7 +992,7 @@ public class AuthIamController {
 
     @DeleteMapping("/iam/sessions/{sessionId}")
     public ResponseEntity<?> kickSession(@PathVariable String sessionId) {
-        if (!isIamAdmin()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台管理员或机构管理员可强制下线会话"));
+        if (!canManageIdp()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「认证体系与 IdP」管理权限"));
         iam.revokeSession(sessionId);
         return ResponseEntity.ok(Map.of("message", "会话 " + sessionId + " 已强制踢出并加入 JTI 黑名单"));
     }

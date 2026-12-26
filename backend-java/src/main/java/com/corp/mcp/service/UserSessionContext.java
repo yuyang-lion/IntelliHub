@@ -213,6 +213,67 @@ public class UserSessionContext {
         return false;
     }
 
+    public boolean isReadOnlyAuditorOnly(IamMemoryStore iam) {
+        Set<String> roles = getCurrentUserRoles(iam);
+        if (!roles.contains("SECURITY_AUDITOR")) return false;
+        for (String r : roles) {
+            if (!"SECURITY_AUDITOR".equals(r) && !"CONSUMER".equals(r)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean hasPermission(IamMemoryStore iam, String... requiredPermCodes) {
+        Set<String> roles = getCurrentUserRoles(iam);
+        if (roles.contains("PLATFORM_ADMIN")) return true;
+        if (requiredPermCodes == null || requiredPermCodes.length == 0) return false;
+        List<String> resolved = iam.resolveUserPermissions(new ArrayList<>(roles));
+        for (String req : requiredPermCodes) {
+            if (resolved.contains(req)) return true;
+        }
+        return false;
+    }
+
+    public boolean hasWritePermission(IamMemoryStore iam, String... requiredPermCodes) {
+        if (isReadOnlyAuditorOnly(iam)) return false;
+        return hasPermission(iam, requiredPermCodes);
+    }
+
+    public boolean hasAnyConsolePermission(IamMemoryStore iam) {
+        return hasPermission(iam, "I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09");
+    }
+
+    public boolean isFullDataScope(IamMemoryStore iam) {
+        Set<String> roles = getCurrentUserRoles(iam);
+        return "ALL".equalsIgnoreCase(iam.resolveUserDataScope(new ArrayList<>(roles)));
+    }
+
+    public Set<String> getAllowedOrgCodes(IamMemoryStore iam) {
+        if (isFullDataScope(iam)) return Set.of();
+        Map<String, Object> u = getCurrentUser(iam.currentUser);
+        String orgCode = u.get("orgCode") != null ? String.valueOf(u.get("orgCode")) : "";
+        if (orgCode.isBlank() && u.get("orgId") != null) {
+            orgCode = String.valueOf(u.get("orgId"));
+        }
+        return iam.resolveAllowedOrgIds(orgCode);
+    }
+
+    public boolean matchesDataScope(IamMemoryStore iam, String orgIdOrCode, String orgName) {
+        if (isFullDataScope(iam)) return true;
+        Set<String> allowed = getAllowedOrgCodes(iam);
+        if (allowed.isEmpty()) return true;
+        if (orgIdOrCode != null && !orgIdOrCode.isBlank() && allowed.contains(orgIdOrCode)) {
+            return true;
+        }
+        if (orgName != null && !orgName.isBlank()) {
+            for (String code : allowed) {
+                if (!code.isBlank() && orgName.startsWith(code)) return true;
+            }
+        }
+        return false;
+    }
+
     private String hmacSha256B64Url(String data) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(hmacSecret, "HmacSHA256"));

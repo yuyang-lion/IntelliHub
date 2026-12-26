@@ -372,6 +372,69 @@ class IamOrgAccountTests {
         assertEquals(1, ((List<?>) batchBody.get("blocked")).size());
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void customRoleDynamicPermissionAndDataScopeEnforcement() {
+        menuStore.add(menu("I01", "组织架构", "IAM", "组织与身份治理", "CONSOLE", "/console/i01", 110, true));
+        menuStore.add(menu("I02", "账户管理", "IAM", "组织与身份治理", "CONSOLE", "/console/i02", 120, true));
+        menuStore.add(menu("I03", "角色与权限", "IAM", "组织与身份治理", "CONSOLE", "/console/i03", 130, true));
+        menuStore.add(menu("I04", "认证体系", "IAM", "组织与身份治理", "CONSOLE", "/console/i04", 140, true));
+
+        // 1. Create a SERVICE_ORG custom role with ONLY C05 + I02 permissions
+        ResponseEntity<?> createdResp = controller.addRole(Map.of(
+                "roleName", "网安与账户专员",
+                "dataScope", "SERVICE_ORG",
+                "permissions", List.of("P01", "C05", "I02")
+        ));
+        assertEquals(HttpStatus.CREATED, createdResp.getStatusCode());
+        String customCode = String.valueOf(((Map<String, Object>) ((Map<String, Object>) createdResp.getBody()).get("role")).get("roleCode"));
+
+        // Use a real UserSessionContext (no overrides) to test true dynamic RBAC & DataScope
+        UserSessionContext realCtx = new UserSessionContext(null, "test-jwt-secret-32-chars-minimum-key", 60L);
+        AuthIamController realCtrl = new AuthIamController(iam, null, null, null, realCtx, null, null, true);
+
+        try {
+            // 2. Act as u_wangqiang (org 00602) holding ONLY CONSUMER + customCode
+            realCtx.setRequestContext("tok", Map.of(
+                    "userId", "u_wangqiang",
+                    "name", "王强",
+                    "orgCode", "00602",
+                    "roles", List.of("CONSUMER", customCode)
+            ));
+            assertTrue(realCtx.hasPermission(iam, "C05"));
+            assertTrue(realCtx.hasWritePermission(iam, "C05"));
+            assertTrue(realCtx.hasWritePermission(iam, "I02"));
+            assertFalse(realCtx.hasPermission(iam, "I03"));
+            assertFalse(realCtx.hasWritePermission(iam, "I01"));
+            assertFalse(realCtx.isFullDataScope(iam));
+
+            // Real controller endpoint enforcement: I03 role creation must be 403, I04 auth-config must be 403
+            assertEquals(HttpStatus.FORBIDDEN, realCtrl.addRole(Map.of("roleName", "越权角色")).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, realCtrl.authConfig().getStatusCode());
+
+            // SERVICE_ORG DataScope: u_wangqiang (00602) only sees 00602 users, NOT 571 Zhejiang or 00601 users
+            List<Map<String, Object>> scopedUsers = (List<Map<String, Object>>) realCtrl.users().get("items");
+            assertTrue(scopedUsers.stream().anyMatch(u -> "u_wangqiang".equals(u.get("userId"))));
+            assertFalse(scopedUsers.stream().anyMatch(u -> "u_chengong".equals(u.get("userId"))));
+
+            // 3. Read-only SECURITY_AUDITOR can read C06/I03 if granted, but NEVER mutate (hasWritePermission = false)
+            IamRole auditorRole = iam.findRoleEntity("SECURITY_AUDITOR");
+            auditorRole.setPermissionsJson("[\"I03\",\"C06\"]");
+            iam.updateRole(auditorRole);
+            realCtx.setRequestContext("tok2", Map.of(
+                    "userId", "u_auditor",
+                    "name", "林审计",
+                    "orgCode", "000",
+                    "roles", List.of("SECURITY_AUDITOR")
+            ));
+            assertTrue(realCtx.hasPermission(iam, "I03"));
+            assertFalse(realCtx.hasWritePermission(iam, "I03"));
+            assertEquals(HttpStatus.FORBIDDEN, realCtrl.addRole(Map.of("roleName", "审计员越权")).getStatusCode());
+        } finally {
+            realCtx.clear();
+        }
+    }
+
     private static IamSodRule sod(String id, String name, String type, String left, String right,
                                   String action, boolean enabled, boolean builtin) {
         IamSodRule s = new IamSodRule();

@@ -752,6 +752,57 @@ public class IamMemoryStore {
         return new ArrayList<>(merged);
     }
 
+    public String resolveUserDataScope(List<String> roleCodes) {
+        if (roleCodes == null || roleCodes.isEmpty()) return "SERVICE_ORG";
+        if (roleCodes.contains("PLATFORM_ADMIN")) return "ALL";
+        if (roleMapper != null) {
+            for (String rc : roleCodes) {
+                IamRole role = roleMapper.selectById(rc);
+                if (role != null && "ALL".equalsIgnoreCase(role.getDataScope())) {
+                    return "ALL";
+                }
+            }
+        }
+        return "SERVICE_ORG";
+    }
+
+    public Set<String> resolveAllowedOrgIds(String userOrgId) {
+        if (userOrgId == null || userOrgId.isBlank()) return Set.of();
+        LinkedHashSet<String> allowed = new LinkedHashSet<>();
+        allowed.add(userOrgId);
+        if (orgUnitMapper != null) {
+            List<IamOrgUnit> allOrgs = orgUnitMapper.selectList(null);
+            String basePath = null;
+            for (IamOrgUnit o : allOrgs) {
+                if (userOrgId.equals(o.getOrgId()) || userOrgId.equals(o.getOrgCode())) {
+                    if (o.getOrgId() != null) allowed.add(o.getOrgId());
+                    if (o.getOrgCode() != null) allowed.add(o.getOrgCode());
+                    basePath = o.getOrgPath();
+                    break;
+                }
+            }
+            if (basePath != null && !basePath.isBlank()) {
+                for (IamOrgUnit o : allOrgs) {
+                    if (o.getOrgPath() != null && o.getOrgPath().startsWith(basePath)) {
+                        if (o.getOrgId() != null) allowed.add(o.getOrgId());
+                        if (o.getOrgCode() != null) allowed.add(o.getOrgCode());
+                        allowed.addAll(fromJsonStringList(o.getLinkedServiceOrgsJson()));
+                    }
+                }
+            }
+        }
+        if (serviceOrgMapper != null) {
+            for (IamServiceOrg so : serviceOrgMapper.selectList(null)) {
+                if (so.getOrgCode() != null && (allowed.contains(so.getOrgCode())
+                        || (so.getDeptCode() != null && allowed.contains(so.getDeptCode())))) {
+                    allowed.add(so.getOrgCode());
+                    if (so.getDeptCode() != null) allowed.add(so.getDeptCode());
+                }
+            }
+        }
+        return allowed;
+    }
+
     private Map<String, Object> permissionMenuToMap(IamPermissionMenu m) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("code", m.getPermCode());

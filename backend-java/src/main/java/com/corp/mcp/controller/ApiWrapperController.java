@@ -54,7 +54,7 @@ public class ApiWrapperController {
     }
 
     private boolean canProvide() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER");
+        return sessionContext.hasWritePermission(iam, "C03");
     }
 
     // ===================== 1. 三方 API 数据源管理 =====================

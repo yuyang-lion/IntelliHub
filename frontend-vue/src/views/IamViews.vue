@@ -3,7 +3,7 @@
     <!-- I01 组织架构 -->
     <template v-if="mode === 'I01'">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-        <h2 style="font-size:20px">I01 企业级多级组织架构与服务机构映射</h2>
+        <h2 style="font-size:20px">企业级多级组织架构与服务机构映射</h2>
         <div style="display:flex;gap:10px">
           <button class="btn btn-outline btn-sm" @click="syncHr">⚡ 立即同步 OA / LDAP</button>
           <button class="btn btn-primary btn-sm" @click="showAddOrg = true">+ 新增子组织</button>
@@ -94,7 +94,7 @@
     <!-- I02 账户与 4A 从账号 -->
     <template v-else-if="mode === 'I02'">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap">
-        <h2 style="font-size:20px">I02 账户与 4A 主从账号全生命周期管理</h2>
+        <h2 style="font-size:20px">账户与 4A 主从账号全生命周期管理</h2>
         <button class="btn btn-primary btn-sm" @click="openAddUserModal(filterOrgId && filterOrgId !== '__UNASSIGNED__' ? filterOrgId : '')">+ 新增账户 / 4A 开户</button>
       </div>
       <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -210,7 +210,7 @@
 
     <!-- I04 认证体系与 IdP -->
     <template v-else>
-      <h2 style="font-size:20px;margin-bottom:18px">I04 企业认证体系（IdP / OAuth 2.1）与活跃会话管控</h2>
+      <h2 style="font-size:20px;margin-bottom:18px">企业认证体系（IdP / OAuth 2.1）与活跃会话管控</h2>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px">
         <div v-for="p in providers" :key="p.id" class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">

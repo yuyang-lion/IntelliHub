@@ -1,7 +1,7 @@
 <template>
   <ConsoleShell>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px;flex-wrap:wrap">
-      <h2 style="font-size:20px;margin:0">C08 Skill 连接器管控管理（SKILL.md 标准规范）</h2>
+      <h2 style="font-size:20px;margin:0">Skill 连接器管控管理（SKILL.md 标准规范）</h2>
       <div style="display:flex;gap:10px">
         <button class="btn btn-outline" @click="openCatModal">⚙ 分类管理</button>
         <button class="btn btn-violet" @click="openAdd">+ 发布新 Skill</button>

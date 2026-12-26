@@ -78,7 +78,8 @@ function injectStyles() {
     }
     th.ih-enhanced-th {
       position: relative;
-      padding-right: 26px !important;
+      padding-right: 30px !important;
+      white-space: nowrap;
       user-select: none;
     }
     .ih-th-pin {
@@ -394,6 +395,16 @@ function ensureScrollContainer(table) {
   if (cs.overflowX === "visible" || cs.overflowX === "hidden") {
     parent.style.overflowX = "auto";
   }
+  // Ensure up to 2 ancestor wrapper cards don't have overflow:hidden which breaks position:sticky
+  let anc = parent.parentElement;
+  for (let depth = 0; depth < 2 && anc && anc !== document.body; depth++) {
+    const acs = window.getComputedStyle(anc);
+    if (acs.overflowX === "hidden" && acs.overflowY === "hidden") {
+      anc.style.overflowX = "visible";
+      anc.style.overflowY = "visible";
+    }
+    anc = anc.parentElement;
+  }
 }
 
 function applyTableLayout(ctx) {
@@ -408,9 +419,13 @@ function applyTableLayout(ctx) {
     ensureScrollContainer(table);
     table.style.borderCollapse = "separate";
     table.style.borderSpacing = "0";
+    table.style.width = "max-content";
+    table.style.minWidth = "100%";
   } else {
     table.style.borderCollapse = "";
     table.style.borderSpacing = "";
+    table.style.width = "";
+    table.style.minWidth = "";
   }
 
   // Step 1: Apply column widths & reset previous sticky classes
@@ -803,9 +818,12 @@ function enhanceTable(table) {
   };
   enhancedTables.set(table, ctx);
 
-  // Inject compact "⚙ 列设置" toolbar directly before table inside its parent
+  // Inject compact "⚙ 列设置" toolbar directly before this specific table
   const parent = table.parentElement;
-  if (parent && !parent.querySelector(":scope > .ih-tbl-toolbar")) {
+  const prevToolbar = table.previousElementSibling && table.previousElementSibling.classList.contains("ih-tbl-toolbar")
+    ? table.previousElementSibling
+    : null;
+  if (parent && !prevToolbar) {
     const bar = document.createElement("div");
     bar.className = "ih-tbl-toolbar";
     bar.dataset.ihTblUi = "1";
@@ -838,8 +856,8 @@ function enhanceTable(table) {
     bar.appendChild(cfgBtn);
     parent.insertBefore(bar, table);
     ctx.toolbar = bar;
-  } else if (parent) {
-    ctx.toolbar = parent.querySelector(":scope > .ih-tbl-toolbar");
+  } else if (prevToolbar) {
+    ctx.toolbar = prevToolbar;
   }
 
   attachHeaderControls(ctx);

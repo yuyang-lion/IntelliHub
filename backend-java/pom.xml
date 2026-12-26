@@ -13,7 +13,7 @@
 
     <groupId>com.corp.mcp</groupId>
     <artifactId>intellihub-backend</artifactId>
-    <version>4.0.1</version>
+    <version>4.1.0</version>
     <name>IntelliHub (智枢) Backend - Enterprise MCP &amp; Skill Platform</name>
 
     <licenses>

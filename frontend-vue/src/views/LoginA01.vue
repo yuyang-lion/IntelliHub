@@ -122,6 +122,8 @@ async function doLogin(type) {
     const r = await api("/api/v1/auth/login", { method: "POST", body: { loginType: type, phone: phone.value, account: account.value, password: password.value } });
     localStorage.setItem("mcp_vue_token", r.sessionToken);
     if (r.user?.roles) localStorage.setItem("mcp_vue_roles", JSON.stringify(r.user.roles));
+    if (Array.isArray(r.user?.permissions)) localStorage.setItem("mcp_vue_permissions", JSON.stringify(r.user.permissions));
+    else localStorage.removeItem("mcp_vue_permissions");
     if (r.mustChangePassword) {
       showForcePwdModal.value = true;
       toast("密码已重置，请先设置新密码");
@@ -150,6 +152,8 @@ async function quickLogin(userId) {
     const r = await api("/api/v1/auth/login", { method: "POST", body: { userId } });
     localStorage.setItem("mcp_vue_token", r.sessionToken);
     if (r.user?.roles) localStorage.setItem("mcp_vue_roles", JSON.stringify(r.user.roles));
+    if (Array.isArray(r.user?.permissions)) localStorage.setItem("mcp_vue_permissions", JSON.stringify(r.user.permissions));
+    else localStorage.removeItem("mcp_vue_permissions");
     toast(r.message);
     router.push("/portal/process-center");
   } catch (e) { toast(e.message); }

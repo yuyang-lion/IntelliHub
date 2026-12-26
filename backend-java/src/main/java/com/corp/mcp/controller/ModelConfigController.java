@@ -43,7 +43,7 @@ public class ModelConfigController {
     }
 
     private boolean isModelAdmin() {
-        return sessionContext.hasAnyRole(iam, "PLATFORM_ADMIN", "ORG_ADMIN");
+        return sessionContext.hasWritePermission(iam, "C09");
     }
 
     public static final List<Map<String, Object>> PROVIDERS = List.of(

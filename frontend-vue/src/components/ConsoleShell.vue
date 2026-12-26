@@ -100,8 +100,14 @@ async function loadPending() {
   try {
     const b = await api("/api/v1/bootstrap");
     if (b?.user?.name) userName.value = b.user.name;
-    if (b?.user?.roles) userRoles.value = b.user.roles;
-    if (Array.isArray(b?.user?.permissions)) userPermissions.value = b.user.permissions;
+    if (b?.user?.roles) {
+      userRoles.value = b.user.roles;
+      localStorage.setItem("mcp_vue_roles", JSON.stringify(b.user.roles));
+    }
+    if (Array.isArray(b?.user?.permissions)) {
+      userPermissions.value = b.user.permissions;
+      localStorage.setItem("mcp_vue_permissions", JSON.stringify(b.user.permissions));
+    }
     if (Array.isArray(b?.consoleMenuGroups) && b.consoleMenuGroups.length) {
       dbConsoleGroups.value = b.consoleMenuGroups;
     }

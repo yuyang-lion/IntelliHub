@@ -270,7 +270,82 @@ def main():
     assert st_ma == 200 and all(m.get("appCode") == "00601001" for m in r_ma.get("items", []))
     print("PASS: IAM real counts + org reassign + C06 Diff + C07 2-layer routing + Category CRUD + P01 app filter verified")
 
-    print("\n=== ALL 12 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n=== 13. v4.1 Network & Outbound SSRF Guard, Domain Certs & BPMN Network Request ===")
+    st_eg, r_eg = req("GET", "/api/v1/console/network/egress", token=tok_zw)
+    assert st_eg == 200 and "mode" in r_eg and "rules" in r_eg
+    # Loopback & cloud metadata must ALWAYS be blocked by SSRF baseline
+    st_ssrf1, r_ssrf1 = req("POST", "/api/v1/console/network/egress/check", {"url": "http://127.0.0.1:8080/api/v1/health"}, token=tok_zw)
+    assert st_ssrf1 == 200 and r_ssrf1.get("allowed") is False, f"Loopback should be blocked: {r_ssrf1}"
+    st_ssrf2, r_ssrf2 = req("POST", "/api/v1/console/network/egress/check", {"url": "http://169.254.169.254/latest/meta-data/"}, token=tok_zw)
+    assert st_ssrf2 == 200 and r_ssrf2.get("allowed") is False, f"Cloud metadata should be blocked: {r_ssrf2}"
+    # Network access BPMN template must exist and match NET_POLICY_APPROVAL
+    st_npm, r_npm = req("POST", "/api/v1/workflows/preview-match", {
+        "triggerEvent": "NET_POLICY_APPROVAL", "appCode": "00601001"
+    }, token=tok_zw)
+    assert st_npm == 200 and r_npm.get("workflow"), f"Expected NET_POLICY_APPROVAL workflow: {r_npm}"
+    # Platform domain & cert endpoint accessible for admin, forbidden for consumer
+    st_net_ok, r_net_ok = req("GET", "/api/v1/console/network", token=tok_zw)
+    assert st_net_ok == 200 and "domains" in r_net_ok
+    st_net_403, _ = req("GET", "/api/v1/console/network", token=tok_wq)
+    assert st_net_403 == 403, f"Consumer must be blocked from /console/network, got {st_net_403}"
+    print("PASS: SSRF baselines, network BPMN routing & permission guard verified")
+
+    print("\n=== 14. v4.1 Dynamic Permission Menus, Custom Role + Org-Tree Batch Add + Real Runtime RBAC & DataScope ===")
+    st_pm_db, r_pm_db = req("GET", "/api/v1/iam/permission-menus", token=tok_zw)
+    assert st_pm_db == 200 and len(r_pm_db.get("groups", [])) >= 4
+    # Create temporary SERVICE_ORG custom role granting ONLY C05 (Network & Outbound Security) + P01
+    st_cr, r_cr = req("POST", "/api/v1/iam/roles", {
+        "roleName": "E2E网安自定义专员",
+        "desc": "仅授权网络与外联安全模块",
+        "dataScope": "SERVICE_ORG",
+        "permissions": ["P01", "C05"]
+    }, token=tok_zw)
+    assert st_cr == 201, f"Create custom role failed: {st_cr} {r_cr}"
+    custom_role_code = r_cr["role"]["roleCode"]
+    try:
+        # Batch add via org-tree picker: u_wangqiang added, u_auditor blocked by SOD-003 (test against PROVIDER)
+        st_batch, r_batch = req("POST", "/api/v1/iam/roles/PROVIDER/members", {
+            "userIds": ["u_wangqiang", "u_auditor"]
+        }, token=tok_zw)
+        assert st_batch == 200 and r_batch.get("addedCount") == 1 and len(r_batch.get("blocked", [])) == 1, f"Unexpected batch add: {r_batch}"
+        req("DELETE", "/api/v1/iam/roles/PROVIDER/members/u_wangqiang", token=tok_zw)
+
+        # Assign custom role (C05 only) to u_wangqiang, then re-login as u_wangqiang and test real runtime RBAC!
+        st_add_cr, _ = req("POST", f"/api/v1/iam/roles/{custom_role_code}/members", {"userIds": ["u_wangqiang"]}, token=tok_zw)
+        assert st_add_cr == 200
+        st_wq2, r_wq2 = login_token(user_id="u_wangqiang")
+        assert st_wq2 == 200
+        tok_wq_custom = r_wq2["sessionToken"]
+        st_bs_wq, r_bs_wq = req("GET", "/api/v1/bootstrap", token=tok_wq_custom)
+        assert st_bs_wq == 200 and "C05" in r_bs_wq["user"].get("permissions", []), f"Custom perm C05 missing: {r_bs_wq['user']}"
+        assert r_bs_wq["user"].get("dataScope") == "SERVICE_ORG"
+        # Granted module C05 -> 200 OK
+        st_c05_allow, r_c05_allow = req("GET", "/api/v1/console/network/egress", token=tok_wq_custom)
+        assert st_c05_allow == 200 and r_c05_allow.get("canManage") is True, f"Custom C05 role should access C05: {st_c05_allow} {r_c05_allow}"
+        # Ungranted modules C06 / I03 / I04 -> 403 Forbidden
+        st_c06_deny, _ = req("GET", "/api/v1/console/audit/logs", token=tok_wq_custom)
+        assert st_c06_deny == 403, f"Custom C05-only role must NOT access C06: {st_c06_deny}"
+        st_i04_deny, _ = req("GET", "/api/v1/iam/auth-config", token=tok_wq_custom)
+        assert st_i04_deny == 403, f"Custom C05-only role must NOT access I04: {st_i04_deny}"
+        st_i03_deny, _ = req("POST", "/api/v1/iam/roles", {"roleName": "越权角色"}, token=tok_wq_custom)
+        assert st_i03_deny == 403, f"Custom C05-only role must NOT create roles: {st_i03_deny}"
+        # SERVICE_ORG dataScope check: u_wangqiang (org 00602) should NOT see Zhejiang user u_chengong (571)
+        st_u_scoped, r_u_scoped = req("GET", "/api/v1/iam/users", token=tok_wq_custom)
+        assert st_u_scoped == 200
+        scoped_ids = {u["userId"] for u in r_u_scoped.get("items", [])}
+        assert "u_wangqiang" in scoped_ids and "u_chengong" not in scoped_ids, f"SERVICE_ORG filter failed: {scoped_ids}"
+    finally:
+        req("DELETE", f"/api/v1/iam/roles/{custom_role_code}", token=tok_zw)
+    print("PASS: Dynamic menus, custom role runtime RBAC (200/403), SERVICE_ORG dataScope & org-tree batch add verified")
+
+    print("\n=== 15. v4.1 Zero-Code API Data Sources & Multi-Version Workbench ===")
+    st_src, r_src = req("GET", "/api/v1/console/api-sources", token=tok_zw)
+    assert st_src == 200 and "items" in r_src
+    st_ver, r_ver = req("GET", "/api/v1/console/assets/MCP/M0060100021/versions", token=tok_zw)
+    assert st_ver == 200 and "versions" in r_ver
+    print("PASS: Zero-Code API sources & Multi-Version Workbench API verified")
+
+    print("\n=== ALL 15 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":
