@@ -2,6 +2,8 @@ package com.corp.mcp.service;
 
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -11,6 +13,7 @@ import java.util.List;
 
 @Component
 public class DataSeeder implements CommandLineRunner {
+    private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
     private final JdbcTemplate jdbcTemplate;
     private final McpServiceMapper mcpMapper;
     private final McpOrderMapper orderMapper;
@@ -43,6 +46,18 @@ public class DataSeeder implements CommandLineRunner {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private BpmnWorkflowEngine workflowEngine;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CryptoService crypto;
+
+    @org.springframework.beans.factory.annotation.Value("${app.default-init-password:Admin@2026}")
+    private String defaultInitPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.init-must-change-password:false}")
+    private boolean initMustChangePassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.demo-mode:false}")
+    private boolean demoMode;
 
     public DataSeeder(JdbcTemplate jdbcTemplate,
                       McpServiceMapper mcpMapper, McpOrderMapper orderMapper,
@@ -99,6 +114,7 @@ public class DataSeeder implements CommandLineRunner {
         if (serviceOrgMapper.selectCount(null) == 0) seedServiceOrgs();
         if (appMapper.selectCount(null) == 0) seedApps();
         if (userMapper.selectCount(null) == 0) seedUsers();
+        ensureSeedUserPasswords();
         backfillAppKeysAndUserPats();
         if (roleMapper.selectCount(null) == 0) seedRoles();
         ensurePermissionMenuSchemaAndSeed();
@@ -306,6 +322,50 @@ public class DataSeeder implements CommandLineRunner {
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Smoothly migrates legacy DB user accounts on startup:
+     * 1) Backfills blank/NULL passwords with PBKDF2-SHA256 hash of defaultInitPassword
+     * 2) Upgrades legacy plaintext passwords in-place to PBKDF2-SHA256 without changing user credentials
+     * 3) Leaves already PBKDF2-hashed passwords untouched
+     */
+    public static int migrateLegacyUserPasswords(IamUserMapper mapper, CryptoService cryptoSvc,
+                                                 String initPassword, boolean mustChangeOnBackfill) {
+        if (mapper == null || cryptoSvc == null) return 0;
+        String effectiveInitPwd = (initPassword != null && !initPassword.isBlank())
+                ? initPassword.trim() : "Admin@2026";
+        int updated = 0;
+        for (IamUser u : mapper.selectList(null)) {
+            String raw = u.getPassword();
+            if (raw == null || raw.isBlank()) {
+                u.setPassword(cryptoSvc.hashPassword(effectiveInitPwd));
+                if (mustChangeOnBackfill) {
+                    u.setMustChangePassword(true);
+                }
+                mapper.updateById(u);
+                updated++;
+            } else if (!cryptoSvc.isHashedPassword(raw)) {
+                u.setPassword(cryptoSvc.hashPassword(raw.trim()));
+                mapper.updateById(u);
+                updated++;
+            }
+        }
+        return updated;
+    }
+
+    private void ensureSeedUserPasswords() {
+        int migrated = migrateLegacyUserPasswords(userMapper, crypto, defaultInitPassword, initMustChangePassword);
+        if (migrated > 0) {
+            boolean usingDefault = defaultInitPassword == null || defaultInitPassword.isBlank()
+                    || "Admin@2026".equals(defaultInitPassword.trim());
+            if (!demoMode && usingDefault) {
+                log.warn("[SECURITY] Backfilled/migrated {} account password(s) using default APP_INIT_PASSWORD. "
+                        + "For production deployments, set a custom APP_INIT_PASSWORD or change the admin password immediately.", migrated);
+            } else {
+                log.info("[SECURITY] Smoothly migrated {} legacy/uninitialized account password(s) to PBKDF2-SHA256.", migrated);
+            }
+        }
+    }
+
     private void backfillAppKeysAndUserPats() {
         for (IamApp app : appMapper.selectList(null)) {
             if (!"PENDING".equalsIgnoreCase(app.getStatus()) && (app.getApiKey() == null || app.getApiKey().isBlank())) {
@@ -327,6 +387,9 @@ public class DataSeeder implements CommandLineRunner {
                 "ALTER TABLE iam_user ADD COLUMN password VARCHAR(255) DEFAULT NULL",
                 "ALTER TABLE iam_user MODIFY COLUMN password VARCHAR(255) DEFAULT NULL",
                 "ALTER TABLE iam_user ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0",
+                "ALTER TABLE iam_user ADD COLUMN failed_login_attempts INT NOT NULL DEFAULT 0",
+                "ALTER TABLE iam_user ADD COLUMN locked_until BIGINT DEFAULT NULL",
+                "ALTER TABLE iam_session ADD COLUMN expires_at BIGINT DEFAULT NULL",
                 "ALTER TABLE mcp_order ADD COLUMN transferred_to_id VARCHAR(64) DEFAULT NULL",
                 "ALTER TABLE mcp_order ADD COLUMN transferred_to_name VARCHAR(100) DEFAULT NULL",
                 "ALTER TABLE mcp_order MODIFY COLUMN comment TEXT",

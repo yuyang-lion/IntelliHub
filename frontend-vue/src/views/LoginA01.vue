@@ -44,6 +44,11 @@
       </div>
 
       <div class="lg-card">
+        <div v-if="sessionExpiredNotice" class="lg-info-banner" style="background:#fef3c7;border-color:#fde68a;color:#92400e">
+          <span>⚠</span>
+          <span>您的登录会话已过期、被管理员强制下线或已在其他标签页退出，请重新登录。</span>
+        </div>
+
         <!-- ==================== 态 B：强制企业 SSO 管控态 ==================== -->
         <template v-if="isEnforceSsoMode">
           <div class="lg-card-head">
@@ -186,7 +191,7 @@
                 <label>短信验证码</label>
                 <div style="display:flex;gap:8px">
                   <input v-model="sms" class="form-input" placeholder="6 位验证码" @keyup.enter="doLocalLogin('SMS')" />
-                  <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" @click="toast('演示验证码：123456')">
+                  <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" @click="requestSmsCode">
                     获取验证码
                   </button>
                 </div>
@@ -255,17 +260,27 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 
+const route = useRoute();
 const router = useRouter();
+const sessionExpiredNotice = computed(() => route.query.reason === "expired");
+
+function resolvePostLoginPath(defaultPath = "/portal/mcp") {
+  const redir = typeof route.query.redirect === "string" ? route.query.redirect : "";
+  if (redir && redir.startsWith("/") && !redir.startsWith("//") && !redir.startsWith("/login")) {
+    return redir;
+  }
+  return defaultPath;
+}
 const tab = ref("PWD");
-const phone = ref("13800138001");
-const sms = ref("123456");
-const account = ref("zhangwei");
-const password = ref("Admin@2026");
+const phone = ref("");
+const sms = ref("");
+const account = ref("");
+const password = ref("");
 const showPwd = ref(false);
 const keepSignedIn = ref(true);
 const submitting = ref(false);
@@ -277,7 +292,7 @@ const emgPassword = ref("");
 const showEmgPwd = ref(false);
 
 // Dynamic config from /api/v1/auth/config
-const demoMode = ref(true);
+const demoMode = ref(false);
 const ssoProviders = ref([]);
 const loginMethods = reactive({
   passwordEnabled: true,
@@ -321,6 +336,12 @@ async function loadPublicConfig() {
   try {
     const cfg = await api("/api/v1/auth/config");
     demoMode.value = Boolean(cfg.demoMode);
+    if (demoMode.value) {
+      if (!account.value) account.value = "zhangwei";
+      if (!password.value) password.value = "Admin@2026";
+      if (!phone.value) phone.value = "13800138001";
+      if (!sms.value) sms.value = "123456";
+    }
     if (Array.isArray(cfg.ssoProviders)) ssoProviders.value = cfg.ssoProviders;
     if (cfg.loginMethods) Object.assign(loginMethods, cfg.loginMethods);
     if (cfg.sessionPolicy) {
@@ -332,6 +353,14 @@ async function loadPublicConfig() {
     }
   } catch {
     // Graceful fallback if auth config fails
+  }
+}
+
+function requestSmsCode() {
+  if (demoMode.value) {
+    toast("演示验证码：123456");
+  } else {
+    toast("生产模式尚未接入企业短信网关，请使用账号密码或企业单点登录");
   }
 }
 
@@ -353,15 +382,25 @@ async function doSsoLogin(provider) {
 }
 
 async function doLocalLogin(type) {
+  if (type === "PWD" && (!account.value.trim() || !password.value.trim())) {
+    toast("请输入企业账号与登录密码");
+    return;
+  }
+  if (type === "SMS" && (!phone.value.trim() || !sms.value.trim())) {
+    toast("请输入企业手机号与短信验证码");
+    return;
+  }
   submitting.value = true;
   try {
     const r = await api("/api/v1/auth/login", {
       method: "POST",
       body: {
         loginType: type,
-        phone: phone.value,
-        account: account.value,
+        phone: phone.value.trim(),
+        smsCode: sms.value.trim(),
+        account: account.value.trim(),
         password: password.value,
+        keepSignedIn: keepSignedIn.value,
       },
     });
     persistAuthSession(r);
@@ -371,7 +410,7 @@ async function doLocalLogin(type) {
       return;
     }
     toast(r.message);
-    router.push("/portal/mcp");
+    router.push(resolvePostLoginPath("/portal/mcp"));
   } catch (e) {
     toast(e.message);
   } finally {
@@ -382,6 +421,10 @@ async function doLocalLogin(type) {
 async function doEmergencyLogin() {
   if (!emgAccount.value.trim()) {
     toast("请输入超级管理员账号或工号");
+    return;
+  }
+  if (!emgPassword.value.trim()) {
+    toast("请输入应急登录密码");
     return;
   }
   submitting.value = true;
@@ -396,6 +439,11 @@ async function doEmergencyLogin() {
       },
     });
     persistAuthSession(r);
+    if (r.mustChangePassword) {
+      showForcePwdModal.value = true;
+      toast("密码已重置，请先设置新密码");
+      return;
+    }
     toast("⚠ 已通过超级管理员应急通道登录（已记录安全审计）");
     router.push("/console/i04");
   } catch (e) {
@@ -414,7 +462,7 @@ async function submitForceChangePwd() {
     const r = await api("/api/v1/auth/change-password", { method: "POST", body: { newPassword: newPassword.value } });
     toast("✓ " + r.message);
     showForcePwdModal.value = false;
-    router.push("/portal/mcp");
+    router.push(resolvePostLoginPath("/portal/mcp"));
   } catch (e) {
     toast(e.message);
   }

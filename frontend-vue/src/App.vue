@@ -91,9 +91,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, toast, toastState } from "./api.js";
+import { api, clearLocalAuthSession, toast, toastState } from "./api.js";
 import { t } from "./i18n.js";
 import { getFirstAllowedConsolePath } from "./router.js";
 import LanguageSwitcher from "./components/LanguageSwitcher.vue";
@@ -204,16 +204,65 @@ async function switchAccount(userId) {
 
 async function logout() {
   await api("/api/v1/auth/logout", { method: "POST" }).catch(() => {});
-  localStorage.removeItem("mcp_vue_token");
-  localStorage.removeItem("mcp_vue_roles");
-  localStorage.removeItem("mcp_vue_permissions");
+  clearLocalAuthSession("LOGOUT");
   toast("已安全退出登录");
   router.push("/login");
+}
+
+let lastVisibilityCheckAt = 0;
+
+function onStorageSync(e) {
+  if (e.key === "mcp_vue_auth_event" && e.newValue) {
+    try {
+      const evt = JSON.parse(e.newValue);
+      if ((evt.type === "SESSION_REVOKED" || evt.type === "LOGOUT") && route.path !== "/login") {
+        toast(evt.type === "SESSION_REVOKED"
+          ? "当前会话已失效或被管理员强制下线，请重新登录"
+          : "已在其他标签页退出登录");
+        router.replace({
+          path: "/login",
+          query: evt.type === "SESSION_REVOKED"
+            ? { reason: "expired", redirect: route.fullPath }
+            : {},
+        });
+      }
+    } catch {
+      // Ignore malformed cross-tab payload
+    }
+  } else if (e.key === "mcp_vue_token") {
+    if (!e.newValue && route.path !== "/login") {
+      router.replace({ path: "/login", query: { reason: "expired", redirect: route.fullPath } });
+    } else if (e.newValue && e.newValue !== e.oldValue && route.path !== "/login") {
+      refreshCounts();
+      userVersion.value++;
+    }
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState !== "visible" || route.path === "/login") return;
+  if (!localStorage.getItem("mcp_vue_token")) {
+    router.replace({ path: "/login", query: { reason: "expired", redirect: route.fullPath } });
+    return;
+  }
+  const now = Date.now();
+  if (now - lastVisibilityCheckAt < 15000) return;
+  lastVisibilityCheckAt = now;
+  // Quietly verify session validity when returning to an idle tab (triggers 401 cross-tab recovery if kicked/expired)
+  api("/api/v1/auth/me").catch(() => {});
 }
 
 onMounted(() => {
   refreshCounts();
   window.addEventListener("intellihub:refresh-counts", refreshCounts);
+  window.addEventListener("storage", onStorageSync);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("intellihub:refresh-counts", refreshCounts);
+  window.removeEventListener("storage", onStorageSync);
+  document.removeEventListener("visibilitychange", onVisibilityChange);
 });
 watch(() => route.path, refreshCounts);
 </script>

@@ -1265,6 +1265,11 @@ public class IamMemoryStore {
             maxFail = Integer.parseInt(String.valueOf(current.getOrDefault("maxFailedAttempts", 5)));
         } catch (Exception ignored) {}
         current.put("maxFailedAttempts", Math.max(3, Math.min(20, maxFail)));
+        int lockMin = 15;
+        try {
+            lockMin = Integer.parseInt(String.valueOf(current.getOrDefault("lockMinutes", 15)));
+        } catch (Exception ignored) {}
+        current.put("lockMinutes", Math.max(1, Math.min(1440, lockMin)));
         IamGatewayAuthConfig cfg = new IamGatewayAuthConfig();
         cfg.setConfigKey("default");
         cfg.setConfigJson(toJson(current));
@@ -1286,8 +1291,11 @@ public class IamMemoryStore {
         if (userMapper != null) {
             for (IamUser u : userMapper.selectList(null)) userMap.put(u.getUserId(), u);
         }
+        long nowSec = java.time.Instant.now().getEpochSecond();
         return sessionMapper.selectList(new LambdaQueryWrapper<IamSession>().eq(IamSession::getRevoked, false))
-                .stream().map(s -> {
+                .stream()
+                .filter(s -> s.getExpiresAt() == null || s.getExpiresAt() > nowSec)
+                .map(s -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     boolean isCur = currentJti != null && currentJti.equals(s.getSessionId());
                     IamUser u = userMap.get(s.getUserId());
@@ -1305,6 +1313,7 @@ public class IamMemoryStore {
                     m.put("clientCategory", parsed[0]);
                     m.put("clientDisplay", parsed[1]);
                     m.put("lastActiveAt", s.getLastActiveAt() != null ? s.getLastActiveAt() : "");
+                    m.put("expiresAt", s.getExpiresAt());
                     m.put("isCurrent", isCur);
                     m.put("revoked", Boolean.TRUE.equals(s.getRevoked()));
                     return m;

@@ -11,12 +11,15 @@ Covers:
   7. P06 Real TRANSFER (changes assignee, moves todo, blocks SOD-001 transfer to applicant)
   8. P06 Delegation validation (self/cycle/date-window checks) + URGE audit logging
 """
+import base64
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
 
 BASE = "http://127.0.0.1:8080"
+INIT_PWD = os.getenv("APP_INIT_PASSWORD", "Admin@2026")
 
 
 def req(method, path, body=None, token=None, accept_lang=None):
@@ -45,19 +48,30 @@ def login_token(user_id=None, account=None, password=None):
     if account:
         body["account"] = account
         body["loginType"] = "PWD"
-    if password:
+    if password is not None:
         body["password"] = password
     st, res = req("POST", "/api/v1/auth/login", body)
     return st, res
 
 
+def login_account(account, candidate_passwords=None):
+    passwords = candidate_passwords or [INIT_PWD]
+    last = (0, {})
+    for pwd in passwords:
+        st, res = login_token(account=account, password=pwd)
+        last = (st, res)
+        if st == 200:
+            return st, res
+    return last
+
+
 def main():
     print("=== 1. Concurrent Multi-User Bearer Token Isolation ===")
-    st1, r_zw = login_token(user_id="u_zhangwei")
-    st2, r_cg = login_token(user_id="u_chengong")
-    st3, r_ln = login_token(user_id="u_lina")
-    st4, r_wq = login_token(user_id="u_wangqiang")
-    assert st1 == st2 == st3 == st4 == 200
+    st1, r_zw = login_account("zhangwei")
+    st2, r_cg = login_account("chengong")
+    st3, r_ln = login_account("lina", [INIT_PWD, "LinaPass2026", "12345678"])
+    st4, r_wq = login_account("wangqiang")
+    assert st1 == st2 == st3 == st4 == 200, f"Initial PWD logins failed: {st1}, {st2}, {st3}, {st4}"
     tok_zw, tok_cg, tok_ln, tok_wq = (
         r_zw["sessionToken"],
         r_cg["sessionToken"],
@@ -206,10 +220,18 @@ def main():
     st_sw, _ = req("POST", "/api/v1/auth/switch-user", {"userId": "u_chengong"}, token=tok_wq)
     if not pub_cfg.get("demoMode"):
         assert st_sw == 403, f"Expected 403 for switch-user when demo-mode=false, got {st_sw}"
+        # Production mode MUST reject all simulated / unverified login bypasses
+        assert req("POST", "/api/v1/auth/login", {})[0] == 400, "Empty body must return 400 in prod"
+        assert req("POST", "/api/v1/auth/login", {"userId": "u_zhangwei"})[0] == 403, "Demo userId login must return 403 in prod"
+        assert req("POST", "/api/v1/auth/login", {"loginType": "SSO"})[0] == 403, "Simulated SSO must return 403 in prod"
+        assert req("POST", "/api/v1/auth/login", {"loginType": "SSO", "providerId": "idp_4a"})[0] == 403, "Simulated SSO provider must return 403 in prod"
+        assert req("POST", "/api/v1/auth/login", {"loginType": "SMS", "phone": "13800138001", "smsCode": "123456"})[0] == 403, "Simulated SMS must return 403 in prod"
+        assert req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": ""})[0] == 401, "Empty PWD must return 401"
+        assert req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": "WrongPassword!"})[0] == 401, "Wrong PWD must return 401"
     else:
         assert st_sw == 200, f"Expected 200 for switch-user when demo-mode=true, got {st_sw}"
     # Logout revokes JWT immediately
-    _, r_tmp = login_token(user_id="u_wangqiang")
+    _, r_tmp = login_account("wangqiang")
     tmp_tok = r_tmp["sessionToken"]
     st_lo, _ = req("POST", "/api/v1/auth/logout", {}, token=tmp_tok)
     assert st_lo == 200
@@ -313,7 +335,7 @@ def main():
         # Assign custom role (C05 only) to u_wangqiang, then re-login as u_wangqiang and test real runtime RBAC!
         st_add_cr, _ = req("POST", f"/api/v1/iam/roles/{custom_role_code}/members", {"userIds": ["u_wangqiang"]}, token=tok_zw)
         assert st_add_cr == 200
-        st_wq2, r_wq2 = login_token(user_id="u_wangqiang")
+        st_wq2, r_wq2 = login_account("wangqiang")
         assert st_wq2 == 200
         tok_wq_custom = r_wq2["sessionToken"]
         st_bs_wq, r_bs_wq = req("GET", "/api/v1/bootstrap", token=tok_wq_custom)
@@ -371,9 +393,12 @@ def main():
             "clientSecret": ""
         }, token=tok_zw)
         assert st_up == 200 and r_up["provider"]["hasClientSecret"] is True
-        # SSO login via new providerId succeeds
+        # Simulated SSO login via new providerId: blocked (403) in prod, allowed (200) only in demoMode
         st_sso_l, r_sso_l = req("POST", "/api/v1/auth/login", {"loginType": "SSO", "providerId": new_pid})
-        assert st_sso_l == 200 and r_sso_l.get("sessionToken")
+        if r_ac.get("demoMode"):
+            assert st_sso_l == 200 and r_sso_l.get("sessionToken")
+        else:
+            assert st_sso_l == 403, f"Simulated SSO must be blocked (403) when demoMode=false, got {st_sso_l}"
         # Built-in provider cannot be deleted
         st_del_bi, _ = req("DELETE", "/api/v1/iam/providers/idp_4a", token=tok_zw)
         assert st_del_bi == 403
@@ -386,13 +411,18 @@ def main():
     assert st_enf == 200
     try:
         # Ordinary password login must be blocked (403)
-        st_blk, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "any"})
+        st_blk, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": INIT_PWD})
         assert st_blk == 403, f"Ordinary password login must be blocked under enforceSsoOnly, got {st_blk}"
-        # Non-admin emergency login must be blocked (403)
-        st_emg_no, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "any", "emergencyAdmin": True})
+        # Non-admin emergency login must be blocked (403) even with valid password
+        st_emg_no, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": INIT_PWD, "emergencyAdmin": True})
         assert st_emg_no == 403, f"Non-admin emergency login must be blocked, got {st_emg_no}"
-        # Super-admin emergency login must succeed (200)
-        st_emg_ok, r_emg_ok = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": "", "emergencyAdmin": True})
+        # Super-admin emergency login MUST reject empty or wrong password (401)
+        st_emg_empty, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": "", "emergencyAdmin": True})
+        assert st_emg_empty == 401, f"Super-admin emergency login with empty password must return 401, got {st_emg_empty}"
+        st_emg_bad, _ = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": "WrongPassword!", "emergencyAdmin": True})
+        assert st_emg_bad == 401, f"Super-admin emergency login with wrong password must return 401, got {st_emg_bad}"
+        # Super-admin emergency login with valid PBKDF2 password must succeed (200)
+        st_emg_ok, r_emg_ok = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "zhangwei", "password": INIT_PWD, "emergencyAdmin": True})
         assert st_emg_ok == 200 and r_emg_ok.get("sessionToken"), f"Super-admin emergency login should succeed: {st_emg_ok} {r_emg_ok}"
     finally:
         req("PUT", "/api/v1/iam/auth-config", {"enforceSsoOnly": False}, token=tok_zw)
@@ -404,7 +434,43 @@ def main():
     assert len(cur_sess) == 1, f"Expected exactly 1 current session, got {len(cur_sess)}"
     st_self_kick, _ = req("DELETE", f"/api/v1/iam/sessions/{cur_sess[0]['sessionId']}", token=tok_zw)
     assert st_self_kick == 400, f"Self-kick must return 400, got {st_self_kick}"
-    print("PASS: Dynamic /auth/config, SSO CRUD, Enforce-SSO + Emergency Admin & Session Self-Kick Guard verified")
+
+    # Verify dynamic sessionTtlHours & keepSignedIn=False are reflected in JWT exp-iat and DB-backed failed lockout works
+    st_pol6, _ = req("PUT", "/api/v1/iam/auth-config", {"sessionTtlHours": 6, "maxFailedAttempts": 3, "lockMinutes": 15}, token=tok_zw)
+    assert st_pol6 == 200
+    try:
+        st_l6, r_l6 = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": INIT_PWD, "keepSignedIn": True})
+        assert st_l6 == 200
+        tok6 = r_l6["sessionToken"]
+        p6 = tok6.split(".")[1]
+        claims6 = json.loads(base64.urlsafe_b64decode(p6 + "=" * (-len(p6) % 4)).decode())
+        assert claims6["exp"] - claims6["iat"] == 6 * 3600, f"Expected 6h TTL, got {claims6['exp'] - claims6['iat']}"
+        req("POST", "/api/v1/auth/logout", {}, token=tok6)
+
+        st_l2, r_l2 = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": INIT_PWD, "keepSignedIn": False})
+        assert st_l2 == 200
+        tok2 = r_l2["sessionToken"]
+        p2 = tok2.split(".")[1]
+        claims2 = json.loads(base64.urlsafe_b64decode(p2 + "=" * (-len(p2) % 4)).decode())
+        assert claims2["exp"] - claims2["iat"] == 2 * 3600, f"Expected 2h short TTL, got {claims2['exp'] - claims2['iat']}"
+        req("POST", "/api/v1/auth/logout", {}, token=tok2)
+
+        # Trigger 3 failed logins on wangqiang -> 401, 401, 423 Locked
+        assert req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "BadLock1"})[0] == 401
+        assert req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "BadLock2"})[0] == 401
+        assert req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": "BadLock3"})[0] == 423
+        # Even valid password must be rejected with 423 while locked
+        assert req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": INIT_PWD})[0] == 423
+        # Admin activating account clears DB lockout immediately
+        st_unlk, _ = req("POST", "/api/v1/iam/users/u_wangqiang/status", {"status": "ACTIVE"}, token=tok_zw)
+        assert st_unlk == 200
+        st_ok_after, r_ok_after = req("POST", "/api/v1/auth/login", {"loginType": "PWD", "account": "wangqiang", "password": INIT_PWD})
+        assert st_ok_after == 200
+        req("POST", "/api/v1/auth/logout", {}, token=r_ok_after["sessionToken"])
+    finally:
+        req("PUT", "/api/v1/iam/auth-config", {"sessionTtlHours": 24, "maxFailedAttempts": 5, "lockMinutes": 15}, token=tok_zw)
+        req("POST", "/api/v1/iam/users/u_wangqiang/status", {"status": "ACTIVE"}, token=tok_zw)
+    print("PASS: Dynamic /auth/config, SSO CRUD, Enforce-SSO + Emergency Admin, Dynamic TTL, DB Lockout & Session Self-Kick Guard verified")
 
     print("\n=== ALL 16 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 

@@ -50,9 +50,14 @@ public class UserSessionContext {
     }
 
     public String issueToken(String userId, String userName, String loginType, String ip, String device) {
+        return issueToken(userId, userName, loginType, ip, device, this.jwtTtlSeconds);
+    }
+
+    public String issueToken(String userId, String userName, String loginType, String ip, String device, long ttlSeconds) {
         String jti = "ses_jwt_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        long effectiveTtl = ttlSeconds > 0 ? ttlSeconds : this.jwtTtlSeconds;
         long nowSec = Instant.now().getEpochSecond();
-        long expSec = nowSec + jwtTtlSeconds;
+        long expSec = nowSec + effectiveTtl;
 
         IamSession session = new IamSession();
         session.setSessionId(jti);
@@ -62,6 +67,7 @@ public class UserSessionContext {
         session.setIp(ip != null && !ip.isBlank() ? ip : "127.0.0.1");
         session.setDevice(device != null && !device.isBlank() ? device : "Web Browser");
         session.setLastActiveAt(LocalDateTime.now().format(DT_MIN));
+        session.setExpiresAt(expSec);
         session.setRevoked(false);
         sessionMapper.insert(session);
 
@@ -85,7 +91,7 @@ public class UserSessionContext {
         }
     }
 
-    public record VerifiedToken(String userId, String jti) {}
+    public record VerifiedToken(String userId, String jti, long iat, long exp) {}
 
     public VerifiedToken verifyToken(String token) {
         if (token == null || token.isBlank()) return null;
@@ -103,15 +109,22 @@ public class UserSessionContext {
             Map<String, Object> claims = objectMapper.readValue(payloadBytes, new TypeReference<>() {});
             String sub = claims.get("sub") != null ? String.valueOf(claims.get("sub")) : null;
             String jti = claims.get("jti") != null ? String.valueOf(claims.get("jti")) : null;
+            long iat = claims.get("iat") instanceof Number n ? n.longValue() : 0L;
             long exp = claims.get("exp") instanceof Number n ? n.longValue() : 0L;
+            long nowSec = Instant.now().getEpochSecond();
             if (sub == null || sub.isBlank() || jti == null || jti.isBlank()) return null;
-            if (Instant.now().getEpochSecond() >= exp) return null;
+            if (nowSec >= exp) return null;
 
             IamSession session = sessionMapper.selectById(jti);
             if (session == null || Boolean.TRUE.equals(session.getRevoked())) {
                 return null;
             }
-            return new VerifiedToken(sub, jti);
+            if (session.getExpiresAt() != null && nowSec >= session.getExpiresAt()) {
+                session.setRevoked(true);
+                sessionMapper.updateById(session);
+                return null;
+            }
+            return new VerifiedToken(sub, jti, iat, exp);
         } catch (Exception e) {
             return null;
         }

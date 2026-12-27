@@ -191,171 +191,340 @@ public class AuthIamController {
         String ua = request != null && request.getHeader("User-Agent") != null ? request.getHeader("User-Agent") : "Web Browser";
         if (ua.length() > 80) ua = ua.substring(0, 80);
 
-        if (body != null && !body.isEmpty()) {
-            String uid = body.get("userId") != null ? String.valueOf(body.get("userId")).trim() : "";
-            String acc = body.get("account") != null ? String.valueOf(body.get("account")).trim() : "";
-            String phone = body.get("phone") != null ? String.valueOf(body.get("phone")).trim() : "";
-            String pwd = body.get("password") != null ? String.valueOf(body.get("password")).trim() : "";
-            String providerId = body.get("providerId") != null ? String.valueOf(body.get("providerId")).trim() : "";
-            boolean emergencyAdmin = Boolean.TRUE.equals(body.get("emergencyAdmin"));
-            String loginType = body.get("loginType") != null ? String.valueOf(body.get("loginType")) : (acc.isBlank() ? "SSO" : "PWD");
-            boolean isSsoLogin = !providerId.isBlank() || "4A_SSO".equalsIgnoreCase(loginType) || "SSO".equalsIgnoreCase(loginType);
-            boolean isQuickDemoUid = !uid.isBlank() && acc.isBlank() && phone.isBlank() && !emergencyAdmin && providerId.isBlank();
-
-            Map<String, Object> authPolicy = iam.getGatewayAuthConfig();
-            boolean enforceSsoOnly = Boolean.TRUE.equals(authPolicy.get("enforceSsoOnly"));
-            boolean pwdEnabled = !Boolean.FALSE.equals(authPolicy.get("passwordLoginEnabled"));
-            boolean smsEnabled = !Boolean.FALSE.equals(authPolicy.get("smsLoginEnabled"));
-
-            if (!providerId.isBlank()) {
-                IamAuthProvider prov = iam.findAuthProvider(providerId);
-                if (prov == null || !Boolean.TRUE.equals(prov.getEnabled())) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("message", "该企业单点登录连接不存在或已被停用"));
-                }
-                loginType = prov.getProtocol() != null && !prov.getProtocol().isBlank() ? prov.getProtocol() : "SSO";
+        if (body == null || body.isEmpty()) {
+            if (!demoMode) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "请提供登录账号或身份凭据"));
             }
-
-            if (!isQuickDemoUid && !isSsoLogin) {
-                if (enforceSsoOnly && !emergencyAdmin) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("message", "管理员已开启统一单点登录管控，请使用企业单点登录（超管请使用应急通道）"));
-                }
-                if (!emergencyAdmin && "SMS".equalsIgnoreCase(loginType) && !smsEnabled) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("message", "管理员已停用手机短信验证码登录"));
-                }
-                if (!emergencyAdmin && "PWD".equalsIgnoreCase(loginType) && !pwdEnabled) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("message", "管理员已停用本地账号密码登录"));
-                }
-            }
-
-            List<Map<String, Object>> allUsers = iam.listUsers();
-            Map<String, Object> matched = null;
-            for (Map<String, Object> u : allUsers) {
-                if (!uid.isBlank() && uid.equals(u.get("userId"))) { matched = u; break; }
-                if (("PWD".equals(loginType) || emergencyAdmin || !acc.isBlank()) && !acc.isBlank()) {
-                    if (acc.equalsIgnoreCase(String.valueOf(u.get("master4aId")))
-                            || acc.equalsIgnoreCase(String.valueOf(u.get("empNo")))
-                            || acc.equalsIgnoreCase(String.valueOf(u.get("subAccount")))
-                            || acc.equals(String.valueOf(u.get("name")))) {
-                        matched = u;
-                        break;
-                    }
-                }
-                if ("SMS".equals(loginType) && phone.length() >= 4) {
-                    String last4 = phone.substring(phone.length() - 4);
-                    if (String.valueOf(u.get("phoneMasked")).endsWith(last4)) {
-                        matched = u;
-                        break;
-                    }
-                }
-            }
-            if (matched == null && isSsoLogin) {
-                matched = allUsers.stream().filter(u -> "u_zhangwei".equals(u.get("userId"))).findFirst().orElse(null);
-            }
-            if (matched == null) {
-                if (!demoMode || emergencyAdmin) {
-                    if (auditLog != null) {
-                        auditLog.recordWithOperator("AUTH", "AUTH", "AUTH_LOGIN_FAIL", "", acc.isBlank() ? phone : acc, acc,
-                                "USER", "", acc, "登录失败：账号不存在或认证凭据无效", null, null, "MEDIUM", "FAILED", "账号不存在或认证凭据无效");
-                    }
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                            .body(Map.of("message", "账号不存在或认证凭据无效"));
-                }
-                matched = allUsers.stream().filter(u -> "u_zhangwei".equals(u.get("userId"))).findFirst().orElse(null);
-                if (matched == null) {
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "系统未初始化管理员账户"));
-                }
-            }
-            if (emergencyAdmin) {
-                @SuppressWarnings("unchecked")
-                List<String> mRoles = matched.get("roles") instanceof List<?> rl
-                        ? rl.stream().map(String::valueOf).toList() : List.of();
-                if (!mRoles.contains("PLATFORM_ADMIN")) {
-                    if (auditLog != null) {
-                        auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_EMERGENCY_DENIED",
-                                String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), String.valueOf(matched.get("master4aId")),
-                                "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
-                                "非超级管理员尝试使用应急通道登录被拦截", null, null, "HIGH", "DENIED", "仅平台超级管理员可使用应急登录");
-                    }
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("message", "仅平台超级管理员可使用应急登录通道，请通过企业单点登录进入"));
-                }
-                loginType = "超管应急登录";
-            }
-            String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
-            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status) || "RESIGNED".equalsIgnoreCase(status)) {
-                if (auditLog != null) {
-                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_LOGIN_FAIL",
-                            String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), String.valueOf(matched.get("master4aId")),
-                            "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
-                            "离职/停用账号尝试登录被拦截", null, null, "HIGH", "DENIED", "该账户已离职或停用");
-                }
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("message", "该账户已离职或停用，无法登录"));
-            }
-
-            IamUser entity = iam.findUserEntity(String.valueOf(matched.get("userId")));
-            boolean mustChangePwd = false;
-            if ("PWD".equals(loginType) && entity != null
-                    && entity.getPassword() != null && !entity.getPassword().isBlank()) {
-                if (pwd.isBlank() || !crypto.verifyPassword(pwd, entity.getPassword())) {
-                    if (auditLog != null) {
-                        auditLog.recordWithOperator("AUTH", "AUTH", "AUTH_LOGIN_FAIL",
-                                entity.getUserId(), entity.getName(), entity.getMaster4aId(),
-                                "USER", entity.getUserId(), entity.getName(),
-                                "账密登录失败：PBKDF2-SHA256 密码校验未通过", null, null, "MEDIUM", "FAILED", "密码错误");
-                    }
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                            .body(Map.of("message", "密码错误，请使用重置后的密码（默认 12345678）重新登录"));
-                }
-                mustChangePwd = Boolean.TRUE.equals(entity.getMustChangePassword());
-            } else if (entity != null && Boolean.TRUE.equals(entity.getMustChangePassword())) {
-                mustChangePwd = true;
-            }
-
-            Map<String, Object> targetUser = buildUserView(matched);
+            Map<String, Object> cur = iam.currentUser;
             String token = sessionContext.issueToken(
-                    String.valueOf(targetUser.get("userId")),
-                    String.valueOf(targetUser.get("name")),
-                    loginType, ip, ua);
-            if (auditLog != null) {
-                String evtAction = emergencyAdmin ? "AUTH_EMERGENCY_LOGIN" : "AUTH_LOGIN_SUCCESS";
-                String evtCat = emergencyAdmin ? "SECURITY" : "AUTH";
-                String evtRisk = emergencyAdmin ? "HIGH" : "LOW";
-                auditLog.recordWithOperator(evtCat, "AUTH", evtAction,
-                        String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
-                        String.valueOf(matched.getOrDefault("subAccount", matched.getOrDefault("master4aId", ""))),
-                        "USER", String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
-                        emergencyAdmin ? "平台超级管理员通过应急通道登录成功" : ("用户登录成功（认证方式：" + loginType + "）"),
-                        null, Map.of("loginType", loginType, "ip", ip, "emergencyAdmin", emergencyAdmin), evtRisk, "SUCCESS", "");
-            }
+                    String.valueOf(cur.get("userId")),
+                    String.valueOf(cur.get("name")),
+                    "SSO_DEMO", ip, ua);
             return ResponseEntity.ok(Map.of(
                     "sessionToken", token,
-                    "user", targetUser,
+                    "user", cur,
                     "demoMode", demoMode,
-                    "mustChangePassword", mustChangePwd,
-                    "message", "欢迎回来，" + targetUser.get("name") + "（Spring Boot 3 + MySQL）"
+                    "mustChangePassword", false,
+                    "message", "欢迎回来，" + cur.get("name") + "（Spring Boot 3 + MySQL）"
             ));
         }
 
-        if (!demoMode) {
+        String uid = body.get("userId") != null ? String.valueOf(body.get("userId")).trim() : "";
+        String acc = body.get("account") != null ? String.valueOf(body.get("account")).trim() : "";
+        String phone = body.get("phone") != null ? String.valueOf(body.get("phone")).trim() : "";
+        String smsCode = body.get("smsCode") != null ? String.valueOf(body.get("smsCode")).trim()
+                : (body.get("code") != null ? String.valueOf(body.get("code")).trim() : "");
+        String pwd = body.get("password") != null ? String.valueOf(body.get("password")).trim() : "";
+        String providerId = body.get("providerId") != null ? String.valueOf(body.get("providerId")).trim() : "";
+        boolean emergencyAdmin = Boolean.TRUE.equals(body.get("emergencyAdmin"));
+        String rawLoginType = body.get("loginType") != null ? String.valueOf(body.get("loginType")).trim() : "";
+
+        // 1. Classify authentication mode unambiguously (prevent cross-mode fallthrough)
+        String authMode;
+        if (emergencyAdmin) {
+            authMode = "EMERGENCY_ADMIN";
+        } else if (!uid.isBlank() && acc.isBlank() && phone.isBlank() && providerId.isBlank()
+                && (rawLoginType.isBlank() || "DEMO".equalsIgnoreCase(rawLoginType))) {
+            authMode = "DEMO_UID";
+        } else if (!providerId.isBlank() || "4A_SSO".equalsIgnoreCase(rawLoginType) || "SSO".equalsIgnoreCase(rawLoginType)) {
+            authMode = "SSO";
+        } else if ("SMS".equalsIgnoreCase(rawLoginType)) {
+            authMode = "SMS";
+        } else if ("PWD".equalsIgnoreCase(rawLoginType) || !acc.isBlank()) {
+            authMode = "PWD";
+        } else {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("message", "请提供登录账号或身份凭据"));
+                    .body(Map.of("message", "不支持的登录方式或缺少必要认证凭据"));
         }
-        Map<String, Object> cur = iam.currentUser;
+
+        // 2. Enforce demo-mode & gateway auth policies BEFORE user resolution
+        Map<String, Object> authPolicy = iam.getGatewayAuthConfig();
+        boolean enforceSsoOnly = Boolean.TRUE.equals(authPolicy.get("enforceSsoOnly"));
+        boolean pwdEnabled = !Boolean.FALSE.equals(authPolicy.get("passwordLoginEnabled"));
+        boolean smsEnabled = !Boolean.FALSE.equals(authPolicy.get("smsLoginEnabled"));
+        String sessionLoginLabel = authMode;
+
+        if ("DEMO_UID".equals(authMode)) {
+            if (!demoMode) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_DEMO_LOGIN_DENIED",
+                            "", uid, uid, "USER", uid, uid,
+                            "非演示模式尝试快捷免密 userId 登录被拦截", null, Map.of("ip", ip), "HIGH", "DENIED",
+                            "APP_DEMO_MODE=false 禁止免密快捷登录");
+                }
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "安全策略拦截：当前环境未开启演示模式，禁止免密快捷登录"));
+            }
+            sessionLoginLabel = "DEMO_QUICK";
+        } else if ("SSO".equals(authMode)) {
+            if (!providerId.isBlank()) {
+                IamAuthProvider prov = iam.findAuthProvider(providerId);
+                if (prov == null || !Boolean.TRUE.equals(prov.getEnabled()) || !Boolean.TRUE.equals(prov.getWebLoginEnabled())) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(Map.of("message", "该企业单点登录连接不存在、已停用或未开启登录页展示"));
+                }
+                sessionLoginLabel = prov.getProtocol() != null && !prov.getProtocol().isBlank() ? prov.getProtocol() : "SSO";
+            } else {
+                sessionLoginLabel = "SSO";
+            }
+            // Direct POST SSO simulation is strictly restricted to demoMode=true.
+            // Production deployments must authenticate through real IdP OIDC/SAML callback verification.
+            if (!demoMode) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_SSO_SIMULATION_BLOCKED",
+                            "", providerId.isBlank() ? "SSO" : providerId, "",
+                            "AUTH_PROVIDER", providerId, sessionLoginLabel,
+                            "生产模式拦截未经 IdP 回调验签的模拟单点登录请求", null,
+                            Map.of("providerId", providerId, "ip", ip), "HIGH", "DENIED",
+                            "生产模式禁止模拟单点登录");
+                }
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "安全策略拦截：生产模式禁止模拟单点登录，请先完成企业 IdP（OIDC/SAML）回调验签集成，或使用账号密码 / 超管应急通道登录"));
+            }
+            sessionLoginLabel = sessionLoginLabel + " (Demo)";
+        } else if ("SMS".equals(authMode)) {
+            if (enforceSsoOnly) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "管理员已开启统一单点登录管控，请使用企业单点登录（超管请使用应急通道）"));
+            }
+            if (!smsEnabled) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "管理员已停用手机短信验证码登录"));
+            }
+            if (!demoMode) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_SMS_SIMULATION_BLOCKED",
+                            "", phone, "", "USER", "", phone,
+                            "生产模式拦截未接入真实短信网关的模拟验证码登录请求", null,
+                            Map.of("ip", ip), "HIGH", "DENIED", "生产模式禁止模拟短信验证码登录");
+                }
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "安全策略拦截：当前环境尚未接入企业短信网关，生产模式禁止模拟短信验证码登录"));
+            }
+            if (phone.length() < 4 || smsCode.isBlank() || !"123456".equals(smsCode)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "手机号或短信验证码错误（演示环境固定验证码：123456）"));
+            }
+            sessionLoginLabel = "SMS (Demo)";
+        } else if ("PWD".equals(authMode)) {
+            if (enforceSsoOnly) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "管理员已开启统一单点登录管控，请使用企业单点登录（超管请使用应急通道）"));
+            }
+            if (!pwdEnabled) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "管理员已停用本地账号密码登录"));
+            }
+            if (acc.isBlank() || pwd.isBlank()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "请输入登录账号与密码"));
+            }
+            sessionLoginLabel = "PWD";
+        } else if ("EMERGENCY_ADMIN".equals(authMode)) {
+            if (acc.isBlank() || pwd.isBlank()) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_EMERGENCY_FAIL",
+                            "", acc, acc, "USER", "", acc,
+                            "超管应急登录失败：未提供完整账号或密码", null, Map.of("ip", ip), "HIGH", "FAILED", "缺少账号或密码");
+                }
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "应急登录必须提供超级管理员账号和密码"));
+            }
+            sessionLoginLabel = "超管应急登录";
+        }
+
+        // 3. Resolve user strictly according to authMode (never fall back to super-admin)
+        List<Map<String, Object>> allUsers = iam.listUsers();
+        Map<String, Object> matched = null;
+        if ("DEMO_UID".equals(authMode)) {
+            matched = allUsers.stream().filter(u -> uid.equals(u.get("userId"))).findFirst().orElse(null);
+        } else if ("SSO".equals(authMode)) {
+            // Only reachable when demoMode == true
+            matched = allUsers.stream().filter(u -> "u_zhangwei".equals(u.get("userId"))).findFirst().orElse(null);
+        } else if ("SMS".equals(authMode)) {
+            // Only reachable when demoMode == true and smsCode verified
+            String last4 = phone.substring(phone.length() - 4);
+            matched = allUsers.stream()
+                    .filter(u -> String.valueOf(u.get("phoneMasked")).endsWith(last4))
+                    .findFirst().orElse(null);
+        } else {
+            for (Map<String, Object> u : allUsers) {
+                if (acc.equalsIgnoreCase(String.valueOf(u.get("master4aId")))
+                        || acc.equalsIgnoreCase(String.valueOf(u.get("empNo")))
+                        || acc.equalsIgnoreCase(String.valueOf(u.get("subAccount")))
+                        || acc.equals(String.valueOf(u.get("name")))) {
+                    matched = u;
+                    break;
+                }
+            }
+        }
+
+        if (matched == null) {
+            if (auditLog != null) {
+                auditLog.recordWithOperator(emergencyAdmin ? "SECURITY" : "AUTH", "AUTH",
+                        emergencyAdmin ? "AUTH_EMERGENCY_FAIL" : "AUTH_LOGIN_FAIL",
+                        "", acc.isBlank() ? phone : acc, acc,
+                        "USER", "", acc, "登录失败：账号不存在或认证凭据无效", null, null,
+                        emergencyAdmin ? "HIGH" : "MEDIUM", "FAILED", "账号不存在或认证凭据无效");
+            }
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "账号不存在或密码错误"));
+        }
+
+        // 4. Role gate for Super-Admin Emergency channel
+        if ("EMERGENCY_ADMIN".equals(authMode)) {
+            @SuppressWarnings("unchecked")
+            List<String> mRoles = matched.get("roles") instanceof List<?> rl
+                    ? rl.stream().map(String::valueOf).toList() : List.of();
+            if (!mRoles.contains("PLATFORM_ADMIN")) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_EMERGENCY_DENIED",
+                            String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), String.valueOf(matched.get("master4aId")),
+                            "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                            "非超级管理员尝试使用应急通道登录被拦截", null, null, "HIGH", "DENIED", "仅平台超级管理员可使用应急登录");
+                }
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "仅平台超级管理员可使用应急登录通道，请通过企业单点登录进入"));
+            }
+        }
+
+        // 5. Account status gate (LOCKED / CLOSED / RESIGNED)
+        String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
+        if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status) || "RESIGNED".equalsIgnoreCase(status)) {
+            if (auditLog != null) {
+                auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_LOGIN_FAIL",
+                        String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), String.valueOf(matched.get("master4aId")),
+                        "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                        "离职/停用账号尝试登录被拦截", null, null, "HIGH", "DENIED", "该账户已离职或停用");
+            }
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "该账户已离职或停用，无法登录"));
+        }
+
+        // 6. Mandatory PBKDF2-SHA256 password verification + DB-backed multi-instance lockout for PWD & EMERGENCY_ADMIN
+        IamUser entity = iam.findUserEntity(String.valueOf(matched.get("userId")));
+        boolean mustChangePwd = false;
+        if ("PWD".equals(authMode) || "EMERGENCY_ADMIN".equals(authMode)) {
+            if (entity == null || entity.getPassword() == null || entity.getPassword().isBlank()) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH",
+                            emergencyAdmin ? "AUTH_EMERGENCY_FAIL" : "AUTH_LOGIN_FAIL",
+                            String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                            String.valueOf(matched.get("master4aId")),
+                            "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                            "登录失败：该账号未初始化本地密码，拒绝免密放行", null, null, "HIGH", "FAILED", "账号未设置密码");
+                }
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "该账号尚未初始化本地密码，请联系管理员重置密码后再登录"));
+            }
+
+            long nowSec = java.time.Instant.now().getEpochSecond();
+            Long lockedUntil = entity.getLockedUntil();
+            if (lockedUntil != null && nowSec < lockedUntil) {
+                long remainMin = Math.max(1L, (lockedUntil - nowSec + 59L) / 60L);
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_ACCOUNT_LOCKED_BLOCK",
+                            entity.getUserId(), entity.getName(), entity.getMaster4aId(),
+                            "USER", entity.getUserId(), entity.getName(),
+                            "临时锁定期间尝试登录被拦截（剩余约 " + remainMin + " 分钟）",
+                            null, Map.of("ip", ip, "lockedUntil", lockedUntil), "HIGH", "DENIED", "密码错误次数过多临时锁定");
+                }
+                return ResponseEntity.status(HttpStatus.LOCKED)
+                        .body(Map.of("message", "密码连续输错次数过多，账号已临时锁定，请于 " + remainMin + " 分钟后重试或联系管理员重置密码"));
+            }
+            if (lockedUntil != null && nowSec >= lockedUntil) {
+                entity.setFailedLoginAttempts(0);
+                entity.setLockedUntil(null);
+                iam.updateUser(entity);
+            }
+
+            if (!crypto.verifyPassword(pwd, entity.getPassword())) {
+                int maxFail = 5;
+                int lockMin = 15;
+                try {
+                    maxFail = Math.max(3, Math.min(20, Integer.parseInt(String.valueOf(authPolicy.getOrDefault("maxFailedAttempts", 5)))));
+                } catch (Exception ignored) {}
+                try {
+                    lockMin = Math.max(1, Math.min(1440, Integer.parseInt(String.valueOf(authPolicy.getOrDefault("lockMinutes", 15)))));
+                } catch (Exception ignored) {}
+
+                int fails = (entity.getFailedLoginAttempts() == null ? 0 : entity.getFailedLoginAttempts()) + 1;
+                entity.setFailedLoginAttempts(fails);
+                if (fails >= maxFail) {
+                    long untilSec = nowSec + lockMin * 60L;
+                    entity.setLockedUntil(untilSec);
+                    iam.updateUser(entity);
+                    if (auditLog != null) {
+                        auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_ACCOUNT_LOCKED",
+                                entity.getUserId(), entity.getName(), entity.getMaster4aId(),
+                                "USER", entity.getUserId(), entity.getName(),
+                                "密码连续输错已达 " + maxFail + " 次，账号已临时锁定 " + lockMin + " 分钟",
+                                null, Map.of("ip", ip, "failedAttempts", fails, "lockedUntil", untilSec),
+                                "HIGH", "DENIED", "触发连续失败锁定阈值");
+                    }
+                    return ResponseEntity.status(HttpStatus.LOCKED)
+                            .body(Map.of("message", "密码连续输错已达 " + maxFail + " 次，账号已临时锁定 " + lockMin + " 分钟"));
+                }
+                iam.updateUser(entity);
+                int left = Math.max(1, maxFail - fails);
+                if (auditLog != null) {
+                    auditLog.recordWithOperator(emergencyAdmin ? "SECURITY" : "AUTH", "AUTH",
+                            emergencyAdmin ? "AUTH_EMERGENCY_FAIL" : "AUTH_LOGIN_FAIL",
+                            entity.getUserId(), entity.getName(), entity.getMaster4aId(),
+                            "USER", entity.getUserId(), entity.getName(),
+                            (emergencyAdmin ? "超管应急登录失败" : "账密登录失败") + "：PBKDF2-SHA256 密码校验未通过（第 " + fails + "/" + maxFail + " 次）",
+                            null, null, emergencyAdmin ? "HIGH" : "MEDIUM", "FAILED", "密码错误");
+                }
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "账号或密码错误，还可尝试 " + left + " 次"));
+            }
+
+            if ((entity.getFailedLoginAttempts() != null && entity.getFailedLoginAttempts() > 0)
+                    || entity.getLockedUntil() != null) {
+                entity.setFailedLoginAttempts(0);
+                entity.setLockedUntil(null);
+                iam.updateUser(entity);
+            }
+            mustChangePwd = Boolean.TRUE.equals(entity.getMustChangePassword());
+        } else if (entity != null && Boolean.TRUE.equals(entity.getMustChangePassword())) {
+            mustChangePwd = true;
+        }
+
+        // 7. Compute dynamic session TTL from DB-backed gateway auth policy & keepSignedIn preference
+        long ttlHours = 24L;
+        try {
+            ttlHours = Math.max(1L, Math.min(720L, Long.parseLong(String.valueOf(authPolicy.getOrDefault("sessionTtlHours", 24)))));
+        } catch (Exception ignored) {}
+        boolean policyPersistent = !Boolean.FALSE.equals(authPolicy.get("persistentSession"));
+        boolean clientKeepSignedIn = !Boolean.FALSE.equals(body.get("keepSignedIn"));
+        long effectiveTtlSeconds = ttlHours * 3600L;
+        if (!policyPersistent || !clientKeepSignedIn) {
+            effectiveTtlSeconds = Math.min(effectiveTtlSeconds, 2L * 3600L);
+        }
+
+        Map<String, Object> targetUser = buildUserView(matched);
         String token = sessionContext.issueToken(
-                String.valueOf(cur.get("userId")),
-                String.valueOf(cur.get("name")),
-                "SSO_DEMO", ip, ua);
+                String.valueOf(targetUser.get("userId")),
+                String.valueOf(targetUser.get("name")),
+                sessionLoginLabel, ip, ua, effectiveTtlSeconds);
+        if (auditLog != null) {
+            String evtAction = emergencyAdmin ? "AUTH_EMERGENCY_LOGIN" : "AUTH_LOGIN_SUCCESS";
+            String evtCat = emergencyAdmin ? "SECURITY" : "AUTH";
+            String evtRisk = emergencyAdmin ? "HIGH" : "LOW";
+            auditLog.recordWithOperator(evtCat, "AUTH", evtAction,
+                    String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
+                    String.valueOf(matched.getOrDefault("subAccount", matched.getOrDefault("master4aId", ""))),
+                    "USER", String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
+                    emergencyAdmin ? "平台超级管理员通过应急通道登录成功" : ("用户登录成功（认证方式：" + sessionLoginLabel + "）"),
+                    null, Map.of("loginType", sessionLoginLabel, "ip", ip, "emergencyAdmin", emergencyAdmin), evtRisk, "SUCCESS", "");
+        }
         return ResponseEntity.ok(Map.of(
                 "sessionToken", token,
-                "user", cur,
+                "user", targetUser,
                 "demoMode", demoMode,
-                "mustChangePassword", false,
-                "message", "欢迎回来，" + cur.get("name") + "（Spring Boot 3 + MySQL）"
+                "mustChangePassword", mustChangePwd,
+                "message", "欢迎回来，" + targetUser.get("name") + "（Spring Boot 3 + MySQL）"
         ));
     }
 
@@ -479,10 +648,19 @@ public class AuthIamController {
             }
         }
         Map<String, Object> u = iam.createUser(body);
+        IamUser createdEntity = iam.findUserEntity(String.valueOf(u.get("userId")));
+        if (crypto != null && createdEntity != null && (createdEntity.getPassword() == null || createdEntity.getPassword().isBlank())) {
+            String rawPwd = body.get("password") != null ? String.valueOf(body.get("password")).trim() : "";
+            boolean usedDefault = rawPwd.isBlank();
+            String initPwd = usedDefault ? "12345678" : rawPwd;
+            createdEntity.setPassword(crypto.hashPassword(initPwd));
+            createdEntity.setMustChangePassword(usedDefault);
+            iam.updateUser(createdEntity);
+        }
         recordAudit("OPERATION", "IAM", "USER_CREATE", "USER", String.valueOf(u.get("userId")), String.valueOf(u.get("name")),
                 "新建账户「" + u.get("name") + "」（" + u.get("master4aId") + "），归属组织：" + u.get("orgName"),
                 null, u, "MEDIUM", "SUCCESS", "");
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("user", u, "message", "账户「" + u.get("name") + "」及 4A 从账号开户成功"));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("user", u, "message", "账户「" + u.get("name") + "」及 4A 从账号开户成功（初始默认密码 12345678，首次登录须改密）"));
     }
 
     @PutMapping("/iam/users/{uid}")
@@ -583,6 +761,10 @@ public class AuthIamController {
                 }
                 String prevSt = u.getStatus();
                 u.setStatus(st);
+                if ("ACTIVE".equalsIgnoreCase(st)) {
+                    u.setFailedLoginAttempts(0);
+                    u.setLockedUntil(null);
+                }
                 iam.updateUser(u);
                 if ("RESIGNED".equalsIgnoreCase(st) || "LOCKED".equalsIgnoreCase(st)) {
                     iam.revokeSessionsByUser(uid);
@@ -679,6 +861,8 @@ public class AuthIamController {
                         ? String.valueOf(body.get("password")).trim() : "12345678";
                 u.setPassword(crypto.hashPassword(newPwd));
                 u.setMustChangePassword(true);
+                u.setFailedLoginAttempts(0);
+                u.setLockedUntil(null);
                 iam.updateUser(u);
                 iam.revokeSessionsByUser(uid);
                 sessionContext.revokeUserTokens(uid);

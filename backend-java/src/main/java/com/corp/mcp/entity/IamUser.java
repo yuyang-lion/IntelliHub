@@ -1,5 +1,7 @@
 package com.corp.mcp.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -21,6 +23,9 @@ public class IamUser {
     private String status;
     private String password;
     private Boolean mustChangePassword;
+    private Integer failedLoginAttempts;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Long lockedUntil;
     private String patToken;
     private String patGraceOldToken;
     private String patGraceExpireAt;
@@ -56,6 +61,10 @@ public class IamUser {
     public void setPassword(String password) { this.password = password; }
     public Boolean getMustChangePassword() { return mustChangePassword; }
     public void setMustChangePassword(Boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
+    public Integer getFailedLoginAttempts() { return failedLoginAttempts; }
+    public void setFailedLoginAttempts(Integer failedLoginAttempts) { this.failedLoginAttempts = failedLoginAttempts; }
+    public Long getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(Long lockedUntil) { this.lockedUntil = lockedUntil; }
     public String getPatToken() { return patToken; }
     public void setPatToken(String patToken) { this.patToken = patToken; }
     public String getPatGraceOldToken() { return patGraceOldToken; }

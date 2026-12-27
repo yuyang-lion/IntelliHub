@@ -46,6 +46,21 @@ public class AuthSessionFilter extends OncePerRequestFilter {
                 writeUnauthorized(response, i18n.get(request, "auth.session.invalid"));
                 return;
             }
+            // Dynamically enforce shortened sessionTtlHours across all replicas via DB-backed gateway auth policy
+            if (verified.iat() > 0) {
+                Map<String, Object> authPolicy = iam.getGatewayAuthConfig();
+                long policyTtlHours = 24L;
+                try {
+                    Object rawTtl = authPolicy.get("sessionTtlHours");
+                    if (rawTtl != null) policyTtlHours = Math.max(1L, Long.parseLong(String.valueOf(rawTtl)));
+                } catch (Exception ignored) {}
+                long nowSec = java.time.Instant.now().getEpochSecond();
+                if (nowSec - verified.iat() >= policyTtlHours * 3600L) {
+                    sessionContext.revokeByJti(verified.jti());
+                    writeUnauthorized(response, i18n.get(request, "auth.session.invalid"));
+                    return;
+                }
+            }
             String uid = verified.userId();
             Map<String, Object> matched = iam.listUsers().stream()
                     .filter(u -> uid.equals(u.get("userId")))

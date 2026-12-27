@@ -13,6 +13,7 @@ public class IamSession {
     private String ip;
     private String device;
     private String lastActiveAt;
+    private Long expiresAt;
     private Boolean revoked;
 
     public String getSessionId() { return sessionId; }
@@ -29,6 +30,8 @@ public class IamSession {
     public void setDevice(String device) { this.device = device; }
     public String getLastActiveAt() { return lastActiveAt; }
     public void setLastActiveAt(String lastActiveAt) { this.lastActiveAt = lastActiveAt; }
+    public Long getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(Long expiresAt) { this.expiresAt = expiresAt; }
     public Boolean getRevoked() { return revoked; }
     public void setRevoked(Boolean revoked) { this.revoked = revoked; }
 }

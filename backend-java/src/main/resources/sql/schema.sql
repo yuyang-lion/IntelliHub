@@ -220,6 +220,8 @@ CREATE TABLE IF NOT EXISTS `iam_user` (
   `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
   `password` VARCHAR(255) DEFAULT NULL,
   `must_change_password` TINYINT(1) NOT NULL DEFAULT 0,
+  `failed_login_attempts` INT NOT NULL DEFAULT 0,
+  `locked_until` BIGINT DEFAULT NULL,
   `pat_token` VARCHAR(128) DEFAULT NULL,
   `pat_grace_old_token` VARCHAR(128) DEFAULT NULL,
   `pat_grace_expire_at` VARCHAR(64) DEFAULT NULL,
@@ -297,6 +299,7 @@ CREATE TABLE IF NOT EXISTS `iam_session` (
   `ip` VARCHAR(64) DEFAULT '',
   `device` VARCHAR(160) DEFAULT '',
   `last_active_at` VARCHAR(64) DEFAULT '',
+  `expires_at` BIGINT DEFAULT NULL,
   `revoked` TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

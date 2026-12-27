@@ -14,6 +14,20 @@ export function toast(msg, type = "info") {
 
 let redirectingToLogin = false;
 
+export function clearLocalAuthSession(reason = "LOGOUT") {
+  localStorage.removeItem("mcp_vue_token");
+  localStorage.removeItem("mcp_vue_roles");
+  localStorage.removeItem("mcp_vue_permissions");
+  try {
+    localStorage.setItem(
+      "mcp_vue_auth_event",
+      JSON.stringify({ type: reason, ts: Date.now() })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export async function api(url, opts = {}) {
   const token = localStorage.getItem("mcp_vue_token");
   const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
@@ -33,13 +47,17 @@ export async function api(url, opts = {}) {
   }
   const data = await res.json();
   if (res.status === 401 && !url.includes("/api/v1/auth/login")) {
-    localStorage.removeItem("mcp_vue_token");
+    clearLocalAuthSession("SESSION_REVOKED");
     if (window.location.pathname !== "/login" && !redirectingToLogin) {
       redirectingToLogin = true;
       toast(data.message || t("apiSessionExpired"));
+      const currentTarget = window.location.pathname + window.location.search;
+      const redirectParam = currentTarget && currentTarget !== "/login"
+        ? `&redirect=${encodeURIComponent(currentTarget)}`
+        : "";
       setTimeout(() => {
         redirectingToLogin = false;
-        window.location.href = "/login";
+        window.location.href = `/login?reason=expired${redirectParam}`;
       }, 300);
     }
     throw new Error(data.message || t("apiSessionExpired"));
