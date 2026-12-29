@@ -304,6 +304,20 @@ CREATE TABLE IF NOT EXISTS `iam_session` (
   PRIMARY KEY (`session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `iam_oidc_state` (
+  `state_id` VARCHAR(96) NOT NULL,
+  `record_type` VARCHAR(16) NOT NULL DEFAULT 'OIDC_STATE',
+  `provider_id` VARCHAR(64) NOT NULL,
+  `code_verifier` VARCHAR(128) DEFAULT '',
+  `nonce` VARCHAR(96) DEFAULT '',
+  `redirect_after` VARCHAR(300) DEFAULT '',
+  `payload_json` TEXT,
+  `expires_at` BIGINT NOT NULL,
+  `consumed` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`state_id`),
+  INDEX `idx_oidc_state_exp` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ===================== 存量 API 与网络治理表 =====================
 
 CREATE TABLE IF NOT EXISTS `api_data_source` (

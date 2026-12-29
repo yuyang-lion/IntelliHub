@@ -21,21 +21,21 @@
 
 ---
 
-**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）** ツールおよび **AI Skill（`SKILL.md`）** を統合管理するゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（32テーブル）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
+**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）** ツールおよび **AI Skill（`SKILL.md`）** を統合管理するゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（33テーブル）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
 
-## 主な機能（v4.1）
+## 主な機能（v4.2）
 
 - **ゼロトラスト MCP ゲートウェイ & 階層型クレデンシャル**：Streamable HTTP / SSE・JSON-RPC 2.0、アプリ API Key（`app_live_*`）＋個人 PAT（`ih_pat_*`）の二層認証、24時間鍵ローテーション、`PUBLISHED && LISTED` 厳格制御を標準搭載。
+- **エンタープライズ OIDC PKCE SSO & 本番認証強化**：標準 **OIDC Authorization Code + PKCE (S256) + JWKS RS256** 署名検証、`attrMapping`・`ssoAutoProvision` 自動プロビジョニングに対応。本番モード（`APP_DEMO_MODE=false`）では模擬ログインを遮断し、DB 共有アカウントロック（**HTTP 423**）、動的セッション有効期限（`sessionTtlHours`）、初期パスワード移行（`APP_INIT_PASSWORD`）、マルチタブ 401 同期回収を実装。
 - **ネットワーク & 外部接続セキュリティ（SSRF 対策）**：`OutboundUrlGuard` による4つの必須ベースライン、安全デフォルト／許可リスト限定モード、即時遮断／ドライラン切替、URL 疎通シミュレーター、ドメイン・HTTPS 証明書管理、BPMN 2.0 承認付きネットワーク開通申請を提供。
 - **既存 API ノーコード MCP 化 & 統合マルチバージョン管理**：OpenAPI／手動 HTTP／ゲートウェイ同期を AES-256 暗号化認証付きで `/mcp/v1/{mcpCode}` へ実プロキシ変換。MCP・Skill 共通の監査メタデータ、BPMN 承認切替、ワンクリック・ロールバックに対応。
-- **動的 RBAC・構造化 SoD・組織ツリー一括メンバー選択**：DB 駆動の動的権限メニュー（`iam_permission_menu`）、2ペイン組織ツリー一括ピッカー（部門一括選択＋SoD 競合の即時遮断表示）、構造化 SoD ルール、全テーブル共通ページネーション・列固定・列幅ドラッグ調整を実装。
-- **3タブ全経路監査 & 6言語自動検出**：再帰マスキング＋**Before/After Diff ドロワー**、CSV/JSON エクスポート、3タブ「ログインとセキュリティ」（動的 SSO・管理者緊急ログイン・誤強制終了防止セッション管理）、6言語自動検出、`APP_DEFAULT_LOCALE=auto`、**41単体テスト + 16 E2E** 検証済み。
+- **動的 RBAC・3タブ監査 & 6言語自動検出**：DB 駆動権限メニュー（`iam_permission_menu`）、2ペイン組織ツリー選択（SoD 即時遮断）、全テーブル共通ページネーション・列固定・列幅調整、Before/After Diff 監査、`APP_DEFAULT_LOCALE=auto`、**50単体テスト + 16 E2E** 検証済み。
 
 ## クイックスタート
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.2 Architecture" width="100%" />
   </a>
 </p>
 

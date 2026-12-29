@@ -21,21 +21,21 @@
 
 ---
 
-**IntelliHub (智枢)** — корпоративная платформа единого реестра, Zero-Trust шлюза, защиты от SSRF, оркестрации согласований BPMN 2.0 и дистрибуции **MCP (Model Context Protocol)** и **AI Skill (`SKILL.md`)**. Построена на Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (32 таблицы) и `bpmn-js` с поставкой на одном порту (`8080`).
+**IntelliHub (智枢)** — корпоративная платформа единого реестра, Zero-Trust шлюза, защиты от SSRF, оркестрации согласований BPMN 2.0 и дистрибуции **MCP (Model Context Protocol)** и **AI Skill (`SKILL.md`)**. Построена на Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (33 таблицы) и `bpmn-js` с поставкой на одном порту (`8080`).
 
-## Ключевые возможности (v4.1)
+## Ключевые возможности (v4.2)
 
 - **Zero-Trust MCP Шлюз и двухуровневые ключи**: Streamable HTTP / SSE и JSON-RPC 2.0, корпоративные ключи приложений (`app_live_*`), персональные PAT (`ih_pat_*`), 24-часовая ротация и жёсткая проверка `PUBLISHED && LISTED`.
+- **Корпоративный OIDC PKCE SSO и усиленная аутентификация**: стандартный **OIDC Authorization Code + PKCE (S256) + JWKS RS256**, маппинг атрибутов (`attrMapping`) и автосоздание пользователей (`ssoAutoProvision`); в prod-режиме (`APP_DEMO_MODE=false`) блокировка симуляций, блокировка по БД при ошибках пароля (**HTTP 423**), динамический `sessionTtlHours`, миграция паролей (`APP_INIT_PASSWORD`) и кросс-вкладочная синхронизация 401.
 - **Сетевая безопасность и защита от SSRF**: движок `OutboundUrlGuard` с 4 нерушимыми правилами SSRF, режимы Default-Safe / Allowlist-Only, блокировка или аудит (Dry-Run), симулятор URL, реестр доменов/HTTPS-сертификатов и сетевые заявки через BPMN 2.0.
 - **No-Code API-в-MCP и единый центр версий**: импорт OpenAPI / ручных HTTP / шлюзовых API с шифрованием учётных данных AES-256 и реальным прокси `/mcp/v1/{mcpCode}`; единое управление версиями MCP и Skill с переключением через BPMN и откатом в 1 клик.
-- **Динамический RBAC, структурированный SoD и дерево оргструктуры**: меню прав из БД (`iam_permission_menu`), двухпанельный выбор участников по дереву подразделений с проверкой конфликтов SoD в реальном времени, единая пагинация, закрепление столбцов и изменение их ширины перетаскиванием во всех таблицах.
-- **Вход и безопасность, аудит и 6 языков**: 3-вкладочный центр SSO (CRUD + принудительный SSO + экстренный вход админа + защита текущей сессии), `sys_audit_log` с Diff и экспортом CSV/JSON, 6 языков (`APP_DEFAULT_LOCALE=auto`), **41 Unit + 16 E2E** тестов.
+- **Динамический RBAC, SoD, аудит и 6 языков**: меню прав из БД (`iam_permission_menu`), дерево подразделений с проверкой SoD, пагинация/закрепление столбцов во всех таблицах, `sys_audit_log` с Diff, 6 языков (`APP_DEFAULT_LOCALE=auto`), **50 Unit + 16 E2E** тестов.
 
 ## Быстрый старт
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.2 Architecture" width="100%" />
   </a>
 </p>
 

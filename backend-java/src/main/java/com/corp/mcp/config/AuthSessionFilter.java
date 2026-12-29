@@ -97,7 +97,8 @@ public class AuthSessionFilter extends OncePerRequestFilter {
         if (path == null || !path.startsWith("/api/")) return true;
         return "/api/v1/auth/login".equals(path)
                 || "/api/v1/auth/config".equals(path)
-                || "/api/v1/health".equals(path);
+                || "/api/v1/health".equals(path)
+                || path.startsWith("/api/v1/auth/sso/");
     }
 
     private boolean isConsolePath(String path) {

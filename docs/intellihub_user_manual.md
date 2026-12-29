@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v4.1）
+# 智枢 IntelliHub 产品使用手册（v4.2）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP 与技能管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -30,9 +30,9 @@
 
 ### 1.1 登录方式（实时联动「登录与安全」配置）
 打开浏览器访问 `http://127.0.0.1:8080`，未登录状态将自动跳转至 `/login`（**智枢登录页**），页面实时读取 `/api/v1/auth/config` 动态呈现可用登录方式：
-1. **企业单点登录（SSO）**（推荐）：自动展示管理员在「登录与安全」中启用的所有网页 SSO 入口（如集团 4A、企业 OIDC/Keycloak、飞书/钉钉/SAML 等），默认主入口置顶高亮。
-2. **本地账号密码 / 手机短信验证码登录**：根据后台开关动态显示或隐藏；自动同步显示「保持登录状态有效时长」与「连续输错锁定次数」。
-3. **强制企业 SSO 模式 + 超管应急通道**：若管理员在「登录与安全」开启「强制使用企业单点登录」，普通员工的账密与短信表单将自动隐藏，仅展示企业 SSO 按钮；页面底部提供默认折叠的 **「超级管理员应急登录通道」**（仅限平台超管在 IdP 故障时应急使用，自动记录高风险安全审计）。
+1. **企业单点登录（OIDC PKCE SSO）**（推荐）：自动展示管理员在「登录与安全」中启用的所有网页 SSO 入口（如集团 4A、企业 OIDC/Keycloak、飞书/钉钉等），默认主入口置顶高亮。生产模式（`APP_DEMO_MODE=false`）下点击按钮将通过标准 **OIDC Authorization Code + PKCE (S256)**（`/api/v1/auth/sso/{providerId}/authorize` → IdP 授权 → `/api/v1/auth/sso/callback/{providerId}` **JWKS RS256 验签** → 60s 一次性 `ssoTicket` 换取）完成真实单点登录，并按 `attrMapping` 与 `ssoAutoProvision` 配置自动建号。
+2. **本地账号密码 / 手机短信验证码登录**：根据后台开关动态显示或隐藏；生产模式下本地密码采用 **PBKDF2-SHA256** 强校验并启用 **DB 级多副本共享失败锁定（HTTP 423）**，达到连续失败阈值后临时锁定账户（可等锁定期满自动解锁，或由管理员在账户管理点击「激活 / 重置密码」即时解锁）；勾选/取消「保持登录状态」实时联动 `sessionTtlHours` 与 2 小时短会话策略，且支持跨标签页 401/退出同步回收。
+3. **强制企业 SSO 模式 + 超管应急通道**：若管理员在「登录与安全」开启「强制使用企业单点登录」，普通员工的账密与短信表单将自动隐藏，仅展示企业 SSO 按钮；页面底部提供默认折叠的 **「超级管理员应急登录通道」**（仅限平台超管使用，强制 PBKDF2-SHA256 密码校验并记录高风险安全审计）。
 
 ### 1.2 内置体验角色说明（演示模式）
 当环境变量 `APP_DEMO_MODE=true` 或在登录页底部演示区体验多角色流转时，内置 5 类典型账号：
@@ -45,7 +45,7 @@
 | **王强**（`u_wangqiang`） | 普通消费者 | 在门户浏览广场、试用/申请授权、在实验场体验双引擎（无管控台权限） |
 | **林审计**（`u_auditor`） | 安全审计员 | 只读核查 SoD 规则与全链路调用审计并导出 CSV |
 
-> **生产安全提示**：生产环境默认 `APP_DEMO_MODE=false`，顶部头像菜单将禁止快捷切号，仅允许通过「退出登录」切换合法身份。
+> **生产安全提示**：生产环境默认 `APP_DEMO_MODE=false`，系统严格拦截模拟 SSO、模拟短信与免密快捷登录，并禁止顶栏快捷切号。首次启动将按 `APP_INIT_PASSWORD`（默认 `Admin@2026`，生产环境务必修改并建议开启 `APP_INIT_MUST_CHANGE_PASSWORD=true`）为未设密种子账号生成 PBKDF2-SHA256 哈希，老库明文密码亦会原地平滑升级。
 
 ---
 
@@ -173,7 +173,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.1.0.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.2.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -196,18 +196,19 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端 41 项 JUnit 5 单元测试（动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
+  # 运行后端 50 项 JUnit 5 单元测试（OIDC PKCE/JWKS 验签、登录绕过与多副本锁定、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行 16 套件全栈端到端自动化回归（含动态权限、SSRF、证书、网络 BPMN 审批、动态 SSO 与超管应急登录，需先启动本地 8080 服务）
+  # 运行 16 套件全栈端到端自动化回归（含生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 
 ### 5.4 常见问题排查
 | 现象 | 原因与解决方法 |
 | :--- | :--- |
-| 打开页面提示 `401 未认证` 并跳转 `/login` | JWT 已过期、服务端重启后会话变更或账户被冻结；重新登录即可。 |
-| `docker compose up` 报错缺少 `MYSQL_PASSWORD` / `MCP_JWT_SECRET` | 请先执行 `cp .env.example .env` 并填入强随机密码与密钥。 |
+| 打开页面提示 `401 未认证` 并跳转 `/login` | JWT 已过期、管理员缩短了会话时长或远程踢出会话；同一浏览器其他闲置标签页也会自动同步跳回 `/login` 并保留原路径，重新登录即可回跳。 |
+| 登录提示 `423` 账号已临时锁定 | 连续输错密码达到 `maxFailedAttempts` 阈值；等待 `lockMinutes` 自动解锁，或由管理员在「账户管理」点击「激活 / 重置密码」即时解锁。 |
+| `docker compose up` 报错缺少 `MYSQL_PASSWORD` / `MCP_JWT_SECRET` | 请先执行 `cp .env.example .env` 并填入强随机密码、`MCP_JWT_SECRET`、`MCP_CRYPTO_KEY` 与自定义 `APP_INIT_PASSWORD`。 |
 | `P04 AI 实验场` 提示「尚未配置可用模型」 | 尚未在管控台 `C09` 添加并启用模型；请使用管理员账号前往 `/console/c09` 配置至少一个可用模型。 |
 | 审批时提示「触发 SoD 职责分离规则」 | 当前登录人同时是该工单的申请人；请切换至其他有审批权限的审核员账号（如陈工）处理。 |
 | 后端重新打包重启后旧浏览器标签页资源更新 | 平台已启用 `no-cache, no-store` 与分包自愈机制，旧标签页刷新（`Cmd+R` / `F5`）或触发懒加载时会自动同步最新资源。 |

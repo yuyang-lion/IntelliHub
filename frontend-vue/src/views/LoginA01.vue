@@ -12,7 +12,7 @@
       </div>
 
       <div class="lg-hero-center">
-        <span class="lg-hero-pill">企业统一 AI 能力入口 · v4.1</span>
+        <span class="lg-hero-pill">企业统一 AI 能力入口 · v4.2</span>
         <h1 class="lg-hero-h1">安全可控的企业级<br />AI 能力与技能中枢</h1>
         <p class="lg-hero-desc">
           统一接入企业 MCP 工具与标准 AI 技能，让每一位员工与智能体在清晰的权限边界与安全护栏内高效协同。
@@ -44,6 +44,10 @@
       </div>
 
       <div class="lg-card">
+        <div v-if="ssoErrorNotice" class="lg-info-banner" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">
+          <span>✕</span>
+          <span>{{ ssoErrorNotice }}</span>
+        </div>
         <div v-if="sessionExpiredNotice" class="lg-info-banner" style="background:#fef3c7;border-color:#fde68a;color:#92400e">
           <span>⚠</span>
           <span>您的登录会话已过期、被管理员强制下线或已在其他标签页退出，请重新登录。</span>
@@ -268,6 +272,7 @@ import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 const route = useRoute();
 const router = useRouter();
 const sessionExpiredNotice = computed(() => route.query.reason === "expired");
+const ssoErrorNotice = ref("");
 
 function resolvePostLoginPath(defaultPath = "/portal/mcp") {
   const redir = typeof route.query.redirect === "string" ? route.query.redirect : "";
@@ -366,15 +371,29 @@ function requestSmsCode() {
 
 async function doSsoLogin(provider) {
   submitting.value = true;
+  ssoErrorNotice.value = "";
   try {
-    const r = await api("/api/v1/auth/login", {
-      method: "POST",
-      body: { loginType: "SSO", providerId: provider.id },
-    });
-    persistAuthSession(r);
-    toast(`✓ 已通过「${provider.name}」登录`);
-    router.push("/portal/mcp");
+    if (demoMode.value) {
+      const r = await api("/api/v1/auth/login", {
+        method: "POST",
+        body: { loginType: "SSO", providerId: provider.id },
+      });
+      persistAuthSession(r);
+      toast(`✓ 已通过「${provider.name}」登录`);
+      router.push(resolvePostLoginPath("/portal/mcp"));
+      return;
+    }
+    // Production mode: initiate real OIDC Authorization Code + PKCE (S256) handshake
+    const target = encodeURIComponent(resolvePostLoginPath("/portal/mcp"));
+    const r = await api(`/api/v1/auth/sso/${encodeURIComponent(provider.id)}/authorize?mode=json&redirect=${target}`);
+    if (r?.authorizeUrl) {
+      toast(`正在前往「${provider.name}」完成企业单点认证...`);
+      window.location.href = r.authorizeUrl;
+      return;
+    }
+    throw new Error("未获取到有效的企业单点登录跳转地址");
   } catch (e) {
+    ssoErrorNotice.value = e.message;
     toast(e.message);
   } finally {
     submitting.value = false;
@@ -482,7 +501,34 @@ async function quickLogin(userId) {
   }
 }
 
-onMounted(loadPublicConfig);
+async function handleOidcReturn() {
+  if (typeof route.query.ssoError === "string" && route.query.ssoError.trim()) {
+    ssoErrorNotice.value = route.query.ssoError.trim();
+  }
+  const ticket = typeof route.query.ssoTicket === "string" ? route.query.ssoTicket.trim() : "";
+  if (!ticket) return;
+  submitting.value = true;
+  try {
+    const r = await api("/api/v1/auth/sso/exchange", {
+      method: "POST",
+      body: { ticket },
+    });
+    persistAuthSession(r);
+    toast(r.message || "✓ 企业单点登录成功");
+    router.replace(r.redirect || "/portal/mcp");
+  } catch (e) {
+    ssoErrorNotice.value = e.message;
+    toast(e.message);
+    router.replace("/login");
+  } finally {
+    submitting.value = false;
+  }
+}
+
+onMounted(async () => {
+  await loadPublicConfig();
+  await handleOidcReturn();
+});
 </script>
 
 <style scoped>

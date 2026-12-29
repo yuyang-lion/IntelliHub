@@ -1170,7 +1170,22 @@ public class DataSeeder implements CommandLineRunner {
                 "ALTER TABLE iam_auth_provider ADD COLUMN callback_url VARCHAR(300) DEFAULT ''",
                 "ALTER TABLE iam_auth_provider ADD COLUMN attr_mapping_json TEXT",
                 "ALTER TABLE iam_auth_provider ADD COLUMN web_login_enabled TINYINT(1) NOT NULL DEFAULT 1",
-                "ALTER TABLE iam_auth_provider ADD COLUMN builtin TINYINT(1) NOT NULL DEFAULT 0"
+                "ALTER TABLE iam_auth_provider ADD COLUMN builtin TINYINT(1) NOT NULL DEFAULT 0",
+                """
+                CREATE TABLE IF NOT EXISTS `iam_oidc_state` (
+                  `state_id` VARCHAR(96) NOT NULL,
+                  `record_type` VARCHAR(16) NOT NULL DEFAULT 'OIDC_STATE',
+                  `provider_id` VARCHAR(64) NOT NULL,
+                  `code_verifier` VARCHAR(128) DEFAULT '',
+                  `nonce` VARCHAR(96) DEFAULT '',
+                  `redirect_after` VARCHAR(300) DEFAULT '',
+                  `payload_json` TEXT,
+                  `expires_at` BIGINT NOT NULL,
+                  `consumed` TINYINT(1) NOT NULL DEFAULT 0,
+                  PRIMARY KEY (`state_id`),
+                  INDEX `idx_oidc_state_exp` (`expires_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """
         };
         for (String sql : alters) {
             try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}

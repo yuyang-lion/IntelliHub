@@ -21,32 +21,32 @@
 
 ---
 
-**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, SSRF egress firewall, and distribution platform for **MCP (Model Context Protocol)** tools and **AI Skills (`SKILL.md`)**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (32 tables), and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
+**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, SSRF egress firewall, and distribution platform for **MCP (Model Context Protocol)** tools and **AI Skills (`SKILL.md`)**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (33 tables), and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
 
-## Key Capabilities (v4.1)
+## Key Capabilities (v4.2)
 
 - **Zero-Trust MCP Gateway & Layered Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 with enterprise App API Keys (`app_live_*`), Personal Access Tokens (`ih_pat_*`), **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` enforcement.
+- **Enterprise OIDC PKCE SSO & Hardened Production Auth**: Standards-compliant **OIDC Authorization Code + PKCE (S256) + JWKS RS256** verification (`/api/v1/auth/sso/{providerId}/authorize`, `/callback/{providerId}`, 60s one-time `ssoTicket` exchange) with `attrMapping` & `ssoAutoProvision`; production mode (`APP_DEMO_MODE=false`) blocks simulated logins, enforces **DB-backed multi-replica lockout (HTTP 423)**, dynamic `sessionTtlHours`, smooth legacy PBKDF2 password migration (`APP_INIT_PASSWORD` / `APP_INIT_MUST_CHANGE_PASSWORD`), and cross-tab 401 session sync.
 - **Network & Outbound Egress Security (SSRF Protection)**: Built-in `OutboundUrlGuard` with 4 non-bypassable SSRF baselines, Default-Safe / Allowlist-Only modes, Enforce vs. Dry-Run switching, live URL tester, domain & HTTPS certificate registry, and BPMN-approved network access requests.
 - **Zero-Code API-to-MCP Engine & Multi-Version Workbench**: Import OpenAPI / manual HTTP / gateway APIs with AES-256 encrypted upstream credentials and real HTTP proxy forwarding under `/mcp/v1/{mcpCode}`; unified `asset_version` workbench for atomic BPMN upgrades and 1-click rollback across MCPs & Skills.
-- **Dynamic RBAC, Login & Security, & Org-Tree Picker**: DB-driven permission menus (`iam_permission_menu`) enforced end-to-end across router, filter, controllers & `dataScope`; Roles & Permissions with org-tree batch member picker & structured SoD; 3-Tab **Login & Security** (SSO CRUD with AES-256 secrets, enforce-SSO + super-admin emergency login, self-kick protected active sessions) synced live to `/login`.
-- **Enterprise Table UX & 3-Tab Full-Stack Audit**: Unified pagination across all 23 tables plus global column pinning (left/right freeze), drag-to-resize column widths, `⚙ Column Settings` persistence; append-only `sys_audit_log` with recursive secret masking, **Before/After JSON Diff drawer**, and CSV/JSON export.
-- **Auto-Detected 6-Language i18n & Quality Gate**: OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) across 6 languages, backed by **41 JUnit 5 unit tests + 16 E2E suites**.
+- **Dynamic RBAC, Login & Security, & Org-Tree Picker**: DB-driven permission menus (`iam_permission_menu`) enforced end-to-end across router, filter, controllers & `dataScope`; Roles & Permissions with org-tree batch member picker & structured SoD; 3-Tab **Login & Security** (SSO CRUD with AES-256 secrets, enforce-SSO + PBKDF2 super-admin emergency login, self-kick protected active sessions) synced live to `/login`.
+- **Enterprise Table UX, 3-Tab Audit & 6-Language Gate**: Unified pagination across all 23 tables plus global column pinning & drag-to-resize widths; append-only `sys_audit_log` with recursive secret masking & **Before/After JSON Diff**; OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) backed by **50 JUnit 5 unit tests + 16 E2E suites**.
 
 ## Full-Stack System Architecture
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Full-Stack Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.2 Full-Stack Architecture" width="100%" />
   </a>
 </p>
 
-## Documentation & Interactive Assets (v4.1)
+## Documentation & Interactive Assets (v4.2)
 
 | Asset | Description | Link |
 | :--- | :--- | :--- |
 | **Official Website (6 Languages)** | GitHub Pages product homepage | <https://yuyang-lion.github.io/IntelliHub/> |
-| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (32 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
-| **Product User Manual** | End-to-end Portal/Console guides & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
+| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (33 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
+| **Product User Manual** | Portal/Console guides, OIDC PKCE SSO & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## Quick Start
 
@@ -54,7 +54,7 @@
 ```bash
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
-cp .env.example .env   # Edit database password and random secrets
+cp .env.example .env   # Edit DB password, random secrets, and APP_INIT_PASSWORD (set APP_INIT_MUST_CHANGE_PASSWORD=true in prod)
 docker compose up -d --build
 # Visit http://127.0.0.1:8080
 ```

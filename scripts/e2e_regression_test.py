@@ -470,7 +470,13 @@ def main():
     finally:
         req("PUT", "/api/v1/iam/auth-config", {"sessionTtlHours": 24, "maxFailedAttempts": 5, "lockMinutes": 15}, token=tok_zw)
         req("POST", "/api/v1/iam/users/u_wangqiang/status", {"status": "ACTIVE"}, token=tok_zw)
-    print("PASS: Dynamic /auth/config, SSO CRUD, Enforce-SSO + Emergency Admin, Dynamic TTL, DB Lockout & Session Self-Kick Guard verified")
+
+    # Verify OIDC PKCE endpoints enforce anti-replay / non-web-provider / invalid-ticket guards
+    st_oidc_ldap, _ = req("GET", "/api/v1/auth/sso/idp_ldap/authorize?mode=json")
+    assert st_oidc_ldap == 403, f"Non-web LDAP provider authorize must return 403, got {st_oidc_ldap}"
+    st_oidc_ex, _ = req("POST", "/api/v1/auth/sso/exchange", {"ticket": "tk_invalid_or_replayed"})
+    assert st_oidc_ex == 401, f"Invalid OIDC one-time ticket must return 401, got {st_oidc_ex}"
+    print("PASS: Dynamic /auth/config, SSO CRUD, OIDC PKCE guards, Enforce-SSO + Emergency Admin, Dynamic TTL, DB Lockout & Session Self-Kick Guard verified")
 
     print("\n=== ALL 16 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 

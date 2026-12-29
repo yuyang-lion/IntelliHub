@@ -6,6 +6,7 @@ import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.I18nService;
 import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.OidcSsoService;
 import com.corp.mcp.service.SysAuditLogService;
 import com.corp.mcp.service.UserSessionContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +36,13 @@ public class AuthIamController {
 
     @Autowired(required = false)
     private SysAuditLogService auditLog;
+
+    @Autowired(required = false)
+    private OidcSsoService oidcSsoService;
+
+    public void setOidcSsoService(OidcSsoService oidcSsoService) {
+        this.oidcSsoService = oidcSsoService;
+    }
 
     private void recordAudit(String cat, String mod, String act, String tType, String tId, String tName,
                              String summary, Object beforeObj, Object afterObj, String risk, String res, String err) {
@@ -87,6 +95,247 @@ public class AuthIamController {
         out.put("sessionPolicy", sessionPolicy);
         out.put("ssoProviders", iam.listPublicWebSsoProviders());
         return out;
+    }
+
+    private IamAuthProvider resolveSsoProvider(String providerId) {
+        if (providerId == null || providerId.isBlank()) return null;
+        IamAuthProvider p = iam.findAuthProvider(providerId.trim());
+        if (p == null && !providerId.startsWith("idp_")) {
+            p = iam.findAuthProvider("idp_" + providerId.trim());
+        }
+        return p;
+    }
+
+    private String resolveCallbackUrl(IamAuthProvider prov, HttpServletRequest request) {
+        String configured = prov.getCallbackUrl() != null ? prov.getCallbackUrl().trim() : "";
+        if (!configured.isBlank() && !configured.contains("intellihub.corp.internal")) {
+            return configured;
+        }
+        if (request != null) {
+            String scheme = request.getScheme() != null ? request.getScheme() : "http";
+            String host = request.getServerName() != null ? request.getServerName() : "127.0.0.1";
+            int port = request.getServerPort();
+            boolean defaultPort = ("http".equalsIgnoreCase(scheme) && port == 80)
+                    || ("https".equalsIgnoreCase(scheme) && port == 443) || port <= 0;
+            String base = scheme + "://" + host + (defaultPort ? "" : (":" + port));
+            return base + "/api/v1/auth/sso/callback/" + prov.getId();
+        }
+        return !configured.isBlank() ? configured : ("https://intellihub.corp.internal/api/v1/auth/sso/callback/" + prov.getId());
+    }
+
+    @GetMapping("/auth/sso/{providerId}/authorize")
+    public ResponseEntity<?> oidcAuthorize(@PathVariable String providerId,
+                                           @RequestParam(required = false) String redirect,
+                                           @RequestParam(required = false) String mode,
+                                           HttpServletRequest request) {
+        if (oidcSsoService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "OIDC 单点登录服务未初始化"));
+        }
+        IamAuthProvider prov = resolveSsoProvider(providerId);
+        if (prov == null || !Boolean.TRUE.equals(prov.getEnabled()) || !Boolean.TRUE.equals(prov.getWebLoginEnabled())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "该企业单点登录连接不存在、已停用或未开启登录页展示"));
+        }
+        try {
+            String cb = resolveCallbackUrl(prov, request);
+            OidcSsoService.AuthorizeResult authz = oidcSsoService.buildAuthorizationRequest(prov, cb, redirect);
+            if ("json".equalsIgnoreCase(mode)) {
+                return ResponseEntity.ok(Map.of(
+                        "authorizeUrl", authz.authorizeUrl(),
+                        "state", authz.state(),
+                        "providerId", prov.getId(),
+                        "providerName", authz.providerName(),
+                        "protocol", authz.protocol()
+                ));
+            }
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header("Location", authz.authorizeUrl())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/auth/sso/callback/{providerId}")
+    public ResponseEntity<?> oidcCallback(@PathVariable String providerId,
+                                          @RequestParam(required = false) String code,
+                                          @RequestParam(required = false) String state,
+                                          @RequestParam(required = false) String error,
+                                          @RequestParam(name = "error_description", required = false) String errorDescription,
+                                          HttpServletRequest request) {
+        String ip = request != null && request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+        String ua = request != null && request.getHeader("User-Agent") != null ? request.getHeader("User-Agent") : "Web Browser";
+        if (ua.length() > 80) ua = ua.substring(0, 80);
+
+        if (error != null && !error.isBlank()) {
+            String msg = (errorDescription != null && !errorDescription.isBlank()) ? errorDescription : error;
+            return redirectLoginError("企业 IdP 认证取消或失败：" + msg);
+        }
+        if (oidcSsoService == null) {
+            return redirectLoginError("OIDC 单点登录服务未初始化");
+        }
+        IamAuthProvider prov = resolveSsoProvider(providerId);
+        if (prov == null || !Boolean.TRUE.equals(prov.getEnabled()) || !Boolean.TRUE.equals(prov.getWebLoginEnabled())) {
+            return redirectLoginError("该企业单点登录连接不存在或已被停用");
+        }
+        try {
+            String cb = resolveCallbackUrl(prov, request);
+            OidcSsoService.OidcUserIdentity id = oidcSsoService.handleCallback(prov, code, state, cb);
+
+            // Match existing user by master4aId / email / empNo / subAccount
+            List<Map<String, Object>> allUsers = iam.listUsers();
+            Map<String, Object> matched = null;
+            for (Map<String, Object> u : allUsers) {
+                if (id.username().equalsIgnoreCase(String.valueOf(u.get("master4aId")))
+                        || id.username().equalsIgnoreCase(String.valueOf(u.get("empNo")))
+                        || id.username().equalsIgnoreCase(String.valueOf(u.get("subAccount")))
+                        || (!id.email().isBlank() && id.email().equalsIgnoreCase(String.valueOf(u.get("email"))))) {
+                    matched = u;
+                    break;
+                }
+            }
+
+            Map<String, Object> authPolicy = iam.getGatewayAuthConfig();
+            if (matched == null) {
+                boolean autoProvision = !Boolean.FALSE.equals(authPolicy.get("ssoAutoProvision"));
+                if (!autoProvision) {
+                    if (auditLog != null) {
+                        auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_SSO_PROVISION_DENIED",
+                                "", id.name(), id.username(), "USER", "", id.username(),
+                                "OIDC 首次登录被拦截：管理员未开启自动建号（" + prov.getName() + "）",
+                                null, Map.of("providerId", prov.getId(), "email", id.email(), "ip", ip),
+                                "MEDIUM", "DENIED", "未开启首次单点登录自动建号");
+                    }
+                    return redirectLoginError("系统未开启首次单点登录自动建号，请联系管理员先录入账户（" + id.username() + "）");
+                }
+                String rawDefaultRole = String.valueOf(authPolicy.getOrDefault("ssoDefaultRole", "CONSUMER")).trim();
+                Set<String> safeProvisionRoles = Set.of("CONSUMER", "PROVIDER", "TECH_REVIEWER", "OPS_VERIFIER");
+                String assignedRole = safeProvisionRoles.contains(rawDefaultRole) ? rawDefaultRole : "CONSUMER";
+
+                Map<String, Object> createReq = new LinkedHashMap<>();
+                createReq.put("name", id.name());
+                createReq.put("master4aId", id.username());
+                if (!id.orgCode().isBlank() && iam.findOrgUnitEntity(id.orgCode()) != null) {
+                    createReq.put("orgId", id.orgCode());
+                } else {
+                    createReq.put("orgId", "");
+                }
+                createReq.put("roles", List.of(assignedRole));
+                matched = iam.createUser(createReq);
+
+                IamUser createdEntity = iam.findUserEntity(String.valueOf(matched.get("userId")));
+                if (createdEntity != null) {
+                    if (!id.email().isBlank()) createdEntity.setEmail(id.email());
+                    // Assign an unguessable random password hash so auto-provisioned SSO users cannot be guessed via PWD
+                    if (crypto != null) {
+                        createdEntity.setPassword(crypto.hashPassword("sso_rnd_" + UUID.randomUUID() + "_" + UUID.randomUUID()));
+                    }
+                    createdEntity.setMustChangePassword(false);
+                    iam.updateUser(createdEntity);
+                    matched = iam.userToMap(createdEntity);
+                }
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("OPERATION", "AUTH", "AUTH_SSO_AUTO_PROVISION",
+                            String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), id.username(),
+                            "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                            "首次企业 OIDC 单点登录自动开户并授予角色 " + assignedRole + "（" + prov.getName() + "）",
+                            null, Map.of("providerId", prov.getId(), "role", assignedRole, "ip", ip),
+                            "MEDIUM", "SUCCESS", "");
+                }
+            }
+
+            String status = String.valueOf(matched.getOrDefault("status", "ACTIVE"));
+            if ("LOCKED".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status) || "RESIGNED".equalsIgnoreCase(status)) {
+                if (auditLog != null) {
+                    auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_SSO_LOGIN_DENIED",
+                            String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")), id.username(),
+                            "USER", String.valueOf(matched.get("userId")), String.valueOf(matched.get("name")),
+                            "离职/停用账户尝试通过企业 OIDC 单点登录被拦截", null, Map.of("providerId", prov.getId(), "ip", ip),
+                            "HIGH", "DENIED", "该账户已离职或停用");
+                }
+                return redirectLoginError("该账户已离职或停用，无法登录");
+            }
+
+            long ttlHours = 24L;
+            try {
+                ttlHours = Math.max(1L, Math.min(720L, Long.parseLong(String.valueOf(authPolicy.getOrDefault("sessionTtlHours", 24)))));
+            } catch (Exception ignored) {}
+            boolean policyPersistent = !Boolean.FALSE.equals(authPolicy.get("persistentSession"));
+            long effectiveTtlSeconds = policyPersistent ? ttlHours * 3600L : Math.min(ttlHours * 3600L, 2L * 3600L);
+
+            Map<String, Object> targetUser = buildUserView(matched);
+            String label = prov.getProtocol() != null && !prov.getProtocol().isBlank() ? prov.getProtocol() : "OIDC";
+            String token = sessionContext.issueToken(
+                    String.valueOf(targetUser.get("userId")),
+                    String.valueOf(targetUser.get("name")),
+                    label, ip, ua, effectiveTtlSeconds);
+            if (auditLog != null) {
+                auditLog.recordWithOperator("AUTH", "AUTH", "AUTH_SSO_LOGIN_SUCCESS",
+                        String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
+                        String.valueOf(matched.getOrDefault("master4aId", "")),
+                        "USER", String.valueOf(targetUser.get("userId")), String.valueOf(targetUser.get("name")),
+                        "用户通过企业 OIDC（PKCE + JWKS 验签）单点登录成功：" + prov.getName(),
+                        null, Map.of("providerId", prov.getId(), "protocol", label, "ip", ip), "LOW", "SUCCESS", "");
+            }
+
+            String ticket = oidcSsoService.issueOneTimeTicket(
+                    prov.getId(), token, String.valueOf(targetUser.get("userId")), false, id.redirectAfter());
+            String loc = "/login?ssoTicket=" + java.net.URLEncoder.encode(ticket, java.nio.charset.StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND).header("Location", loc).build();
+        } catch (SecurityException e) {
+            if (auditLog != null) {
+                auditLog.recordWithOperator("SECURITY", "AUTH", "AUTH_SSO_CALLBACK_REJECTED",
+                        "", providerId, "", "AUTH_PROVIDER", providerId, prov.getName(),
+                        "OIDC 回调验签或防伪校验失败：" + e.getMessage(), null, Map.of("ip", ip), "HIGH", "DENIED", e.getMessage());
+            }
+            return redirectLoginError(e.getMessage());
+        } catch (Exception e) {
+            return redirectLoginError("企业单点登录回调处理失败：" + e.getMessage());
+        }
+    }
+
+    @PostMapping("/auth/sso/exchange")
+    public ResponseEntity<?> oidcExchangeTicket(@RequestBody(required = false) Map<String, Object> body) {
+        if (oidcSsoService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "OIDC 单点登录服务未初始化"));
+        }
+        String ticket = body != null && body.get("ticket") != null ? String.valueOf(body.get("ticket")).trim() : "";
+        Map<String, Object> payload = oidcSsoService.consumeOneTimeTicket(ticket);
+        if (payload == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "单点登录换取票据无效、已过期或已被使用，请重新发起单点登录"));
+        }
+        String uid = String.valueOf(payload.getOrDefault("userId", ""));
+        String token = String.valueOf(payload.getOrDefault("sessionToken", ""));
+        Map<String, Object> matched = iam.listUsers().stream()
+                .filter(u -> uid.equals(u.get("userId")))
+                .findFirst().orElse(null);
+        if (matched == null || token.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "关联的单点登录用户不存在"));
+        }
+        Map<String, Object> targetUser = buildUserView(matched);
+        return ResponseEntity.ok(Map.of(
+                "sessionToken", token,
+                "user", targetUser,
+                "demoMode", demoMode,
+                "mustChangePassword", Boolean.TRUE.equals(payload.get("mustChangePassword")),
+                "redirect", String.valueOf(payload.getOrDefault("redirect", "/portal/mcp")),
+                "message", "欢迎回来，" + targetUser.get("name") + "（企业 OIDC 单点登录）"
+        ));
+    }
+
+    private ResponseEntity<?> redirectLoginError(String message) {
+        String encoded = java.net.URLEncoder.encode(message != null ? message : "单点登录失败", java.nio.charset.StandardCharsets.UTF_8);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .header("Location", "/login?ssoError=" + encoded)
+                .build();
     }
 
     private boolean canManageOrgs() {

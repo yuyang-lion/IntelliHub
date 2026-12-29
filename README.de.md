@@ -21,21 +21,21 @@
 
 ---
 
-**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools und **AI-Skills (`SKILL.md`)**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (32 Tabellen) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
+**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools und **AI-Skills (`SKILL.md`)**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (33 Tabellen) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
 
-## Kernfunktionen (v4.1)
+## Kernfunktionen (v4.2)
 
 - **Zero-Trust MCP-Gateway & Stufen-Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 mit App-API-Keys (`app_live_*`), persönlichen PATs (`ih_pat_*`), 24h-Dual-Key-Rotation und strikter `PUBLISHED && LISTED`-Freigabeprüfung.
+- **Enterprise OIDC PKCE SSO & Produktions-Härtung**: Standardkonformes **OIDC Authorization Code + PKCE (S256) + JWKS RS256** mit `attrMapping` und `ssoAutoProvision`; Produktionsmodus (`APP_DEMO_MODE=false`) blockiert simulierte Logins, erzwingt DB-gestützte Multi-Replica-Sperre (**HTTP 423**), dynamische `sessionTtlHours`, PBKDF2-Passwortmigration (`APP_INIT_PASSWORD`) und Multi-Tab-401-Sync.
 - **Netzwerk- & Outbound-SSRF-Schutz**: `OutboundUrlGuard` mit 4 nicht umgehbaren SSRF-Baselines, Default-Safe / Allowlist-Only-Richtlinien, Block- vs. Dry-Run-Modus, Live-URL-Tester, Domain-/HTTPS-Zertifikatsverwaltung und BPMN-2.0-genehmigten Netzwerkanträgen.
 - **No-Code API-zu-MCP & Multi-Version-Workbench**: OpenAPI-, manuelle HTTP- und Gateway-APIs mit AES-256-verschlüsselten Zugangsdaten als echte HTTP-Proxys unter `/mcp/v1/{mcpCode}`; einheitliche Versionsverwaltung mit BPMN-Umschaltung und 1-Klick-Rollback für MCPs & Skills.
-- **Dynamisches RBAC, strukturiertes SoD & Org-Baum-Auswahl**: DB-gesteuerte Berechtigungsmenüs (`iam_permission_menu`), zweispaltige Org-Baum-Mehrfachauswahl mit Live-SoD-Konfliktprüfung, globale Tabellen-Pagination, Spalten-Pinning (links/rechts) und Drag-to-Resize-Spaltenbreiten.
-- **Anmeldung & Sicherheit, 3-Tab-Audit & 6 Sprachen**: Dynamisches SSO-CRUD, Enforce-SSO + Admin-Notfallzugang, geschützte aktive Sitzungen, Before/After-Diff-Audit, `APP_DEFAULT_LOCALE=auto` und **41 JUnit-5-Tests + 16 E2E-Suites**.
+- **Dynamisches RBAC, 3-Tab-Audit & 6 Sprachen**: DB-gesteuerte Berechtigungsmenüs (`iam_permission_menu`), Org-Baum-Mehrfachauswahl mit Live-SoD-Sperre, globale Tabellen-Pagination/Spalten-Pinning, Before/After-Diff-Audit, `APP_DEFAULT_LOCALE=auto` und **50 JUnit-5-Tests + 16 E2E-Suites**.
 
 ## Schnellstart
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.1 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.2 Architecture" width="100%" />
   </a>
 </p>
 
