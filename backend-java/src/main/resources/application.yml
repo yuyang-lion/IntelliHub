@@ -23,6 +23,7 @@ mybatis-plus:
 app:
   demo-mode: ${APP_DEMO_MODE:false}
   default-init-password: ${APP_INIT_PASSWORD:Admin@2026}
+  default-admin-password: ${APP_ADMIN_INIT_PASSWORD:Abcd1234!}
   init-must-change-password: ${APP_INIT_MUST_CHANGE_PASSWORD:false}
   default-locale: ${APP_DEFAULT_LOCALE:auto}
   jwt-secret: ${MCP_JWT_SECRET:mcp-platform-local-dev-jwt-hs256-secret-key-v1}

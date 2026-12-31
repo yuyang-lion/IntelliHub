@@ -230,7 +230,7 @@
             <span class="lg-demo-tag">生产环境自动隐藏</span>
           </div>
           <div class="lg-demo-grid">
-            <button type="button" class="btn btn-outline btn-sm" @click="quickLogin('u_zhangwei')">张伟 (超管)</button>
+            <button type="button" class="btn btn-outline btn-sm" @click="quickLogin('u_admin')">admin (默认超管)</button>
             <button type="button" class="btn btn-outline btn-sm" @click="quickLogin('u_chengong')">陈工 (审核)</button>
             <button type="button" class="btn btn-outline btn-sm" @click="quickLogin('u_lina')">李娜 (提供)</button>
             <button type="button" class="btn btn-outline btn-sm" @click="quickLogin('u_wangqiang')">王强 (消费)</button>
@@ -342,8 +342,8 @@ async function loadPublicConfig() {
     const cfg = await api("/api/v1/auth/config");
     demoMode.value = Boolean(cfg.demoMode);
     if (demoMode.value) {
-      if (!account.value) account.value = "zhangwei";
-      if (!password.value) password.value = "Admin@2026";
+      if (!account.value) account.value = "admin";
+      if (!password.value) password.value = "Abcd1234!";
       if (!phone.value) phone.value = "13800138001";
       if (!sms.value) sms.value = "123456";
     }

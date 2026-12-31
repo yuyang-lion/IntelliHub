@@ -135,6 +135,7 @@ public class ProcessCenterController {
                     if ("USER".equalsIgnoreCase(aType)) {
                         for (String t : targets) if (effectiveUserIds.contains(t)) return true;
                     } else {
+                        if (IamMemoryStore.DEFAULT_ADMIN_USER_ID.equals(uid) || myRoles.contains("PLATFORM_ADMIN")) return true;
                         for (String t : targets) if (myRoles.contains(t)) return true;
                     }
                 }
@@ -179,6 +180,8 @@ public class ProcessCenterController {
             case "CHANGE" -> "MCP 服务变更审核";
             case "SKILL_PUBLISH" -> "Skill 上架审批";
             case "SKILL_VERSION_PUBLISH" -> "Skill 新版本发布审批";
+            case "CLI_PUBLISH" -> "CLI 工具上架审批";
+            case "CLI_VERSION_PUBLISH" -> "CLI 新版本发布审批";
             case "NET_POLICY" -> "网络开通与外联放行申请";
             default -> "企业能力审批流程";
         };
@@ -372,9 +375,13 @@ public class ProcessCenterController {
         m.put("progressPct", pct);
         m.put("timeline", timeline);
         m.put("workflowName", trace != null ? trace.get("processName")
-                : ("NET_POLICY".equals(o.getOrderType()) ? "网络开通与外联放行审批流" : "正式授权标准两级审批流"));
+                : ("NET_POLICY".equals(o.getOrderType()) ? "网络开通与外联放行审批流"
+                : (("CLI_PUBLISH".equals(o.getOrderType()) || "CLI_VERSION_PUBLISH".equals(o.getOrderType()))
+                        ? "平台标准 CLI 发布与版本升级审批流" : "正式授权标准两级审批流")));
         m.put("bpmnXmlSnapshot", trace != null ? trace.get("bpmnXmlSnapshot")
-                : ("NET_POLICY".equals(o.getOrderType()) ? BpmnWorkflowEngine.STANDARD_NET_POLICY_BPMN_XML : BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML));
+                : ("NET_POLICY".equals(o.getOrderType()) ? BpmnWorkflowEngine.STANDARD_NET_POLICY_BPMN_XML
+                : (("CLI_PUBLISH".equals(o.getOrderType()) || "CLI_VERSION_PUBLISH".equals(o.getOrderType()))
+                        ? BpmnWorkflowEngine.STANDARD_CLI_PUBLISH_BPMN_XML : BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML)));
         m.put("completedNodeIds", trace != null ? trace.get("completedNodeIds")
                 : ("APPROVED".equals(o.getStatus()) ? List.of("StartEvent_1", "Task_OrgReview", "Task_TechReview", "EndEvent_1") : List.of("StartEvent_1")));
         m.put("currentNodeIds", trace != null ? trace.get("currentNodeIds")

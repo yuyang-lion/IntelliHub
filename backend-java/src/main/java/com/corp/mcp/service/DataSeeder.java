@@ -42,6 +42,27 @@ public class DataSeeder implements CommandLineRunner {
     private SysCategoryMapper sysCategoryMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SysTargetClientMapper targetClientMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliAssetMapper cliAssetMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliCommandPolicyMapper cliCommandPolicyMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliCredentialBindingMapper cliCredentialBindingMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliExecAuditMapper cliExecAuditMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliInstallMapper cliInstallMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AssetVersionMapper assetVersionMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private IamPermissionMenuMapper permissionMenuMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -52,6 +73,9 @@ public class DataSeeder implements CommandLineRunner {
 
     @org.springframework.beans.factory.annotation.Value("${app.default-init-password:Admin@2026}")
     private String defaultInitPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.default-admin-password:Abcd1234!}")
+    private String defaultAdminPassword;
 
     @org.springframework.beans.factory.annotation.Value("${app.init-must-change-password:false}")
     private boolean initMustChangePassword;
@@ -114,6 +138,7 @@ public class DataSeeder implements CommandLineRunner {
         if (serviceOrgMapper.selectCount(null) == 0) seedServiceOrgs();
         if (appMapper.selectCount(null) == 0) seedApps();
         if (userMapper.selectCount(null) == 0) seedUsers();
+        ensureDefaultAdminUser();
         ensureSeedUserPasswords();
         backfillAppKeysAndUserPats();
         if (roleMapper.selectCount(null) == 0) seedRoles();
@@ -129,6 +154,8 @@ public class DataSeeder implements CommandLineRunner {
         if (netPolicyMapper.selectCount(null) == 0) seedNetPolicies();
         if (skillAssetMapper.selectCount(null) == 0) seedSkills();
         if (sysCategoryMapper != null && sysCategoryMapper.selectCount(null) == 0) seedCategories();
+        ensureTargetClientSchemaAndSeed();
+        ensureCliPlatformSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -323,6 +350,101 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
+     * Ensures the built-in default system administrator account (`admin` / `u_admin`)
+     * always exists with highest privilege (`PLATFORM_ADMIN`), `builtin=true`, and
+     * initial PBKDF2-SHA256 password (`Abcd1234!` by default).
+     * Idempotent: never overwrites an existing hashed password after the admin changes it.
+     */
+    public static boolean ensureDefaultAdminUser(IamUserMapper mapper, CryptoService cryptoSvc,
+                                                 String adminPassword, boolean mustChangeOnCreate) {
+        if (mapper == null) return false;
+        String effectiveAdminPwd = (adminPassword != null && !adminPassword.isBlank())
+                ? adminPassword.trim() : "Abcd1234!";
+
+        IamUser existing = mapper.selectById(IamMemoryStore.DEFAULT_ADMIN_USER_ID);
+        if (existing == null) {
+            List<IamUser> all = mapper.selectList(null);
+            if (all != null) {
+                for (IamUser u : all) {
+                    if (IamMemoryStore.DEFAULT_ADMIN_ACCOUNT.equalsIgnoreCase(u.getMaster4aId())
+                            || IamMemoryStore.DEFAULT_ADMIN_ACCOUNT.equalsIgnoreCase(u.getUserId())) {
+                        existing = u;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (existing == null) {
+            IamUser admin = new IamUser();
+            admin.setUserId(IamMemoryStore.DEFAULT_ADMIN_USER_ID);
+            admin.setEmpNo("ADMIN001");
+            admin.setName("系统管理员");
+            admin.setPhoneMasked("138****0000");
+            admin.setEmail("admin@corp.internal");
+            admin.setOrgId("000");
+            admin.setOrgName("000 · 集团总部");
+            admin.setMaster4aId(IamMemoryStore.DEFAULT_ADMIN_ACCOUNT);
+            admin.setSubAccount(IamMemoryStore.DEFAULT_ADMIN_ACCOUNT);
+            admin.setRolesJson("[\"PLATFORM_ADMIN\"]");
+            admin.setExpireAt("2099-12-31");
+            admin.setDaysLeft(9999);
+            admin.setStatus("ACTIVE");
+            admin.setBuiltin(true);
+            if (cryptoSvc != null) {
+                admin.setPassword(cryptoSvc.hashPassword(effectiveAdminPwd));
+            }
+            admin.setMustChangePassword(mustChangeOnCreate);
+            admin.setFailedLoginAttempts(0);
+            admin.setLockedUntil(null);
+            admin.setPatStatus("ACTIVE");
+            mapper.insert(admin);
+            return true;
+        }
+
+        boolean changed = false;
+        if (!Boolean.TRUE.equals(existing.getBuiltin())) {
+            existing.setBuiltin(true);
+            changed = true;
+        }
+        if (!"ACTIVE".equalsIgnoreCase(existing.getStatus())) {
+            existing.setStatus("ACTIVE");
+            changed = true;
+        }
+        String rolesJson = existing.getRolesJson();
+        if (rolesJson == null || !rolesJson.contains("\"PLATFORM_ADMIN\"")) {
+            existing.setRolesJson("[\"PLATFORM_ADMIN\"]");
+            changed = true;
+        }
+        if (existing.getMaster4aId() == null || existing.getMaster4aId().isBlank()) {
+            existing.setMaster4aId(IamMemoryStore.DEFAULT_ADMIN_ACCOUNT);
+            changed = true;
+        }
+        if (existing.getSubAccount() == null || existing.getSubAccount().isBlank()) {
+            existing.setSubAccount(IamMemoryStore.DEFAULT_ADMIN_ACCOUNT);
+            changed = true;
+        }
+        if (cryptoSvc != null && (existing.getPassword() == null || existing.getPassword().isBlank())) {
+            existing.setPassword(cryptoSvc.hashPassword(effectiveAdminPwd));
+            if (mustChangeOnCreate) {
+                existing.setMustChangePassword(true);
+            }
+            changed = true;
+        }
+        if (changed) {
+            mapper.updateById(existing);
+        }
+        return changed;
+    }
+
+    private void ensureDefaultAdminUser() {
+        boolean updated = ensureDefaultAdminUser(userMapper, crypto, defaultAdminPassword, initMustChangePassword);
+        if (updated) {
+            log.info("[SECURITY] Initialized/verified built-in default super administrator account 'admin' (u_admin).");
+        }
+    }
+
+    /**
      * Smoothly migrates legacy DB user accounts on startup:
      * 1) Backfills blank/NULL passwords with PBKDF2-SHA256 hash of defaultInitPassword
      * 2) Upgrades legacy plaintext passwords in-place to PBKDF2-SHA256 without changing user credentials
@@ -384,6 +506,7 @@ public class DataSeeder implements CommandLineRunner {
 
     private void ensureIamUserPasswordColumn() {
         String[] ddl = {
+                "ALTER TABLE iam_user ADD COLUMN builtin TINYINT(1) NOT NULL DEFAULT 0",
                 "ALTER TABLE iam_user ADD COLUMN password VARCHAR(255) DEFAULT NULL",
                 "ALTER TABLE iam_user MODIFY COLUMN password VARCHAR(255) DEFAULT NULL",
                 "ALTER TABLE iam_user ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0",
@@ -871,6 +994,10 @@ public class DataSeeder implements CommandLineRunner {
                 "外部系统网络通道与端口开通审批流，审批通过后自动加入「允许平台调用的外部系统」名单", "GLOBAL", "ALL", "平台全局 · 网络开通",
                 "NET_POLICY_APPROVAL", 1, true, "ACTIVE",
                 "运维网络核验 → 技术安全复核 → 自动加入外联允许名单", BpmnTemplates.NET_POLICY_XML);
+        insertWfIfMissing("WF_GLOBAL_CLI_PUBLISH", "wf_cli_publish_global", "平台标准 CLI 发布与版本升级审批流",
+                "企业自研、商业厂商与外部开源 CLI 上架及新版本迭代强制审批流，审批通过后自动切流并开放更新服务", "GLOBAL", "ALL", "平台全局 · CLI 发布",
+                "CLI_CREATE_PUBLISH", 1, true, "ACTIVE",
+                "供应链与护栏安全初审 → 平台运维与机构复核 → 原子上架并开放更新服务", BpmnTemplates.CLI_PUBLISH_XML);
     }
 
     private void insertWfIfMissing(String id, String key, String name, String desc,
@@ -991,15 +1118,15 @@ public class DataSeeder implements CommandLineRunner {
 
     private void seedRoles() {
         insertRole("PLATFORM_ADMIN", "平台超级管理员", "ALL", true, "全局配置、组织账户与全平台权限管理",
-                "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C05\",\"C06\"]");
-        insertRole("TECH_REVIEWER", "技术审核员", "ALL", true, "审核 MCP 与 Skill 发布变更、安全规范与精选推荐",
-                "[\"P01\",\"S01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C07\",\"C05\",\"C06\"]");
+                "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C07\",\"C05\",\"C06\"]");
+        insertRole("TECH_REVIEWER", "技术审核员", "ALL", true, "审核 MCP、Skill 与 CLI 发布变更、安全规范与精选推荐",
+                "[\"P01\",\"S01\",\"L01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C11\",\"C07\",\"C05\",\"C06\"]");
         insertRole("ORG_ADMIN", "机构管理员", "SERVICE_ORG", true, "管理本机构成员、接入应用、资产与业务审批流",
-                "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C06\"]");
-        insertRole("PROVIDER", "能力提供者", "SERVICE_ORG", true, "注册、封装与维护本机构 MCP 与 Skill 能力",
-                "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\"]");
-        insertRole("OPS_VERIFIER", "运维验证员", "ALL", true, "负责连通性验证、域名证书与网络外联安全审批",
-                "[\"P01\",\"P06\",\"C08\",\"C07\",\"C05\",\"C06\"]");
+                "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C07\",\"C06\"]");
+        insertRole("PROVIDER", "能力提供者", "SERVICE_ORG", true, "注册、封装与维护本机构 MCP、Skill 与 CLI 能力",
+                "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\",\"C11\"]");
+        insertRole("OPS_VERIFIER", "运维验证员", "ALL", true, "负责连通性验证、域名证书、CLI 运维复核与网络外联安全审批",
+                "[\"P01\",\"L01\",\"P06\",\"C08\",\"C11\",\"C07\",\"C05\",\"C06\"]");
         insertRole("SECURITY_AUDITOR", "安全审计员", "ALL", true, "独立只读查阅与导出全链路审计日志，与业务角色互斥",
                 "[\"I01\",\"I03\",\"I04\",\"C06\"]");
     }
@@ -1029,6 +1156,7 @@ public class DataSeeder implements CommandLineRunner {
             // 1. 门户广场 (PORTAL)
             insertPermissionMenuIfMissing("P01", "MCP 广场", "PORTAL", "门户广场", "PORTAL", "/portal/mcp", "🧭", "#60a5fa", 10, "浏览、检索、试用与订阅企业 MCP 服务（含详情与在线调试）");
             insertPermissionMenuIfMissing("S01", "Skill 广场", "PORTAL", "门户广场", "PORTAL", "/portal/skills", "✨", "#60a5fa", 20, "浏览、审查与一键安装企业标准 AI Skill 技能");
+            insertPermissionMenuIfMissing("L01", "CLI 广场", "PORTAL", "门户广场", "PORTAL", "/portal/cli", "⌨", "#10b981", 25, "浏览、安装、升级与双模调用已审批的企业 CLI 命令行工具");
             insertPermissionMenuIfMissing("P04", "AI 实验场", "PORTAL", "门户广场", "PORTAL", "/portal/playground", "🧪", "#60a5fa", 30, "挂载 MCP 与 Skill 协同调试及高危工具人工确认");
             insertPermissionMenuIfMissing("P05", "我的服务与凭证", "PORTAL", "门户广场", "PORTAL", "/portal/mine", "🔑", "#60a5fa", 40, "查看已授权服务、已装 Skill 及个人访问令牌管理");
             insertPermissionMenuIfMissing("P06", "流程中心", "PORTAL", "门户广场", "PORTAL", "/portal/process-center", "📋", "#60a5fa", 50, "处理审批待办、已办、我发起的申请、抄送与审批委托");
@@ -1043,7 +1171,11 @@ public class DataSeeder implements CommandLineRunner {
             insertPermissionMenuIfMissing("C02", "MCP 服务管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c02", "⚡", "#a78bfa", 210, "MCP 服务注册、发布上架、上下架与多版本管理");
             insertPermissionMenuIfMissing("C03", "存量 API 零代码封装", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c03", "🔌", "#a78bfa", 220, "管理外部数据源与存量接口，一键封装为标准 MCP");
             insertPermissionMenuIfMissing("C08", "Skill 连接器管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c08", "📦", "#a78bfa", 230, "Skill 技能发布、安全扫描、上下架与版本治理");
+            boolean wasC10Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C10") == null);
+            boolean wasC11Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C11") == null);
             insertPermissionMenuIfMissing("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", "🤖", "#a78bfa", 240, "配置大模型供应商、API Key 与实验场可用模型");
+            insertPermissionMenuIfMissing("C10", "接入客户端管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c10", "💻", "#a78bfa", 250, "管理 Skill 与 MCP 支持的目标客户端、安装路径与 CLI 模板");
+            insertPermissionMenuIfMissing("C11", "CLI 工具管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c11", "⌨", "#a78bfa", 260, "统一纳管企业自研、商业厂商与外部开源 CLI，支持 BPMN 审批、多版本更新服务与转换 Skill/MCP");
 
             // 4. 审批与流程编排 (WORKFLOW)
             insertPermissionMenuIfMissing("C07", "审批流程设计器", "WORKFLOW", "审批与流程编排", "CONSOLE", "/console/c07", "🔄", "#fbbf24", 310, "可视化编排发布、变更、网络开通等 BPMN 2.0 审批流");
@@ -1056,9 +1188,9 @@ public class DataSeeder implements CommandLineRunner {
             // One-time migration of existing iam_role.permissions_json when upgrading from legacy hardcoded menu tree
             if (wasEmpty) {
                 java.util.Map<String, String> upgradedBuiltins = java.util.Map.of(
-                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C05\",\"C06\"]",
+                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C07\",\"C05\",\"C06\"]",
                         "TECH_REVIEWER", "[\"P01\",\"S01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C07\",\"C05\",\"C06\"]",
-                        "ORG_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C07\",\"C06\"]",
+                        "ORG_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C07\",\"C06\"]",
                         "PROVIDER", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\"]",
                         "OPS_VERIFIER", "[\"P01\",\"P06\",\"C08\",\"C07\",\"C05\",\"C06\"]",
                         "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C06\"]"
@@ -1080,6 +1212,19 @@ public class DataSeeder implements CommandLineRunner {
                             r.setPermissionsJson(om.writeValueAsString(new java.util.ArrayList<>(migrated)));
                             roleMapper.updateById(r);
                         } catch (Exception ignored) {}
+                    }
+                }
+            } else if (wasC10Missing || wasC11Missing) {
+                com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+                if (wasC10Missing) {
+                    for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN")) {
+                        addPermToRole(om, roleCode, "C10");
+                    }
+                }
+                if (wasC11Missing) {
+                    for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER")) {
+                        addPermToRole(om, roleCode, "L01");
+                        addPermToRole(om, roleCode, "C11");
                     }
                 }
             }
@@ -1557,5 +1702,412 @@ public class DataSeeder implements CommandLineRunner {
         c2.setIsRead(false);
         c2.setCcAt("2026-12-04 11:35");
         ccRecordMapper.insert(c2);
+    }
+
+    private void ensureTargetClientSchemaAndSeed() {
+        try {
+            jdbcTemplate.execute("""
+                    CREATE TABLE IF NOT EXISTS `sys_target_client` (
+                      `client_code` VARCHAR(64) NOT NULL,
+                      `name` VARCHAR(120) NOT NULL,
+                      `client_type` VARCHAR(32) NOT NULL DEFAULT 'IDE',
+                      `supports_skill` TINYINT(1) NOT NULL DEFAULT 1,
+                      `supports_mcp` TINYINT(1) NOT NULL DEFAULT 1,
+                      `global_path` VARCHAR(200) DEFAULT '',
+                      `project_path` VARCHAR(200) DEFAULT '',
+                      `mcp_config_hint` VARCHAR(300) DEFAULT '',
+                      `cli_template` TEXT,
+                      `recommended` TINYINT(1) NOT NULL DEFAULT 0,
+                      `builtin` TINYINT(1) NOT NULL DEFAULT 0,
+                      `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                      `sort_order` INT NOT NULL DEFAULT 100,
+                      `updated_by` VARCHAR(80) DEFAULT '',
+                      `updated_at` VARCHAR(32) DEFAULT '',
+                      PRIMARY KEY (`client_code`),
+                      INDEX `idx_target_client_sort` (`enabled`, `sort_order`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """);
+            if (targetClientMapper == null) return;
+            Long cnt = targetClientMapper.selectCount(null);
+            if (cnt != null && cnt > 0) return;
+
+            insertTargetClient("cursor", "Cursor", "IDE", true, true,
+                    "~/.agents/skills", ".cursor/skills",
+                    "~/.cursor/mcp.json（或项目根目录 .cursor/mcp.json）",
+                    "", false, true, true, 10);
+            insertTargetClient("workbuddy", "WorkBuddy", "DESKTOP", true, true,
+                    "~/.workbuddy/skills", ".workbuddy/skills",
+                    "WorkBuddy → MCP 服务管理 → 添加 MCP（导入 JSON）",
+                    "ecp skills add {slug} --agent {client}{scopeFlag}\n# 或一键脚本安装至 {dir}\ncurl -fsSL {gatewayUrl}/skills/install.sh | bash -s -- {slug} --dir {dir}",
+                    true, true, true, 20);
+            insertTargetClient("claude-code", "Claude Code", "CLI", true, true,
+                    "~/.claude/skills", ".claude/skills",
+                    "~/.claude.json 或项目根目录 .mcp.json",
+                    "", false, true, true, 30);
+            insertTargetClient("antigravity", "Antigravity", "IDE", true, true,
+                    "~/.agents/skills", ".agents/skills",
+                    "~/.gemini/antigravity/mcp_config.json",
+                    "", false, true, true, 40);
+            insertTargetClient("dify", "Dify", "PLATFORM", true, true,
+                    "平台工作流导入（Web）", "",
+                    "Dify 工作室 → 工具 → MCP 服务端点（Streamable HTTP）",
+                    "", false, true, true, 50);
+        } catch (Exception ignored) {}
+    }
+
+    private void insertTargetClient(String code, String name, String type,
+                                    boolean supportsSkill, boolean supportsMcp,
+                                    String globalPath, String projectPath, String mcpConfigHint,
+                                    String cliTemplate, boolean recommended, boolean builtin,
+                                    boolean enabled, int sortOrder) {
+        if (targetClientMapper.selectById(code) != null) return;
+        SysTargetClient c = new SysTargetClient();
+        c.setClientCode(code);
+        c.setName(name);
+        c.setClientType(type);
+        c.setSupportsSkill(supportsSkill);
+        c.setSupportsMcp(supportsMcp);
+        c.setGlobalPath(globalPath);
+        c.setProjectPath(projectPath);
+        c.setMcpConfigHint(mcpConfigHint);
+        c.setCliTemplate(cliTemplate);
+        c.setRecommended(recommended);
+        c.setBuiltin(builtin);
+        c.setEnabled(enabled);
+        c.setSortOrder(sortOrder);
+        c.setUpdatedBy("系统内置");
+        c.setUpdatedAt("2026-12-31 09:00");
+        targetClientMapper.insert(c);
+    }
+
+    private void addPermToRole(com.fasterxml.jackson.databind.ObjectMapper om, String roleCode, String permCode) {
+        IamRole r = roleMapper.selectById(roleCode);
+        if (r != null && r.getPermissionsJson() != null && !r.getPermissionsJson().contains("\"" + permCode + "\"")) {
+            try {
+                List<String> perms = new java.util.ArrayList<>(om.readValue(
+                        r.getPermissionsJson(), new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}));
+                perms.add(permCode);
+                r.setPermissionsJson(om.writeValueAsString(perms));
+                roleMapper.updateById(r);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void ensureCliPlatformSchemaAndSeed() {
+        String[] ddls = {
+                """
+                CREATE TABLE IF NOT EXISTS `cli_asset` (
+                  `cli_code` VARCHAR(64) NOT NULL,
+                  `command_name` VARCHAR(64) NOT NULL,
+                  `name_cn` VARCHAR(160) NOT NULL,
+                  `org_name` VARCHAR(120) DEFAULT '',
+                  `category_id` VARCHAR(64) DEFAULT 'dev',
+                  `category_name` VARCHAR(80) DEFAULT '',
+                  `source_origin` VARCHAR(24) NOT NULL DEFAULT 'INTERNAL',
+                  `install_type` VARCHAR(24) NOT NULL DEFAULT 'ARTIFACT',
+                  `exec_mode` VARCHAR(24) NOT NULL DEFAULT 'HYBRID',
+                  `version` VARCHAR(32) NOT NULL DEFAULT 'v1.0.0',
+                  `active_version` VARCHAR(32) DEFAULT '',
+                  `draft_version` VARCHAR(32) DEFAULT '',
+                  `min_supported_version` VARCHAR(32) DEFAULT '',
+                  `upgrade_policy` VARCHAR(24) NOT NULL DEFAULT 'RECOMMENDED',
+                  `recalled_versions_json` TEXT,
+                  `status` VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+                  `market_status` VARCHAR(24) NOT NULL DEFAULT 'UNLISTED',
+                  `icon_text` VARCHAR(12) DEFAULT 'C',
+                  `icon_bg` VARCHAR(24) DEFAULT '#D1FAE5',
+                  `icon_color` VARCHAR(24) DEFAULT '#047857',
+                  `summary` VARCHAR(500) DEFAULT '',
+                  `install_matrix_json` TEXT,
+                  `linked_skill_code` VARCHAR(64) DEFAULT '',
+                  `linked_mcp_code` VARCHAR(64) DEFAULT '',
+                  `security_scan_json` TEXT,
+                  `installs` INT NOT NULL DEFAULT 0,
+                  `stars` INT NOT NULL DEFAULT 0,
+                  `created_by` VARCHAR(80) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `created_at` VARCHAR(32) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  `published_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`cli_code`),
+                  UNIQUE KEY `uk_cli_command_name` (`command_name`),
+                  INDEX `idx_cli_market` (`status`, `market_status`, `source_origin`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `cli_command_policy` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `cli_code` VARCHAR(64) NOT NULL,
+                  `subcommand` VARCHAR(160) NOT NULL,
+                  `description` VARCHAR(300) DEFAULT '',
+                  `args_schema_json` TEXT,
+                  `example_cmd` VARCHAR(400) DEFAULT '',
+                  `risk_level` VARCHAR(24) NOT NULL DEFAULT 'READ_ONLY',
+                  `denied_arg_regex` VARCHAR(400) DEFAULT '',
+                  `expose_as_mcp` TINYINT(1) NOT NULL DEFAULT 0,
+                  `mcp_tool_name` VARCHAR(120) DEFAULT '',
+                  `sort_order` INT NOT NULL DEFAULT 100,
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_cli_cmd_code` (`cli_code`, `risk_level`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `cli_credential_binding` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `cli_code` VARCHAR(64) NOT NULL,
+                  `env_var_name` VARCHAR(80) NOT NULL,
+                  `cred_source` VARCHAR(32) NOT NULL DEFAULT 'PLATFORM_VAULT',
+                  `secret_enc` TEXT,
+                  `ticket_ttl_sec` INT NOT NULL DEFAULT 60,
+                  `mask_in_audit` TINYINT(1) NOT NULL DEFAULT 1,
+                  `description` VARCHAR(255) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_cli_cred_code` (`cli_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `cli_exec_audit` (
+                  `id` BIGINT NOT NULL AUTO_INCREMENT,
+                  `trace_id` VARCHAR(64) NOT NULL,
+                  `cli_code` VARCHAR(64) NOT NULL,
+                  `command_name` VARCHAR(64) NOT NULL,
+                  `subcommand` VARCHAR(160) DEFAULT '',
+                  `exec_mode` VARCHAR(24) NOT NULL,
+                  `caller_user_id` VARCHAR(64) DEFAULT '',
+                  `caller_name` VARCHAR(80) DEFAULT '',
+                  `client_host` VARCHAR(64) DEFAULT '',
+                  `client_cli_version` VARCHAR(32) DEFAULT '',
+                  `masked_args` VARCHAR(500) DEFAULT '',
+                  `policy_decision` VARCHAR(32) NOT NULL,
+                  `hitl_order_no` VARCHAR(64) DEFAULT '',
+                  `exit_code` INT DEFAULT 0,
+                  `latency_ms` INT DEFAULT 0,
+                  `output_summary` VARCHAR(1000) DEFAULT '',
+                  `created_at` VARCHAR(32) NOT NULL,
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_cli_audit_time` (`cli_code`, `created_at`),
+                  INDEX `idx_cli_audit_caller` (`caller_user_id`, `created_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `cli_install` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `user_id` VARCHAR(64) NOT NULL,
+                  `cli_code` VARCHAR(64) NOT NULL,
+                  `command_name` VARCHAR(64) NOT NULL,
+                  `name_cn` VARCHAR(160) DEFAULT '',
+                  `installed_version` VARCHAR(32) NOT NULL DEFAULT 'v1.0.0',
+                  `os_arch` VARCHAR(32) DEFAULT 'darwin-arm64',
+                  `install_mode` VARCHAR(24) DEFAULT 'IH_WRAPPER',
+                  `installed_at` VARCHAR(32) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_cli_install_user_cli` (`user_id`, `cli_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """
+        };
+        for (String ddl : ddls) {
+            try { jdbcTemplate.execute(ddl); } catch (Exception ignored) {}
+        }
+        if (cliAssetMapper == null) return;
+        Long cnt = cliAssetMapper.selectCount(null);
+        if (cnt != null && cnt > 0) return;
+
+        // Seed 5 mixed-source CLIs (Enterprise Internal + Commercial Vendor + Open Source)
+        String crmMatrix = "{\"darwin-arm64\":{\"cmd\":\"ih cli install crm-cli@v2.4.0\",\"native\":\"brew install corp/tap/crm-cli\",\"sha256\":\"9f4a82c1d05e3a7781b6f092c144e73b\"},\"linux-x64\":{\"cmd\":\"ih cli install crm-cli@v2.4.0\",\"native\":\"curl -fsSL https://ih.corp/cli/crm-cli-linux-amd64.tar.gz | tar -xz\",\"sha256\":\"8b3c19e0412f8a11c9e765d03a22f110\"},\"windows-x64\":{\"cmd\":\"ih cli install crm-cli@v2.4.0\",\"native\":\"winget install Corp.CrmCli\",\"sha256\":\"7c2d90a1533b44f019d821c5e604b908\"}}";
+        insertCliAsset("CLI006010001", "crm-cli", "企业客户中心业务 CLI", "信息技术中心 · 能力交付中心",
+                "biz", "业务系统自研 CLI", "INTERNAL", "ARTIFACT", "HYBRID",
+                "v2.4.0", "v2.4.0", "v2.3.0", "RECOMMENDED", "[\"v2.1.0\"]",
+                "PUBLISHED", "LISTED", "C", "#D1FAE5", "#047857",
+                "查询政企客户画像、业务工单与订单受理；支持 ih 受控零落盘执行与云端沙箱免安装调用，支持老版本一键安全更新。",
+                crmMatrix, "", "",
+                "{\"status\":\"PASSED\",\"engine\":\"供应链与制品签名引擎 v3.5\",\"cveCount\":0,\"sha256\":\"9f4a82c1...e73b\",\"scannedAt\":\"2026-12-30 10:00\"}",
+                184, 32, "李娜", "张伟", "2026-12-10 09:00", "2026-12-30 10:15", "2026-12-30 10:15");
+
+        String k8sMatrix = "{\"darwin-arm64\":{\"cmd\":\"ih cli install ops-k8s-cli@v3.1.2\",\"native\":\"brew install corp/tap/ops-k8s-cli\",\"sha256\":\"3e7a01d4f9208c65a112b870e931c44f\"},\"linux-x64\":{\"cmd\":\"ih cli install ops-k8s-cli@v3.1.2\",\"native\":\"apt install corp-ops-k8s-cli\",\"sha256\":\"2c4f88b1930d7a22e554c019a782f661\"}}";
+        insertCliAsset("CLI006010002", "ops-k8s-cli", "集群运维与发布 CLI", "信息技术中心 · AIOps 团队",
+                "ops", "研发运维与 DevOps", "INTERNAL", "ARTIFACT", "CLOUD_SANDBOX",
+                "v3.1.2", "v3.1.2", "v3.0.0", "FORCE", "[]",
+                "PUBLISHED", "LISTED", "K", "#FEE2E2", "#B91C1C",
+                "生产集群 Pod 日志排查、蓝绿发布与弹性扩缩容；二进制与 KubeConfig 凭据永不出机房，强拦截命名空间删除。",
+                k8sMatrix, "", "",
+                "{\"status\":\"PASSED\",\"engine\":\"供应链与制品签名引擎 v3.5\",\"cveCount\":0,\"sha256\":\"3e7a01d4...c44f\",\"scannedAt\":\"2026-12-28 14:20\"}",
+                96, 19, "陈工", "张伟", "2026-12-05 11:00", "2026-12-28 14:30", "2026-12-28 14:30");
+
+        String ghMatrix = "{\"darwin-arm64\":{\"cmd\":\"ih cli install gh@v2.67.0\",\"native\":\"brew install gh\",\"sha256\":\"5a1b99e7c3024d88f120a943e811d202\"},\"linux-x64\":{\"cmd\":\"ih cli install gh@v2.67.0\",\"native\":\"apt install gh\",\"sha256\":\"4d8c77a2b1903e55c601f234a908e111\"},\"windows-x64\":{\"cmd\":\"ih cli install gh@v2.67.0\",\"native\":\"winget install GitHub.cli\",\"sha256\":\"1f9e66b3a0821c44d500e123b897c001\"}}";
+        insertCliAsset("CLI006010003", "gh", "GitHub 官方 CLI", "开源生态 · 研发效能镜像",
+                "ops", "研发运维与 DevOps", "OPENSOURCE", "PACKAGE_MIRROR", "LOCAL_WRAPPER",
+                "v2.67.0", "v2.67.0", "v2.60.0", "OPTIONAL", "[]",
+                "PUBLISHED", "LISTED", "G", "#F3F4F6", "#111827",
+                "PR 评审、Issue 检索、Actions 排障与 Release 发布；由智枢内网镜像分发，Token 内存瞬时注入并屏蔽删库命令。",
+                ghMatrix, "", "",
+                "{\"status\":\"PASSED\",\"engine\":\"供应链与制品签名引擎 v3.5\",\"cveCount\":0,\"sha256\":\"5a1b99e7...d202\",\"scannedAt\":\"2026-12-29 09:00\"}",
+                412, 68, "张伟", "张伟", "2026-12-01 10:00", "2026-12-29 09:10", "2026-12-29 09:10");
+
+        String aliMatrix = "{\"darwin-arm64\":{\"cmd\":\"ih cli install aliyun@v3.0.238\",\"native\":\"brew install aliyun-cli\",\"sha256\":\"6d0e44a1c7892b55e310f876a234c909\"},\"linux-x64\":{\"cmd\":\"ih cli install aliyun@v3.0.238\",\"native\":\"curl -fsSL https://aliyuncli.alicdn.com/aliyun-cli-linux-latest-amd64.tgz | tar -xz\",\"sha256\":\"7e1f55b2d8903c66f421a987b345d010\"}}";
+        insertCliAsset("CLI006010004", "aliyun", "阿里云 OpenAPI CLI", "云基础设施部 · 商业云合作",
+                "cloud", "云厂商与基础设施", "VENDOR", "VENDOR_OFFICIAL", "HYBRID",
+                "v3.0.238", "v3.0.238", "v3.0.200", "RECOMMENDED", "[]",
+                "PUBLISHED", "LISTED", "云", "#FFEDD5", "#C2410C",
+                "纳管云主机 ECS、OSS 与 SLB 巡检命令；由智枢统一托管 RAM 凭据，彻底消除 AK/SK 明文落盘泄露风险。",
+                aliMatrix, "", "",
+                "{\"status\":\"PASSED\",\"engine\":\"供应链与制品签名引擎 v3.5\",\"cveCount\":0,\"sha256\":\"6d0e44a1...c909\",\"scannedAt\":\"2026-12-27 16:00\"}",
+                128, 24, "李娜", "张伟", "2026-12-08 14:00", "2026-12-27 16:20", "2026-12-27 16:20");
+
+        String fsMatrix = "{\"darwin-arm64\":{\"cmd\":\"ih cli install feishu-cli@v1.5.0\",\"native\":\"npm i -g @corp/feishu-cli\",\"sha256\":\"8f2a66c3e9014d77a532b098c456e121\"},\"linux-x64\":{\"cmd\":\"ih cli install feishu-cli@v1.5.0\",\"native\":\"npm i -g @corp/feishu-cli\",\"sha256\":\"8f2a66c3e9014d77a532b098c456e121\"}}";
+        insertCliAsset("CLI006010005", "feishu-cli", "飞书企业协同 CLI", "数字办公中心 · 商业协同",
+                "office", "办公协同与 SaaS", "VENDOR", "PACKAGE_MIRROR", "HYBRID",
+                "v1.5.0", "v1.5.0", "v1.4.0", "OPTIONAL", "[]",
+                "PUBLISHED", "LISTED", "飞", "#E0E7FF", "#4338CA",
+                "文档检索、群消息通知、审批单查询与多维表格写入；支持一键封装标准 MCP 供 Dify 与 AI 实验场直连。",
+                fsMatrix, "", "",
+                "{\"status\":\"PASSED\",\"engine\":\"供应链与制品签名引擎 v3.5\",\"cveCount\":0,\"sha256\":\"8f2a66c3...e121\",\"scannedAt\":\"2026-12-26 11:00\"}",
+                215, 41, "李娜", "张伟", "2026-12-12 09:30", "2026-12-26 11:10", "2026-12-26 11:10");
+
+        // Seed subcommand guardrails
+        if (cliCommandPolicyMapper != null) {
+            insertCliPolicy("CP_CRM_1", "CLI006010001", "customer get", "按手机号或客户号查询政企客户基础档案", "{\"type\":\"object\",\"required\":[\"phone\"],\"properties\":{\"phone\":{\"type\":\"string\",\"description\":\"客户手机号或客户编码\"}}}", "crm-cli customer get --phone 13800138000", "READ_ONLY", "", true, "crm_customer_get", 10);
+            insertCliPolicy("CP_CRM_2", "CLI006010001", "order list", "检索近 90 天业务受理订单与状态轨迹", "{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\",\"description\":\"返回条数(最大500)\"}}}", "crm-cli order list --limit 20", "READ_ONLY", "--limit\\s*[= ]?([5-9]\\d{2}|\\d{4,})", true, "crm_order_list", 20);
+            insertCliPolicy("CP_CRM_3", "CLI006010001", "ticket create", "创建标准客户服务工单（拦截 P0 越权定级）", "{\"type\":\"object\",\"required\":[\"title\"],\"properties\":{\"title\":{\"type\":\"string\",\"description\":\"工单标题\"},\"priority\":{\"type\":\"string\",\"description\":\"优先级 P1/P2/P3\"}}}", "crm-cli ticket create --title 套餐核查 --priority P2", "WRITE", "--priority[= ]?P0", true, "crm_ticket_create", 30);
+            insertCliPolicy("CP_CRM_4", "CLI006010001", "order refund", "发起订单退费与账务调账（触发流程中心二次确认）", "{\"type\":\"object\",\"required\":[\"orderId\",\"amount\"],\"properties\":{\"orderId\":{\"type\":\"string\",\"description\":\"订单号\"},\"amount\":{\"type\":\"number\",\"description\":\"退费金额\"}}}", "crm-cli order refund --orderId ORD2026001 --amount 50", "HIGH_RISK", "(--skip-audit|--force)", true, "crm_order_refund", 40);
+            insertCliPolicy("CP_CRM_5", "CLI006010001", "customer purge", "批量物理清空客户历史数据（企业红线永久禁止）", "{}", "crm-cli customer purge --all", "DENIED", ".*", false, "", 50);
+
+            insertCliPolicy("CP_K8S_1", "CLI006010002", "pod logs", "拉取指定命名空间与 Pod 的近 200 行容器日志", "{\"type\":\"object\",\"required\":[\"pod\"],\"properties\":{\"namespace\":{\"type\":\"string\"},\"pod\":{\"type\":\"string\"}}}", "ops-k8s-cli pod logs -n prod --pod gateway-7d8f", "READ_ONLY", "", true, "k8s_pod_logs", 10);
+            insertCliPolicy("CP_K8S_2", "CLI006010002", "deploy rollout", "执行指定服务的灰度发布或版本回滚", "{\"type\":\"object\",\"required\":[\"service\"],\"properties\":{\"service\":{\"type\":\"string\"}}}", "ops-k8s-cli deploy rollout --service billing-api", "HIGH_RISK", "--force", true, "k8s_deploy_rollout", 20);
+            insertCliPolicy("CP_K8S_3", "CLI006010002", "ns delete", "删除 Kubernetes 命名空间（生产红线永久禁止）", "{}", "ops-k8s-cli ns delete prod", "DENIED", ".*", false, "", 30);
+
+            insertCliPolicy("CP_GH_1", "CLI006010003", "pr list", "检索仓库 Open 状态 Pull Request 列表", "{\"type\":\"object\",\"properties\":{\"repo\":{\"type\":\"string\"}}}", "gh pr list --limit 10", "READ_ONLY", "", false, "", 10);
+            insertCliPolicy("CP_GH_2", "CLI006010003", "issue create", "在指定代码仓创建缺陷或需求 Issue", "{\"type\":\"object\",\"required\":[\"title\"],\"properties\":{\"title\":{\"type\":\"string\"}}}", "gh issue create --title 修复鉴权问题", "WRITE", "", false, "", 20);
+            insertCliPolicy("CP_GH_3", "CLI006010003", "repo delete", "删除代码仓库（红线永久禁止）", "{}", "gh repo delete org/repo", "DENIED", ".*", false, "", 30);
+
+            insertCliPolicy("CP_ALI_1", "CLI006010004", "ecs DescribeInstances", "查询区域内 ECS 实例运行状态与规格", "{\"type\":\"object\",\"properties\":{\"RegionId\":{\"type\":\"string\"}}}", "aliyun ecs DescribeInstances --RegionId cn-hangzhou", "READ_ONLY", "", true, "aliyun_ecs_describe", 10);
+            insertCliPolicy("CP_ALI_2", "CLI006010004", "ecs DeleteInstance", "销毁云主机实例（高危需人工确认）", "{\"type\":\"object\",\"required\":[\"InstanceId\"],\"properties\":{\"InstanceId\":{\"type\":\"string\"}}}", "aliyun ecs DeleteInstance --InstanceId i-bp1xxx", "HIGH_RISK", "--Force[= ]?true", true, "aliyun_ecs_delete", 20);
+
+            insertCliPolicy("CP_FS_1", "CLI006010005", "doc search", "检索企业飞书知识库文档", "{\"type\":\"object\",\"required\":[\"query\"],\"properties\":{\"query\":{\"type\":\"string\"}}}", "feishu-cli doc search --query 运维规范", "READ_ONLY", "", true, "feishu_doc_search", 10);
+            insertCliPolicy("CP_FS_2", "CLI006010005", "msg send", "发送飞书群告警或通知卡片", "{\"type\":\"object\",\"required\":[\"chatId\",\"text\"],\"properties\":{\"chatId\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}}}", "feishu-cli msg send --chatId oc_001 --text 巡检完成", "WRITE", "", true, "feishu_msg_send", 20);
+        }
+
+        // Seed zero-disk credential bindings
+        if (cliCredentialBindingMapper != null) {
+            String encDemo = crypto != null ? crypto.encryptSecret("crm_vault_secret_prod_9812a") : "crm_vault_secret_prod_9812a";
+            insertCliCred("CRED_CRM_1", "CLI006010001", "CRM_API_TOKEN", "PLATFORM_VAULT", encDemo, 60, "平台托管业务网关密钥（仅内存瞬时注入，零落盘）");
+            insertCliCred("CRED_CRM_2", "CLI006010001", "CRM_OPERATOR_ID", "USER_PAT_OBO", "", 60, "当前员工个人 PAT 动态 OBO 换取操作人身份");
+            insertCliCred("CRED_K8S_1", "CLI006010002", "KUBE_SANDBOX_TOKEN", "PLATFORM_VAULT", crypto != null ? crypto.encryptSecret("k8s_sa_readonly_token_2026") : "k8s_sa_readonly_token_2026", 30, "仅云端沙箱内部注入的集群访问令牌");
+            insertCliCred("CRED_GH_1", "CLI006010003", "GH_TOKEN", "USER_PAT_OBO", "", 60, "员工离职自动失效的动态 GitHub 访问凭据");
+            insertCliCred("CRED_ALI_1", "CLI006010004", "ALIBABA_CLOUD_ACCESS_KEY_ID", "PLATFORM_VAULT", crypto != null ? crypto.encryptSecret("LTAI5tDemoVaultKey") : "LTAI5tDemoVaultKey", 60, "阿里云托管 RAM 只读巡检 AK");
+        }
+
+        // Seed historical versions for crm-cli (v2.4.0 PUBLISHED + v2.3.0 OFFLINE + v2.1.0 OFFLINE/recalled)
+        if (assetVersionMapper != null) {
+            insertCliSeedVersion("VER_CLI_CRM_240", "CLI006010001", "v2.4.0", "PUBLISHED", "支持双模执行与零落盘凭据注入；联动 Skill 与更新服务",
+                    "{\"summary\":\"查询政企客户画像、业务工单与订单受理；支持 ih 受控零落盘执行与云端沙箱免安装调用，支持老版本一键安全更新。\",\"commandName\":\"crm-cli\",\"execMode\":\"HYBRID\",\"installType\":\"ARTIFACT\",\"minSupportedVersion\":\"v2.3.0\",\"upgradePolicy\":\"RECOMMENDED\",\"sha256\":\"9f4a82c1d05e3a7781b6f092c144e73b\"}",
+                    "李娜", "张伟", "2026-12-28 09:00", "2026-12-30 10:15", "2026-12-30 10:15", "");
+            insertCliSeedVersion("VER_CLI_CRM_230", "CLI006010001", "v2.3.0", "OFFLINE", "标准政企客户与订单查询；支持 ih 受控启动器",
+                    "{\"summary\":\"标准政企客户与订单查询 CLI。\",\"commandName\":\"crm-cli\",\"execMode\":\"LOCAL_WRAPPER\",\"installType\":\"ARTIFACT\",\"minSupportedVersion\":\"v2.3.0\",\"upgradePolicy\":\"OPTIONAL\",\"sha256\":\"7a1b33c9e02f1a8844c5d902b118a401\"}",
+                    "李娜", "张伟", "2026-12-15 10:00", "2026-12-18 15:00", "2026-12-18 15:00", "2026-12-30 10:15");
+            insertCliSeedVersion("VER_CLI_CRM_210", "CLI006010001", "v2.1.0", "OFFLINE", "早期预览版（含已知 CVE 漏洞，已标记召回并强制升级至 v2.4.0）",
+                    "{\"summary\":\"早期预览版（已召回）。\",\"commandName\":\"crm-cli\",\"execMode\":\"LOCAL_WRAPPER\",\"installType\":\"ARTIFACT\",\"minSupportedVersion\":\"v2.3.0\",\"upgradePolicy\":\"FORCE\",\"sha256\":\"1122aabbccddeeff0011223344556677\"}",
+                    "李娜", "陈工", "2026-11-20 09:00", "2026-12-01 11:00", "2026-11-22 09:00", "2026-12-18 15:00");
+        }
+
+        // Seed user local CLI installs (including v2.3.0 on crm-cli so P05 immediately shows update notification!)
+        if (cliInstallMapper != null) {
+            insertCliInstall("CI_ADMIN_CRM", "u_admin", "CLI006010001", "crm-cli", "企业客户中心业务 CLI", "v2.3.0", "darwin-arm64", "IH_WRAPPER");
+            insertCliInstall("CI_ADMIN_GH", "u_admin", "CLI006010003", "gh", "GitHub 官方 CLI", "v2.67.0", "darwin-arm64", "IH_WRAPPER");
+            insertCliInstall("CI_ZW_CRM", "u_zhangwei", "CLI006010001", "crm-cli", "企业客户中心业务 CLI", "v2.3.0", "darwin-arm64", "IH_WRAPPER");
+            insertCliInstall("CI_LN_CRM", "u_lina", "CLI006010001", "crm-cli", "企业客户中心业务 CLI", "v2.1.0", "linux-x64", "IH_WRAPPER");
+        }
+
+        // Seed initial CLI execution audit records
+        if (cliExecAuditMapper != null) {
+            insertCliExecAudit("tr-cli-8a11c001", "CLI006010001", "crm-cli", "customer get", "LOCAL_WRAPPER",
+                    "u_zhangwei", "张伟", "workbuddy", "v2.4.0", "--phone 138****8000", "ALLOWED", "", 0, 84,
+                    "{\"customerId\":\"ENT-00601\",\"tier\":\"政企白金客户\",\"status\":\"ACTIVE\"}", "2026-12-30 14:22:10");
+            insertCliExecAudit("tr-cli-8a11c002", "CLI006010001", "crm-cli", "customer purge", "LOCAL_WRAPPER",
+                    "u_lina", "李娜", "cursor", "v2.4.0", "--all", "BLOCKED", "", 403, 12,
+                    "安全护栏拦截：子命令 customer purge 属于企业红线禁止命令", "2026-12-30 15:08:42");
+            insertCliExecAudit("tr-cli-8a11c003", "CLI006010002", "ops-k8s-cli", "pod logs", "CLOUD_SANDBOX",
+                    "u_chengong", "陈工", "playground", "v3.1.2", "-n prod --pod gateway-7d8f", "ALLOWED", "", 0, 215,
+                    "[INFO] gateway-7d8f healthy, active connections=412, p99=18ms", "2026-12-30 16:40:05");
+        }
+    }
+
+    private void insertCliAsset(String code, String cmd, String nameCn, String orgName, String catId, String catName,
+                                String origin, String installType, String execMode, String ver, String activeVer,
+                                String minVer, String upgPolicy, String recalledJson, String status, String mktStatus,
+                                String icText, String icBg, String icColor, String summary, String matrixJson,
+                                String linkedSkill, String linkedMcp, String scanJson, int installs, int stars,
+                                String createdBy, String updatedBy, String createdAt, String updatedAt, String pubAt) {
+        if (cliAssetMapper.selectById(code) != null) return;
+        CliAsset c = new CliAsset();
+        c.setCliCode(code); c.setCommandName(cmd); c.setNameCn(nameCn); c.setOrgName(orgName);
+        c.setCategoryId(catId); c.setCategoryName(catName); c.setSourceOrigin(origin);
+        c.setInstallType(installType); c.setExecMode(execMode); c.setVersion(ver); c.setActiveVersion(activeVer);
+        c.setDraftVersion(""); c.setMinSupportedVersion(minVer); c.setUpgradePolicy(upgPolicy);
+        c.setRecalledVersionsJson(recalledJson); c.setStatus(status); c.setMarketStatus(mktStatus);
+        c.setIconText(icText); c.setIconBg(icBg); c.setIconColor(icColor); c.setSummary(summary);
+        c.setInstallMatrixJson(matrixJson); c.setLinkedSkillCode(linkedSkill); c.setLinkedMcpCode(linkedMcp);
+        c.setSecurityScanJson(scanJson); c.setInstalls(installs); c.setStars(stars);
+        c.setCreatedBy(createdBy); c.setUpdatedBy(updatedBy); c.setCreatedAt(createdAt);
+        c.setUpdatedAt(updatedAt); c.setPublishedAt(pubAt);
+        cliAssetMapper.insert(c);
+    }
+
+    private void insertCliPolicy(String id, String cliCode, String sub, String desc, String schemaJson,
+                                 String example, String risk, String deniedRegex, boolean exposeMcp,
+                                 String mcpToolName, int sortOrder) {
+        if (cliCommandPolicyMapper.selectById(id) != null) return;
+        CliCommandPolicy p = new CliCommandPolicy();
+        p.setId(id); p.setCliCode(cliCode); p.setSubcommand(sub); p.setDescription(desc);
+        p.setArgsSchemaJson(schemaJson); p.setExampleCmd(example); p.setRiskLevel(risk);
+        p.setDeniedArgRegex(deniedRegex); p.setExposeAsMcp(exposeMcp);
+        p.setMcpToolName(mcpToolName); p.setSortOrder(sortOrder);
+        cliCommandPolicyMapper.insert(p);
+    }
+
+    private void insertCliCred(String id, String cliCode, String envName, String source, String secretEnc,
+                               int ttlSec, String desc) {
+        if (cliCredentialBindingMapper.selectById(id) != null) return;
+        CliCredentialBinding b = new CliCredentialBinding();
+        b.setId(id); b.setCliCode(cliCode); b.setEnvVarName(envName); b.setCredSource(source);
+        b.setSecretEnc(secretEnc); b.setTicketTtlSec(ttlSec); b.setMaskInAudit(true);
+        b.setDescription(desc); b.setUpdatedBy("张伟"); b.setUpdatedAt("2026-12-30 10:00");
+        cliCredentialBindingMapper.insert(b);
+    }
+
+    private void insertCliSeedVersion(String id, String cliCode, String ver, String status, String changelog,
+                                      String snapJson, String cBy, String uBy, String cAt, String uAt, String pAt, String oAt) {
+        if (assetVersionMapper.selectById(id) != null) return;
+        AssetVersion v = new AssetVersion();
+        v.setId(id); v.setAssetType("CLI"); v.setAssetCode(cliCode); v.setVersion(ver); v.setStatus(status);
+        v.setChangelog(changelog); v.setSnapshotJson(snapJson); v.setOrderNo("");
+        v.setCreatedBy(cBy); v.setUpdatedBy(uBy); v.setCreatedAt(cAt); v.setUpdatedAt(uAt);
+        v.setPublishedAt(pAt); v.setOfflineAt(oAt);
+        assetVersionMapper.insert(v);
+    }
+
+    private void insertCliInstall(String id, String userId, String cliCode, String cmd, String nameCn,
+                                  String ver, String osArch, String mode) {
+        if (cliInstallMapper.selectById(id) != null) return;
+        CliInstall ci = new CliInstall();
+        ci.setId(id); ci.setUserId(userId); ci.setCliCode(cliCode); ci.setCommandName(cmd);
+        ci.setNameCn(nameCn); ci.setInstalledVersion(ver); ci.setOsArch(osArch);
+        ci.setInstallMode(mode); ci.setInstalledAt("2026-12-20 11:00"); ci.setUpdatedAt("2026-12-20 11:00");
+        cliInstallMapper.insert(ci);
+    }
+
+    private void insertCliExecAudit(String traceId, String cliCode, String cmd, String sub, String mode,
+                                    String uid, String uname, String host, String cliVer, String args,
+                                    String decision, String hitlOrder, int exitCode, int latencyMs,
+                                    String outSummary, String createdAt) {
+        CliExecAudit a = new CliExecAudit();
+        a.setTraceId(traceId); a.setCliCode(cliCode); a.setCommandName(cmd); a.setSubcommand(sub);
+        a.setExecMode(mode); a.setCallerUserId(uid); a.setCallerName(uname); a.setClientHost(host);
+        a.setClientCliVersion(cliVer); a.setMaskedArgs(args); a.setPolicyDecision(decision);
+        a.setHitlOrderNo(hitlOrder); a.setExitCode(exitCode); a.setLatencyMs(latencyMs);
+        a.setOutputSummary(outSummary); a.setCreatedAt(createdAt);
+        cliExecAuditMapper.insert(a);
     }
 }

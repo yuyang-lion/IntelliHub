@@ -12,6 +12,7 @@
         <nav v-if="route.path.startsWith('/portal')" class="nav-links">
           <button class="nav-link" :class="{ active: route.path.startsWith('/portal/mcp') }" @click="router.push('/portal/mcp')">{{ t('navMcp') }}</button>
           <button class="nav-link" :class="{ 'active-violet': route.path.startsWith('/portal/skills') }" @click="router.push('/portal/skills')">{{ t('navSkill') }}</button>
+          <button class="nav-link" :class="{ 'active-emerald': route.path.startsWith('/portal/cli') }" @click="router.push('/portal/cli')">{{ t('navCli') }}</button>
           <button class="nav-link" :class="{ active: route.path === '/portal/playground' }" @click="router.push('/portal/playground')">{{ t('navPlayground') }}</button>
           <button class="nav-link" :class="{ active: route.path === '/portal/mine' }" @click="router.push('/portal/mine')">{{ t('navMine') }}</button>
           <button class="nav-link" :class="{ active: route.path.startsWith('/portal/process-center') }" @click="router.push('/portal/process-center')" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">
@@ -98,13 +99,13 @@ import { t } from "./i18n.js";
 import { getFirstAllowedConsolePath } from "./router.js";
 import LanguageSwitcher from "./components/LanguageSwitcher.vue";
 
-const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09"]);
+const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09", "C10", "C11"]);
 
 const route = useRoute();
 const router = useRouter();
 const pendingOrders = ref(0);
 const myTodoCount = ref(0);
-const currentUser = ref({ userId: "u_zhangwei", name: "张伟", orgName: "信息技术中心能力运营中心", roles: ["PLATFORM_ADMIN"], permissions: [] });
+const currentUser = ref({ userId: "u_admin", name: "系统管理员", orgName: "000 · 集团总部", roles: ["PLATFORM_ADMIN"], permissions: [] });
 const canAccessConsole = computed(() => {
   const roles = currentUser.value?.roles || [];
   if (roles.includes("PLATFORM_ADMIN")) return true;
@@ -125,6 +126,7 @@ const unreadNotifications = ref(0);
 const userVersion = ref(0);
 const demoMode = ref(false);
 const demoAccounts = [
+  { userId: "u_admin", name: "系统管理员 (admin)", role: "默认超管" },
   { userId: "u_zhangwei", name: "张伟", role: "超管" },
   { userId: "u_chengong", name: "陈工", role: "审核员" },
   { userId: "u_lina", name: "李娜", role: "提供者" },

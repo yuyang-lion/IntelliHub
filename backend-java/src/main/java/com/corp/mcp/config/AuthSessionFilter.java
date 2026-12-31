@@ -41,6 +41,25 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 
         String token = extractToken(request);
         try {
+            // Support Personal Access Token (ih_pat_*) for local CLI wrapper & self-update endpoints
+            if (token != null && token.startsWith("ih_pat_") && isCliPatPath(path)) {
+                Map<String, Object> patUser = iam.findUserByActivePat(token);
+                if (patUser != null) {
+                    String status = String.valueOf(patUser.getOrDefault("status", "ACTIVE"));
+                    if (!"LOCKED".equalsIgnoreCase(status) && !"CLOSED".equalsIgnoreCase(status) && !"RESIGNED".equalsIgnoreCase(status)) {
+                        Map<String, Object> cur = new LinkedHashMap<>();
+                        cur.put("userId", patUser.get("userId"));
+                        cur.put("name", patUser.get("name"));
+                        cur.put("phoneMasked", patUser.get("phoneMasked"));
+                        cur.put("orgCode", patUser.get("orgId"));
+                        cur.put("orgName", patUser.get("orgName"));
+                        cur.put("roles", patUser.get("roles"));
+                        sessionContext.setRequestContext(token, "pat_" + patUser.get("userId"), cur);
+                        chain.doFilter(request, response);
+                        return;
+                    }
+                }
+            }
             UserSessionContext.VerifiedToken verified = sessionContext.verifyToken(token);
             if (verified == null) {
                 writeUnauthorized(response, i18n.get(request, "auth.session.invalid"));
@@ -99,6 +118,11 @@ public class AuthSessionFilter extends OncePerRequestFilter {
                 || "/api/v1/auth/config".equals(path)
                 || "/api/v1/health".equals(path)
                 || path.startsWith("/api/v1/auth/sso/");
+    }
+
+    private boolean isCliPatPath(String path) {
+        if (path == null) return false;
+        return path.startsWith("/api/v1/cli/");
     }
 
     private boolean isConsolePath(String path) {

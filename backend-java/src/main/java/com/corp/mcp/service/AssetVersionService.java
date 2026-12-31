@@ -24,6 +24,13 @@ public class AssetVersionService {
     private final SysAuditLogService auditLog;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliAssetMapper cliMapper;
+
+    public void setCliMapper(CliAssetMapper cliMapper) {
+        this.cliMapper = cliMapper;
+    }
+
     public AssetVersionService(AssetVersionMapper versionMapper,
                                McpServiceMapper mcpMapper,
                                SkillAssetMapper skillMapper,
@@ -41,7 +48,24 @@ public class AssetVersionService {
     }
 
     public String normalizeType(String raw) {
-        return "SKILL".equalsIgnoreCase(raw) ? "SKILL" : "MCP";
+        if ("SKILL".equalsIgnoreCase(raw)) return "SKILL";
+        if ("CLI".equalsIgnoreCase(raw)) return "CLI";
+        return "MCP";
+    }
+
+    public void markInitialCliPublished(CliAsset cli, String actorName) {
+        if (cli == null) return;
+        ensureSeededForAsset("CLI", cli.getCliCode());
+        AssetVersion v = findByCodeAndVer("CLI", cli.getCliCode(), nonBlank(cli.getVersion(), "v1.0.0"));
+        if (v != null && !"PUBLISHED".equals(v.getStatus())) {
+            String now = LocalDateTime.now().format(DT_MIN);
+            v.setStatus("PUBLISHED");
+            v.setPublishedAt(now);
+            v.setUpdatedAt(now);
+            v.setUpdatedBy(actorName);
+            versionMapper.updateById(v);
+        }
+        syncMainVersionPointers("CLI", cli.getCliCode());
     }
 
     public void ensureSeededForAsset(String assetType, String assetCode) {
@@ -73,7 +97,7 @@ public class AssetVersionService {
             av.setOfflineAt("");
             versionMapper.insert(av);
             syncMainVersionPointers("MCP", assetCode);
-        } else {
+        } else if ("SKILL".equals(type)) {
             SkillAsset s = skillMapper.selectById(assetCode);
             if (s == null) return;
             String curVer = nonBlank(s.getVersion(), "v1.0.0");
@@ -121,6 +145,28 @@ public class AssetVersionService {
                 versionMapper.insert(av);
             }
             syncMainVersionPointers("SKILL", assetCode);
+        } else if ("CLI".equals(type) && cliMapper != null) {
+            CliAsset c = cliMapper.selectById(assetCode);
+            if (c == null) return;
+            String ver = nonBlank(c.getVersion(), "v1.0.0");
+            String st = "PUBLISHED".equals(c.getStatus()) ? "PUBLISHED"
+                    : ("PUBLISHING".equals(c.getStatus()) ? "PUBLISHING" : "DRAFT");
+            AssetVersion av = new AssetVersion();
+            av.setId("VER" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
+            av.setAssetType("CLI");
+            av.setAssetCode(assetCode);
+            av.setVersion(ver);
+            av.setStatus(st);
+            av.setChangelog("初始版本发布");
+            av.setSnapshotJson(toJson(buildCliSnapshot(c)));
+            av.setCreatedBy(nonBlank(c.getCreatedBy(), "李娜"));
+            av.setUpdatedBy(nonBlank(c.getUpdatedBy(), "张伟"));
+            av.setCreatedAt(nonBlank(c.getCreatedAt(), LocalDateTime.now().format(DT_MIN)));
+            av.setUpdatedAt(nonBlank(c.getUpdatedAt(), LocalDateTime.now().format(DT_MIN)));
+            av.setPublishedAt("PUBLISHED".equals(st) ? nonBlank(c.getPublishedAt(), av.getUpdatedAt()) : "");
+            av.setOfflineAt("");
+            versionMapper.insert(av);
+            syncMainVersionPointers("CLI", assetCode);
         }
     }
 
@@ -166,7 +212,7 @@ public class AssetVersionService {
             asset.put("gatewayRoute", "/mcp/v1/" + m.getMcpCode());
             asset.put("marketStatus", m.getMarketStatus());
             asset.put("status", m.getStatus());
-        } else {
+        } else if ("SKILL".equals(type)) {
             SkillAsset s = skillMapper.selectById(assetCode);
             if (s == null) return null;
             asset.put("assetType", "SKILL");
@@ -177,6 +223,23 @@ public class AssetVersionService {
             asset.put("gatewayRoute", "/api/v1/market/skills/" + s.getSkillCode());
             asset.put("marketStatus", s.getMarketStatus());
             asset.put("status", s.getStatus());
+        } else if ("CLI".equals(type) && cliMapper != null) {
+            CliAsset c = cliMapper.selectById(assetCode);
+            if (c == null) return null;
+            asset.put("assetType", "CLI");
+            asset.put("assetCode", c.getCliCode());
+            asset.put("nameCn", c.getNameCn());
+            asset.put("nameEn", c.getCommandName());
+            asset.put("commandName", c.getCommandName());
+            asset.put("invokeMode", c.getExecMode());
+            asset.put("gatewayRoute", "/api/v1/cli/updates/check?cmd=" + c.getCommandName());
+            asset.put("marketStatus", c.getMarketStatus());
+            asset.put("status", c.getStatus());
+            asset.put("minSupportedVersion", nonBlank(c.getMinSupportedVersion(), ""));
+            asset.put("upgradePolicy", nonBlank(c.getUpgradePolicy(), "RECOMMENDED"));
+            asset.put("recalledVersions", fromJsonStringList(c.getRecalledVersionsJson()));
+        } else {
+            return null;
         }
         Map<String, Object> summary = getVersionSummary(type, assetCode);
         asset.putAll(summary);
@@ -229,10 +292,16 @@ public class AssetVersionService {
             McpService m = mcpMapper.selectById(assetCode);
             if (m == null) throw new NoSuchElementException("MCP 服务不存在");
             snapshotJson = toJson(buildMcpSnapshot(m));
-        } else {
+        } else if ("SKILL".equals(type)) {
             SkillAsset s = skillMapper.selectById(assetCode);
             if (s == null) throw new NoSuchElementException("Skill 不存在");
             snapshotJson = toJson(buildSkillSnapshot(s));
+        } else if ("CLI".equals(type) && cliMapper != null) {
+            CliAsset c = cliMapper.selectById(assetCode);
+            if (c == null) throw new NoSuchElementException("CLI 工具不存在");
+            snapshotJson = toJson(buildCliSnapshot(c));
+        } else {
+            throw new NoSuchElementException("资产不存在");
         }
 
         String now = LocalDateTime.now().format(DT_MIN);
@@ -273,7 +342,8 @@ public class AssetVersionService {
                 snap.put(String.valueOf(e.getKey()), e.getValue());
             }
         }
-        for (String key : List.of("summary", "endpoint", "timeoutMs", "maxQps", "tools", "artifact", "skillMd", "triggerDesc", "boundMcps")) {
+        for (String key : List.of("summary", "endpoint", "timeoutMs", "maxQps", "tools", "artifact", "skillMd", "triggerDesc", "boundMcps",
+                "execMode", "installType", "minSupportedVersion", "upgradePolicy", "installMatrix", "sha256")) {
             if (body.containsKey(key)) snap.put(key, body.get(key));
         }
         v.setSnapshotJson(toJson(snap));
@@ -321,7 +391,7 @@ public class AssetVersionService {
             order.setCreatedAt(now);
             orderMapper.insert(order);
             workflowEngine.startWorkflowForOrder(m, order, actorId, actorName);
-        } else {
+        } else if ("SKILL".equals(type)) {
             SkillAsset s = skillMapper.selectById(assetCode);
             if (s == null) throw new NoSuchElementException("Skill 不存在");
             order.setOrderNo("SVB" + System.currentTimeMillis() % 100000000);
@@ -336,6 +406,23 @@ public class AssetVersionService {
             order.setCreatedAt(now);
             orderMapper.insert(order);
             workflowEngine.startSkillWorkflowForOrder(s, order, actorId, actorName);
+        } else if ("CLI".equals(type) && cliMapper != null) {
+            CliAsset c = cliMapper.selectById(assetCode);
+            if (c == null) throw new NoSuchElementException("CLI 工具不存在");
+            order.setOrderNo("CVB" + System.currentTimeMillis() % 100000000);
+            order.setOrderType("CLI_VERSION_PUBLISH");
+            order.setTitle("CLI 新版本发布审批 · " + c.getNameCn() + " (" + c.getCommandName() + " " + v.getVersion() + ")");
+            order.setMcpCode(assetCode);
+            order.setOrgCode("00601");
+            order.setApplicantId(actorId);
+            order.setApplicantName(actorName);
+            order.setStatus("PENDING");
+            order.setReason("VERSION:" + v.getVersion() + " | " + nonBlank(v.getChangelog(), "CLI 版本升级发布"));
+            order.setCreatedAt(now);
+            orderMapper.insert(order);
+            workflowEngine.startCliWorkflowForOrder(c, order, actorId, actorName);
+        } else {
+            throw new NoSuchElementException("资产不存在");
         }
 
         v.setStatus("PUBLISHING");
@@ -352,7 +439,8 @@ public class AssetVersionService {
      */
     public void activateVersionByOrder(McpOrder order, String actorName) {
         if (order == null) return;
-        String type = "SKILL_VERSION_PUBLISH".equals(order.getOrderType()) ? "SKILL" : "MCP";
+        String type = "SKILL_VERSION_PUBLISH".equals(order.getOrderType()) ? "SKILL"
+                : ("CLI_VERSION_PUBLISH".equals(order.getOrderType()) ? "CLI" : "MCP");
         AssetVersion target = versionMapper.selectOne(new LambdaQueryWrapper<AssetVersion>()
                 .eq(AssetVersion::getOrderNo, order.getOrderNo()));
         if (target == null) return;
@@ -463,7 +551,7 @@ public class AssetVersionService {
                             "desc", String.valueOf(tObj.getOrDefault("desc", ""))));
                 }
             }
-        } else {
+        } else if ("SKILL".equals(type)) {
             if (!Objects.equals(sFrom.get("summary"), sTo.get("summary"))) {
                 items.add(Map.of("kind", "SKILL", "change", "MODIFIED", "field", "summary",
                         "before", String.valueOf(sFrom.getOrDefault("summary", "")),
@@ -473,6 +561,14 @@ public class AssetVersionService {
             String mdTo = String.valueOf(sTo.getOrDefault("skillMd", ""));
             items.add(Map.of("kind", "SKILL_MD", "change", mdFrom.equals(mdTo) ? "UNCHANGED" : "MODIFIED",
                     "field", "SKILL.md", "before", mdFrom, "after", mdTo));
+        } else if ("CLI".equals(type)) {
+            for (String f : List.of("summary", "execMode", "installType", "minSupportedVersion", "upgradePolicy", "sha256")) {
+                String b = String.valueOf(sFrom.getOrDefault(f, ""));
+                String a = String.valueOf(sTo.getOrDefault(f, ""));
+                if (!b.equals(a)) {
+                    items.add(Map.of("kind", "CLI", "change", "MODIFIED", "field", f, "before", b, "after", a));
+                }
+            }
         }
 
         return Map.of(
@@ -523,7 +619,7 @@ public class AssetVersionService {
                 m.setUpdatedBy(actorName);
                 mcpMapper.updateById(m);
             }
-        } else {
+        } else if ("SKILL".equals(type)) {
             SkillAsset s = skillMapper.selectById(assetCode);
             if (s != null) {
                 s.setVersion(target.getVersion());
@@ -558,6 +654,24 @@ public class AssetVersionService {
                 s.setUpdatedBy(actorName);
                 skillMapper.updateById(s);
             }
+        } else if ("CLI".equals(type) && cliMapper != null) {
+            CliAsset c = cliMapper.selectById(assetCode);
+            if (c != null) {
+                c.setVersion(target.getVersion());
+                c.setActiveVersion(target.getVersion());
+                if (snap.get("summary") != null) c.setSummary(String.valueOf(snap.get("summary")));
+                if (snap.get("execMode") != null) c.setExecMode(String.valueOf(snap.get("execMode")));
+                if (snap.get("installType") != null) c.setInstallType(String.valueOf(snap.get("installType")));
+                if (snap.get("minSupportedVersion") != null) c.setMinSupportedVersion(String.valueOf(snap.get("minSupportedVersion")));
+                if (snap.get("upgradePolicy") != null) c.setUpgradePolicy(String.valueOf(snap.get("upgradePolicy")));
+                if (snap.get("installMatrix") != null) c.setInstallMatrixJson(toJson(snap.get("installMatrix")));
+                c.setStatus("PUBLISHED");
+                c.setMarketStatus("LISTED");
+                c.setPublishedAt(now);
+                c.setUpdatedAt(now);
+                c.setUpdatedBy(actorName);
+                cliMapper.updateById(c);
+            }
         }
         syncMainVersionPointers(type, assetCode);
         return prevVer;
@@ -578,12 +692,19 @@ public class AssetVersionService {
                 m.setDraftVersion(draftVer);
                 mcpMapper.updateById(m);
             }
-        } else {
+        } else if ("SKILL".equals(type)) {
             SkillAsset s = skillMapper.selectById(assetCode);
             if (s != null) {
                 if (!activeVer.isBlank()) { s.setActiveVersion(activeVer); s.setVersion(activeVer); }
                 s.setDraftVersion(draftVer);
                 skillMapper.updateById(s);
+            }
+        } else if ("CLI".equals(type) && cliMapper != null) {
+            CliAsset c = cliMapper.selectById(assetCode);
+            if (c != null) {
+                if (!activeVer.isBlank()) { c.setActiveVersion(activeVer); c.setVersion(activeVer); }
+                c.setDraftVersion(draftVer);
+                cliMapper.updateById(c);
             }
         }
     }
@@ -641,6 +762,20 @@ public class AssetVersionService {
             }
         }
         snap.put("skillMd", md);
+        return snap;
+    }
+
+    private Map<String, Object> buildCliSnapshot(CliAsset c) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("summary", nonBlank(c.getSummary(), ""));
+        snap.put("commandName", nonBlank(c.getCommandName(), ""));
+        snap.put("execMode", nonBlank(c.getExecMode(), "HYBRID"));
+        snap.put("installType", nonBlank(c.getInstallType(), "ARTIFACT"));
+        snap.put("minSupportedVersion", nonBlank(c.getMinSupportedVersion(), ""));
+        snap.put("upgradePolicy", nonBlank(c.getUpgradePolicy(), "RECOMMENDED"));
+        snap.put("installMatrix", fromJsonMap(c.getInstallMatrixJson()));
+        Map<String, Object> scan = fromJsonMap(c.getSecurityScanJson());
+        snap.put("sha256", String.valueOf(scan.getOrDefault("sha256", "")));
         return snap;
     }
 

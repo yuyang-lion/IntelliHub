@@ -92,6 +92,45 @@
       </div>
     </div>
 
+    <!-- 已安装的 CLI 与本地版本更新提醒 -->
+    <div class="card" style="padding:0;overflow:hidden;margin-top:18px">
+      <div style="padding:14px 18px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <strong>⌨ 我已安装的 CLI 与本地版本更新 ({{ cliInstalls.length }})</strong>
+        <span style="font-size:12px;color:#059669">自动对比平台最新 BPMN 2.0 审批版本，支持一键复制更新命令</span>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>CLI 名称与命令</th><th>本机已装版本</th><th>平台最新已审批版本</th><th>架构 / 模式</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="ci in cliPager.pagedItems.value" :key="ci.id || ci.cliCode">
+            <td><strong>{{ ci.nameCn }}</strong><div style="font-size:11px;color:#059669"><code>{{ ci.commandName }}</code></div></td>
+            <td><code>{{ ci.installedVersion }}</code></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <code>{{ ci.latestVersion }}</code>
+                <span v-if="ci.forceUpgrade" class="badge badge-red">⚠ 安全强更</span>
+                <span v-else-if="ci.hasUpdate" class="badge badge-amber">发现新版本</span>
+                <span v-else class="badge badge-green">已是最新</span>
+              </div>
+            </td>
+            <td style="font-size:12px;color:#64748b">{{ ci.osArch }} · {{ ci.installMode }}</td>
+            <td style="white-space:nowrap">
+              <template v-if="ci.hasUpdate">
+                <button class="btn-link" style="color:#059669;font-weight:600" @click="copyCliUpgrade(ci)">复制更新命令</button>
+                <button class="btn-link" style="margin-left:8px" @click="markCliUpgraded(ci)">标记已更新</button>
+              </template>
+              <button class="btn-link danger" style="margin-left:8px" @click="removeCliInstall(ci)">移除</button>
+            </td>
+          </tr>
+          <tr v-if="!cliInstalls.length">
+            <td colspan="5" style="text-align:center;color:#94a3b8;padding:20px">暂未登记本机 CLI，前往「CLI 广场」即可安装并开启自动更新提醒</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="padding:0 16px 12px">
+        <PaginationBar v-model:page="cliPager.page.value" v-model:page-size="cliPager.pageSize.value" :total="cliPager.total.value" :page-sizes="cliPager.pageSizes" />
+      </div>
+    </div>
+
     <div v-if="newTokenModal" class="backdrop" @click.self="newTokenModal = ''">
       <div class="modal">
         <h3 style="margin-bottom:10px">✓ 新密钥签发成功（仅本次明文展示）</h3>
@@ -117,18 +156,21 @@ import { usePagination } from "../composables/usePagination.js";
 
 const subs = ref([]);
 const skillInstalls = ref([]);
+const cliInstalls = ref([]);
 const subsPager = usePagination(subs, { pageSize: 10 });
 const skillsPager = usePagination(skillInstalls, { pageSize: 10 });
+const cliPager = usePagination(cliInstalls, { pageSize: 10 });
 const newTokenModal = ref("");
 const pat = reactive({ status: "ACTIVE", patToken: "", patMasked: "", graceOldToken: null, graceOldMasked: null, graceExpireAt: null });
 const rotationPolicy = reactive({ enabled: true, graceHours: 24 });
 const lastRotateInfo = reactive({ graceHours: 24, graceExpireAt: "" });
 
 async function load() {
-  const [sRes, kRes, pRes] = await Promise.all([
+  const [sRes, kRes, pRes, cRes] = await Promise.all([
     api("/api/v1/subscriptions"),
     api("/api/v1/skill-installs"),
     api("/api/v1/pat").catch(() => null),
+    api("/api/v1/cli-installs").catch(() => null),
   ]);
   subs.value = sRes.items || [];
   if (sRes.keyRotationPolicy) {
@@ -144,6 +186,25 @@ async function load() {
     pat.graceExpireAt = pRes.graceExpireAt || null;
   }
   skillInstalls.value = kRes.items || [];
+  cliInstalls.value = cRes?.items || [];
+}
+
+function copyCliUpgrade(ci) {
+  const cmd = ci.ihUpgradeCmd || `ih cli upgrade ${ci.commandName}`;
+  navigator.clipboard?.writeText(cmd);
+  toast(`✓ 已复制升级命令：${cmd}`);
+}
+
+async function markCliUpgraded(ci) {
+  const r = await api(`/api/v1/cli-installs/${ci.cliCode}/mark-upgraded`, { method: "POST" });
+  toast("✓ " + r.message);
+  await load();
+}
+
+async function removeCliInstall(ci) {
+  const r = await api(`/api/v1/cli-installs/${ci.cliCode}`, { method: "DELETE" });
+  toast("✓ " + r.message);
+  await load();
 }
 
 async function rotatePat() {

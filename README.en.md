@@ -4,7 +4,7 @@
 
 # IntelliHub · 智枢
 
-**Enterprise MCP & Skill Management Platform**
+**Enterprise MCP, Skill & CLI Governance Platform**
 
 [简体中文](./README.md) | **English** | [Русский](./README.ru.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md)
 
@@ -21,32 +21,32 @@
 
 ---
 
-**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, SSRF egress firewall, and distribution platform for **MCP (Model Context Protocol)** tools and **AI Skills (`SKILL.md`)**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (33 tables), and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
+**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, SSRF egress firewall, and distribution platform for **MCP (Model Context Protocol)** tools, **AI Skills (`SKILL.md`)**, and **Enterprise CLIs**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (**39 tables**), and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
 
-## Key Capabilities (v4.2)
+## Key Capabilities (v4.3)
 
+- **Enterprise CLI Management Platform (New in v4.3)**: Govern **Internal + Commercial Vendor + Open Source** CLIs with a **4-state dynamic creation form** (`Source Origin × Distribution × Execution Mode` + real binary artifact upload & SHA-256 verification), **mandatory BPMN 2.0 release approval** (`WF_GLOBAL_CLI_PUBLISH`), unified multi-version atomic switch/rollback/recall, and a **Platform CLI Update Service** (local old CLIs authenticate via `Bearer ih_pat_*` to check/download SHA-256 verified updates). Combines **local `ih` zero-disk credential injection** + **cloud sandbox** dual-mode execution, 4-level subcommand guardrails, **1-click CLI → Skill** and **CLI → MCP (`CLI_WRAPPER` real gateway/inspector/playground bridge)**, plus `OutboundUrlGuard` egress validation and dedicated CLI audit trails.
+- **Customizable Target Client Management (New in v4.3)**: Manage built-in (`Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify`) and custom AI IDEs / desktop agents with global/project install paths and CLI templates synced live to Skill Plaza & CLI Detail; includes full Streamable HTTP `capabilities` handshake compatibility for WorkBuddy and modern MCP clients.
 - **Zero-Trust MCP Gateway & Layered Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 with enterprise App API Keys (`app_live_*`), Personal Access Tokens (`ih_pat_*`), **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` enforcement.
-- **Enterprise OIDC PKCE SSO & Hardened Production Auth**: Standards-compliant **OIDC Authorization Code + PKCE (S256) + JWKS RS256** verification (`/api/v1/auth/sso/{providerId}/authorize`, `/callback/{providerId}`, 60s one-time `ssoTicket` exchange) with `attrMapping` & `ssoAutoProvision`; production mode (`APP_DEMO_MODE=false`) blocks simulated logins, enforces **DB-backed multi-replica lockout (HTTP 423)**, dynamic `sessionTtlHours`, smooth legacy PBKDF2 password migration (`APP_INIT_PASSWORD` / `APP_INIT_MUST_CHANGE_PASSWORD`), and cross-tab 401 session sync.
-- **Network & Outbound Egress Security (SSRF Protection)**: Built-in `OutboundUrlGuard` with 4 non-bypassable SSRF baselines, Default-Safe / Allowlist-Only modes, Enforce vs. Dry-Run switching, live URL tester, domain & HTTPS certificate registry, and BPMN-approved network access requests.
-- **Zero-Code API-to-MCP Engine & Multi-Version Workbench**: Import OpenAPI / manual HTTP / gateway APIs with AES-256 encrypted upstream credentials and real HTTP proxy forwarding under `/mcp/v1/{mcpCode}`; unified `asset_version` workbench for atomic BPMN upgrades and 1-click rollback across MCPs & Skills.
-- **Dynamic RBAC, Login & Security, & Org-Tree Picker**: DB-driven permission menus (`iam_permission_menu`) enforced end-to-end across router, filter, controllers & `dataScope`; Roles & Permissions with org-tree batch member picker & structured SoD; 3-Tab **Login & Security** (SSO CRUD with AES-256 secrets, enforce-SSO + PBKDF2 super-admin emergency login, self-kick protected active sessions) synced live to `/login`.
-- **Enterprise Table UX, 3-Tab Audit & 6-Language Gate**: Unified pagination across all 23 tables plus global column pinning & drag-to-resize widths; append-only `sys_audit_log` with recursive secret masking & **Before/After JSON Diff**; OS/browser/server auto-locale (`APP_DEFAULT_LOCALE=auto`) backed by **50 JUnit 5 unit tests + 16 E2E suites**.
+- **Enterprise OIDC PKCE SSO & Hardened Production Auth**: Standards-compliant **OIDC Authorization Code + PKCE (S256) + JWKS RS256** with `attrMapping` & `ssoAutoProvision`; production mode (`APP_DEMO_MODE=false`) blocks simulated logins, protects built-in super-admin, enforces **DB-backed lockout (HTTP 423)**, dynamic `sessionTtlHours`, PBKDF2 migration, and cross-tab 401 sync.
+- **Network & Outbound Egress Security (SSRF) + Zero-Code API-to-MCP**: Built-in `OutboundUrlGuard` with 4 non-bypassable SSRF baselines guarding both API proxy upstreams and CLI external download/mirror URLs; unified `asset_version` workbench across MCPs, Skills & CLIs.
+- **Dynamic RBAC, 4-Tab Audit & 6-Language Gate**: DB-driven permission menus (`iam_permission_menu`) enforced across router, filter & `dataScope`; unified pagination + column pinning/resizing across all tables; 4-Tab append-only audit center (MCP / CLI / Admin Diff / Security); backed by **63 JUnit 5 unit tests + full-stack E2E + 6-language gate**.
 
 ## Full-Stack System Architecture
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.2 Full-Stack Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.3 Full-Stack Architecture" width="100%" />
   </a>
 </p>
 
-## Documentation & Interactive Assets (v4.2)
+## Documentation & Interactive Assets (v4.3)
 
 | Asset | Description | Link |
 | :--- | :--- | :--- |
 | **Official Website (6 Languages)** | GitHub Pages product homepage | <https://yuyang-lion.github.io/IntelliHub/> |
-| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (33 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
-| **Product User Manual** | Portal/Console guides, OIDC PKCE SSO & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
+| **Interactive Architecture** | 27 clickable nodes + 6 animated flows (39 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
+| **Product User Manual** | Portal/Console guides, CLI Platform, OIDC PKCE SSO & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## Quick Start
 

@@ -26,7 +26,7 @@ public class AssetVersionController {
     }
 
     private boolean canManage() {
-        return sessionContext.hasWritePermission(iam, "C02", "C03", "C08");
+        return sessionContext.hasWritePermission(iam, "C02", "C03", "C08", "C11");
     }
 
     @GetMapping
@@ -107,7 +107,7 @@ public class AssetVersionController {
 
     @PostMapping("/{ver}/rollback")
     public ResponseEntity<?> rollback(@PathVariable String type, @PathVariable String code, @PathVariable String ver) {
-        if (!sessionContext.hasWritePermission(iam, "C02", "C03", "C08")) {
+        if (!sessionContext.hasWritePermission(iam, "C02", "C03", "C08", "C11")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "RBAC 拦截：仅平台/机构管理员或运维验证员可执行版本直接回切"));
         }
         try {

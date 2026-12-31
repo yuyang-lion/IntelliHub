@@ -21,6 +21,7 @@ public class IamUser {
     private String expireAt;
     private Integer daysLeft;
     private String status;
+    private Boolean builtin;
     private String password;
     private Boolean mustChangePassword;
     private Integer failedLoginAttempts;
@@ -57,6 +58,8 @@ public class IamUser {
     public void setDaysLeft(Integer daysLeft) { this.daysLeft = daysLeft; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public Boolean getBuiltin() { return builtin; }
+    public void setBuiltin(Boolean builtin) { this.builtin = builtin; }
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
     public Boolean getMustChangePassword() { return mustChangePassword; }

@@ -55,15 +55,20 @@
               <thead><tr><th>姓名 / 工号</th><th>4A 主从账号</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="u in orgMembersPager.pagedItems.value" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
-                  <td><strong>{{ u.name }}</strong> <span style="font-size:11px;color:#9ca3af">{{ u.empNo }}</span></td>
+                  <td>
+                    <strong>{{ u.name }}</strong>
+                    <span v-if="u.builtin" class="badge badge-amber" style="margin-left:5px;font-size:10.5px">系统内置</span>
+                    <span style="font-size:11px;color:#9ca3af;margin-left:4px">{{ u.empNo }}</span>
+                  </td>
                   <td><code>{{ u.master4aId }}</code> / <code>{{ u.subAccount }}</code></td>
                   <td><span v-for="r in u.roles" :key="r" class="badge" :class="isResigned(u) ? 'badge-gray' : 'badge-blue'" style="margin-right:4px">{{ r }}</span></td>
                   <td><span class="badge" :class="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span></td>
                   <td>
-                    <div style="display:flex;gap:10px;white-space:nowrap">
+                    <div style="display:flex;gap:10px;white-space:nowrap;align-items:center">
                       <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : { fontWeight: 600 }" @click="!isResigned(u) && openEditUserModal(u)">编辑</button>
                       <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && openOrgModal(u)">变更组织</button>
-                      <button class="btn-link" :class="isResigned(u) ? '' : 'danger'" :style="isResigned(u) ? { color: '#059669', fontWeight: 600 } : null" @click="toggleResign(u)">{{ isResigned(u) ? '激活' : '离职' }}</button>
+                      <span v-if="u.builtin" class="badge badge-gray" style="font-size:10.5px">内置受保护</span>
+                      <button v-else class="btn-link" :class="isResigned(u) ? '' : 'danger'" :style="isResigned(u) ? { color: '#059669', fontWeight: 600 } : null" @click="toggleResign(u)">{{ isResigned(u) ? '激活' : '离职' }}</button>
                     </div>
                   </td>
                 </tr>
@@ -115,21 +120,33 @@
           <thead><tr><th>员工 / 工号</th><th>4A 主从账号</th><th>所属组织</th><th>角色</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="u in usersPager.pagedItems.value" :key="u.userId" :style="isResigned(u) ? { opacity: 0.58, background: '#f8fafc' } : null">
-              <td><strong>{{ u.name }}</strong><div style="font-size:11px;color:#9ca3af">{{ u.empNo }} · {{ u.phoneMasked }}</div></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                  <strong>{{ u.name }}</strong>
+                  <span v-if="u.builtin" class="badge badge-amber" style="font-size:10.5px">系统内置</span>
+                </div>
+                <div style="font-size:11px;color:#9ca3af">{{ u.empNo }} · {{ u.phoneMasked }}</div>
+              </td>
               <td><code>{{ u.master4aId }}</code> / <code>{{ u.subAccount }}</code></td>
               <td><span class="badge badge-gray">{{ u.orgName || '未关联组织' }}</span></td>
               <td><span v-for="r in u.roles" :key="r" class="badge" :class="isResigned(u) ? 'badge-gray' : 'badge-blue'" style="margin-right:4px">{{ r }}</span></td>
               <td>{{ u.expireAt }}</td>
               <td><span class="badge" :class="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span></td>
               <td>
-                <div style="display:flex;flex-wrap:wrap;gap:4px 8px;min-width:170px">
+                <div style="display:flex;flex-wrap:wrap;gap:4px 8px;min-width:170px;align-items:center">
                   <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : { fontWeight: 600 }" @click="!isResigned(u) && openEditUserModal(u)">编辑</button>
                   <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : { fontWeight: 600 }" @click="!isResigned(u) && openOrgModal(u)">关联组织</button>
                   <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && openRoleModal(u)">分配角色</button>
                   <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && openResetPwdModal(u)">重置密码</button>
                   <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && userAct(u.userId, 'renew')">续期1年</button>
-                  <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && userAct(u.userId, 'kick')">踢下线</button>
-                  <button class="btn-link" :class="isResigned(u) ? '' : 'danger'" :style="isResigned(u) ? { color: '#059669', fontWeight: 600 } : null" @click="toggleResign(u)">{{ isResigned(u) ? '激活' : '离职' }}</button>
+                  <template v-if="u.builtin">
+                    <span class="badge badge-gray" style="font-size:10.5px" title="系统默认最高权限管理员，不可被删除或停用">不可删除</span>
+                  </template>
+                  <template v-else>
+                    <button class="btn-link" :disabled="isResigned(u)" :style="isResigned(u) ? { color: '#9ca3af', cursor: 'not-allowed' } : null" @click="!isResigned(u) && userAct(u.userId, 'kick')">踢下线</button>
+                    <button class="btn-link" :class="isResigned(u) ? '' : 'danger'" :style="isResigned(u) ? { color: '#059669', fontWeight: 600 } : null" @click="toggleResign(u)">{{ isResigned(u) ? '激活' : '离职' }}</button>
+                    <button class="btn-link danger" @click="deleteUserTarget = u">删除</button>
+                  </template>
                 </div>
               </td>
             </tr>
@@ -198,6 +215,20 @@
           <div style="display:flex;justify-content:flex-end;gap:10px">
             <button class="btn btn-secondary" @click="offboardModalUser = null">取消</button>
             <button class="btn btn-danger" @click="confirmOffboard">确认执行离职销户</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 删除账户确认弹窗 -->
+      <div v-if="deleteUserTarget" class="backdrop" @click.self="deleteUserTarget = null">
+        <div class="modal" style="max-width:440px">
+          <h3 style="color:#b91c1c;margin-bottom:10px">确认删除账户 · {{ deleteUserTarget.name }} ({{ deleteUserTarget.master4aId }})</h3>
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 12px;border-radius:6px;font-size:12.5px;margin-bottom:14px">
+            删除后该账户将被永久移除并立即吊销全部在线会话（系统内置默认管理员 <code>admin</code> 受保护不可删除）。
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button class="btn btn-secondary" @click="deleteUserTarget = null">取消</button>
+            <button class="btn btn-danger" @click="confirmDeleteUser">确认删除账户</button>
           </div>
         </div>
       </div>
@@ -316,7 +347,7 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="form-group"><label class="form-label">* 姓名</label><input v-model="editUserForm.name" class="form-input" /></div>
           <div class="form-group"><label class="form-label">* 工号</label><input v-model="editUserForm.empNo" class="form-input" /></div>
-          <div class="form-group"><label class="form-label">* 4A 主账号</label><input v-model="editUserForm.master4aId" class="form-input" /></div>
+          <div class="form-group"><label class="form-label">* 4A 主账号</label><input v-model="editUserForm.master4aId" class="form-input" :disabled="Boolean(editUserModal?.builtin)" /></div>
           <div class="form-group"><label class="form-label">手机号</label><input v-model="editUserForm.phoneMasked" class="form-input" placeholder="如：138****8001" /></div>
           <div class="form-group"><label class="form-label">企业邮箱</label><input v-model="editUserForm.email" class="form-input" placeholder="user@corp.internal" /></div>
           <div class="form-group">
@@ -333,7 +364,7 @@
           <label class="form-label">角色授权（含 SoD-003 校验）</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
             <label v-for="r in roles" :key="r.roleCode" style="display:flex;align-items:center;gap:6px;padding:6px 8px;background:#f8fafc;border-radius:6px;cursor:pointer;font-size:12px">
-              <input type="checkbox" :value="r.roleCode" v-model="editUserForm.roles" />
+              <input type="checkbox" :value="r.roleCode" v-model="editUserForm.roles" :disabled="Boolean(editUserModal?.builtin && r.roleCode === 'PLATFORM_ADMIN')" />
               <span><strong>{{ r.roleName }}</strong> <code style="font-size:11px">{{ r.roleCode }}</code></span>
             </label>
           </div>
@@ -412,6 +443,7 @@ const userKeyword = ref("");
 const resetPwdUser = ref(null);
 const resetPwdValue = ref("12345678");
 const offboardModalUser = ref(null);
+const deleteUserTarget = ref(null);
 const handoverTo = ref("");
 const selectedRole = ref(null);
 const rolePermDraft = ref([]);
@@ -579,6 +611,18 @@ async function confirmOffboard() {
     const r = await api(`/api/v1/iam/users/${offboardModalUser.value.userId}/offboard`, { method: "POST", body: { handoverTo: handoverTo.value } });
     toast(r.message);
     offboardModalUser.value = null;
+    await load();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function confirmDeleteUser() {
+  if (!deleteUserTarget.value) return;
+  try {
+    const r = await api(`/api/v1/iam/users/${deleteUserTarget.value.userId}`, { method: "DELETE" });
+    toast("✓ " + r.message);
+    deleteUserTarget.value = null;
     await load();
   } catch (e) {
     toast(e.message);

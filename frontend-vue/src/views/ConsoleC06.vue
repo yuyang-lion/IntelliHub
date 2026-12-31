@@ -133,7 +133,7 @@
     </template>
 
     <!-- Tab 3: 登录、安全拦截与系统异常 -->
-    <template v-else>
+    <template v-else-if="activeTab === 'SECURITY'">
       <div class="kpi-grid" style="margin-bottom:14px">
         <div class="kpi-card">
           <div style="font-size:12px;color:#6b7280">登录成功</div>
@@ -178,6 +178,45 @@
           </tbody>
         </table>
         <PaginationBar v-model:page="sysPager.page.value" v-model:page-size="sysPager.pageSize.value" :total="sysPager.total.value" :page-sizes="sysPager.pageSizes" />
+      </div>
+    </template>
+
+    <!-- Tab 4: CLI 执行与更新审计 -->
+    <template v-else-if="activeTab === 'CLI'">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+          <strong style="font-size:15px">⌨ CLI 本地受控 / 云端沙箱与更新审计 ({{ cliAuditItems.length }})</strong>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select v-model="cliDecision" class="form-select" style="width:160px;padding:6px 8px" @change="loadCliAudits">
+              <option value="ALL">全部决策</option>
+              <option value="ALLOWED">已放行 (ALLOWED)</option>
+              <option value="HITL_APPROVED">高危人工放行</option>
+              <option value="BLOCKED">安全拦截 (BLOCKED)</option>
+              <option value="FORCE_UPGRADE_REQUIRED">强更拦截</option>
+            </select>
+            <button class="btn btn-primary btn-sm" @click="loadCliAudits">刷新</button>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>时间</th><th>Trace ID</th><th>CLI / 子命令</th><th>执行模式 / 宿主</th><th>调用人 / 版本</th><th>策略判定</th><th>摘要</th></tr></thead>
+          <tbody>
+            <tr v-for="a in cliAuditPager.pagedItems.value" :key="a.id || a.traceId">
+              <td style="white-space:nowrap">{{ a.createdAt }}</td>
+              <td><code>{{ a.traceId }}</code></td>
+              <td><strong>{{ a.commandName }}</strong> <code>{{ a.subcommand }}</code><div style="font-size:11px;color:#64748b">{{ a.maskedArgs }}</div></td>
+              <td><span class="badge badge-emerald">{{ a.execMode }}</span><div style="font-size:11px;color:#64748b">{{ a.clientHost }}</div></td>
+              <td style="white-space:nowrap">{{ a.callerName }}<div style="font-size:11px;color:#64748b">{{ a.clientCliVersion || '—' }}</div></td>
+              <td>
+                <span class="badge" :class="a.policyDecision === 'ALLOWED' || a.policyDecision === 'HITL_APPROVED' ? 'badge-green' : 'badge-red'">{{ a.policyDecision }}</span>
+              </td>
+              <td style="font-size:11.5px;color:#475569;max-width:260px">{{ a.outputSummary }}</td>
+            </tr>
+            <tr v-if="!cliAuditItems.length">
+              <td colspan="7" style="text-align:center;color:#94a3b8;padding:24px">暂无 CLI 执行审计记录</td>
+            </tr>
+          </tbody>
+        </table>
+        <PaginationBar v-model:page="cliAuditPager.page.value" v-model:page-size="cliAuditPager.pageSize.value" :total="cliAuditPager.total.value" :page-sizes="cliAuditPager.pageSizes" />
       </div>
     </template>
 
@@ -254,6 +293,7 @@ const tabs = [
   { key: "MCP", label: "MCP 调用日志 (实时)" },
   { key: "OPERATION", label: "管理操作日志 (全模块留痕)" },
   { key: "SECURITY", label: "登录、安全拦截与系统异常" },
+  { key: "CLI", label: "CLI 执行与更新审计" },
 ];
 
 const activeTab = ref("MCP");
@@ -270,6 +310,9 @@ const sysRisk = ref("");
 const sysQuery = ref("");
 const activeSysLog = ref(null);
 const sysPager = usePagination(sysItems, { pageSize: 10 });
+const cliAuditItems = ref([]);
+const cliDecision = ref("ALL");
+const cliAuditPager = usePagination(cliAuditItems, { pageSize: 10 });
 
 function riskLabel(r) {
   if (r === "HIGH") return "高风险";
@@ -302,9 +345,16 @@ async function loadSys() {
   sysPager.resetPage();
 }
 
+async function loadCliAudits() {
+  const r = await api(`/api/v1/console/cli-audits?decision=${encodeURIComponent(cliDecision.value)}`);
+  cliAuditItems.value = r.items || [];
+  cliAuditPager.resetPage();
+}
+
 function switchTab(k) {
   activeTab.value = k;
   if (k === "MCP") loadMcp();
+  else if (k === "CLI") loadCliAudits();
   else loadSys();
 }
 

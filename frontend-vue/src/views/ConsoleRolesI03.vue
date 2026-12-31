@@ -476,11 +476,13 @@
                   <tr v-for="m in drawerMembersPager.pagedItems.value" :key="m.userId">
                     <td>
                       <strong>{{ m.name }}</strong>
+                      <span v-if="m.builtin" class="rbac-tag neutral" style="margin-left:6px">系统内置</span>
                       <span class="rbac-muted" style="margin-left:6px">{{ m.empNo }}</span>
                     </td>
                     <td class="rbac-muted">{{ m.orgName || '未关联组织' }}</td>
                     <td style="text-align:right">
-                      <button type="button" class="rbac-link danger" @click="removeMemberFromRole(m)">移出</button>
+                      <span v-if="m.builtin && drawerForm.roleCode === 'PLATFORM_ADMIN'" class="rbac-muted" style="font-size:11.5px">不可移出</span>
+                      <button v-else type="button" class="rbac-link danger" @click="removeMemberFromRole(m)">移出</button>
                     </td>
                   </tr>
                   <tr v-if="!activeRoleMembers.length">

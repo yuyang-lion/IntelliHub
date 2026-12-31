@@ -91,13 +91,33 @@ public class IamMemoryStore {
         this.skillStarMapper = skillStarMapper;
     }
 
+    public static final String DEFAULT_ADMIN_USER_ID = "u_admin";
+    public static final String DEFAULT_ADMIN_ACCOUNT = "admin";
+
+    public static boolean isBuiltInAdmin(IamUser u) {
+        if (u == null) return false;
+        return Boolean.TRUE.equals(u.getBuiltin())
+                || DEFAULT_ADMIN_USER_ID.equalsIgnoreCase(u.getUserId())
+                || DEFAULT_ADMIN_ACCOUNT.equalsIgnoreCase(u.getUserId())
+                || DEFAULT_ADMIN_ACCOUNT.equalsIgnoreCase(u.getMaster4aId());
+    }
+
+    public boolean isBuiltInAdmin(String userId) {
+        if (userId == null || userId.isBlank()) return false;
+        if (DEFAULT_ADMIN_USER_ID.equalsIgnoreCase(userId) || DEFAULT_ADMIN_ACCOUNT.equalsIgnoreCase(userId)) {
+            return true;
+        }
+        IamUser u = findUserEntity(userId);
+        return isBuiltInAdmin(u);
+    }
+
     public final Map<String, Object> currentUser = new LinkedHashMap<>(Map.of(
-            "userId", "u_zhangwei",
-            "name", "张伟",
-            "phoneMasked", "138****8001",
-            "orgCode", "00601",
-            "orgName", "信息技术中心能力运营中心",
-            "roles", List.of("PLATFORM_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "ORG_ADMIN", "PROVIDER", "KEY_ADMIN")
+            "userId", DEFAULT_ADMIN_USER_ID,
+            "name", "系统管理员",
+            "phoneMasked", "138****0000",
+            "orgCode", "000",
+            "orgName", "000 · 集团总部",
+            "roles", List.of("PLATFORM_ADMIN")
     ));
 
     public final List<Map<String, Object>> categories = List.of(
@@ -552,6 +572,22 @@ public class IamMemoryStore {
         return Map.of("pat", getUserPatView(userId), "message", "个人 PAT 及过渡旧钥已立即吊销，可随时重新签发");
     }
 
+    public Map<String, Object> findUserByActivePat(String pat) {
+        if (pat == null || pat.isBlank() || userMapper == null) return null;
+        String clean = pat.trim();
+        List<IamUser> users = userMapper.selectList(null);
+        if (users == null) return null;
+        for (IamUser u : users) {
+            if (!"ACTIVE".equalsIgnoreCase(u.getPatStatus())) continue;
+            boolean matchPrimary = clean.equals(u.getPatToken());
+            boolean matchGrace = clean.equals(u.getPatGraceOldToken()) && isGraceTimeActive(u.getPatGraceExpireAt());
+            if (matchPrimary || matchGrace) {
+                return userToMap(u);
+            }
+        }
+        return null;
+    }
+
     public String findAppName(String appCode) {
         IamApp a = appMapper.selectById(appCode);
         return a != null ? a.getAppName() : appCode;
@@ -578,11 +614,20 @@ public class IamMemoryStore {
     // ===================== Users =====================
 
     public List<Map<String, Object>> listUsers() {
-        return userMapper.selectList(null).stream().map(this::userToMap).toList();
+        return userMapper.selectList(null).stream()
+                .sorted(Comparator.comparing(u -> !isBuiltInAdmin(u)))
+                .map(this::userToMap)
+                .toList();
     }
 
     public IamUser findUserEntity(String userId) {
+        if (userId == null || userId.isBlank() || userMapper == null) return null;
         return userMapper.selectById(userId);
+    }
+
+    public boolean deleteUser(String userId) {
+        if (userId == null || userId.isBlank() || userMapper == null) return false;
+        return userMapper.deleteById(userId) > 0;
     }
 
     public Map<String, Object> userToMap(IamUser u) {
@@ -600,6 +645,7 @@ public class IamMemoryStore {
         m.put("expireAt", u.getExpireAt());
         m.put("daysLeft", u.getDaysLeft());
         m.put("status", u.getStatus());
+        m.put("builtin", isBuiltInAdmin(u));
         return m;
     }
 
@@ -646,6 +692,7 @@ public class IamMemoryStore {
         u.setExpireAt(expireDate.toString());
         u.setDaysLeft(daysLeft);
         u.setStatus("ACTIVE");
+        u.setBuiltin(false);
         userMapper.insert(u);
         return userToMap(u);
     }
@@ -1281,6 +1328,11 @@ public class IamMemoryStore {
         return current;
     }
 
+    public IamSession findSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank() || sessionMapper == null) return null;
+        return sessionMapper.selectById(sessionId);
+    }
+
     public List<Map<String, Object>> listActiveSessions() {
         return listActiveSessions(null);
     }
@@ -1381,7 +1433,9 @@ public class IamMemoryStore {
     }
 
     public void revokeSessionsByUser(String userId) {
+        if (sessionMapper == null || userId == null || userId.isBlank()) return;
         List<IamSession> list = sessionMapper.selectList(new LambdaQueryWrapper<IamSession>().eq(IamSession::getUserId, userId));
+        if (list == null) return;
         for (IamSession s : list) {
             s.setRevoked(true);
             sessionMapper.updateById(s);
@@ -1389,6 +1443,7 @@ public class IamMemoryStore {
     }
 
     public void revokeSession(String sessionId) {
+        if (sessionMapper == null || sessionId == null || sessionId.isBlank()) return;
         IamSession s = sessionMapper.selectById(sessionId);
         if (s != null) {
             s.setRevoked(true);
@@ -1823,6 +1878,10 @@ public class IamMemoryStore {
     }
 
     public Map<String, Object> installSkill(String code, String targetAgent, String installMode) {
+        return installSkill(code, targetAgent, installMode, null);
+    }
+
+    public Map<String, Object> installSkill(String code, String targetAgent, String installMode, String customInstallPath) {
         SkillAsset s = skillAssetMapper.selectById(code);
         if (s == null) return null;
         SkillInstall rec = new SkillInstall();
@@ -1832,7 +1891,10 @@ public class IamMemoryStore {
         rec.setVersion(s.getVersion());
         rec.setTargetAgent(targetAgent);
         rec.setInstallMode(installMode);
-        rec.setInstallPath("PROJECT".equals(installMode) ? ".cursor/skills/" + code : "~/.agents/skills/" + code);
+        String resolvedPath = (customInstallPath != null && !customInstallPath.isBlank())
+                ? customInstallPath.trim()
+                : ("PROJECT".equals(installMode) ? ".cursor/skills/" + code : "~/.agents/skills/" + code);
+        rec.setInstallPath(resolvedPath);
         rec.setInstalledAt(LocalDateTime.now().format(DT_MIN));
         if (skillInstallMapper.selectById(code) != null) {
             skillInstallMapper.updateById(rec);

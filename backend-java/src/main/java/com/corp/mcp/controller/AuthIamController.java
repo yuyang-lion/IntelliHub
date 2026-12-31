@@ -590,7 +590,8 @@ public class AuthIamController {
             matched = allUsers.stream().filter(u -> uid.equals(u.get("userId"))).findFirst().orElse(null);
         } else if ("SSO".equals(authMode)) {
             // Only reachable when demoMode == true
-            matched = allUsers.stream().filter(u -> "u_zhangwei".equals(u.get("userId"))).findFirst().orElse(null);
+            matched = allUsers.stream().filter(u -> IamMemoryStore.DEFAULT_ADMIN_USER_ID.equals(u.get("userId"))).findFirst()
+                    .orElseGet(() -> allUsers.stream().filter(u -> "u_zhangwei".equals(u.get("userId"))).findFirst().orElse(null));
         } else if ("SMS".equals(authMode)) {
             // Only reachable when demoMode == true and smsCode verified
             String last4 = phone.substring(phone.length() - 4);
@@ -602,6 +603,7 @@ public class AuthIamController {
                 if (acc.equalsIgnoreCase(String.valueOf(u.get("master4aId")))
                         || acc.equalsIgnoreCase(String.valueOf(u.get("empNo")))
                         || acc.equalsIgnoreCase(String.valueOf(u.get("subAccount")))
+                        || acc.equalsIgnoreCase(String.valueOf(u.get("userId")))
                         || acc.equals(String.valueOf(u.get("name")))) {
                     matched = u;
                     break;
@@ -877,6 +879,12 @@ public class AuthIamController {
         if (name.isBlank() || m4a.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "请填写姓名与 4A 主账号"));
         }
+        boolean duplicateAccount = iam.listUsers().stream().anyMatch(existing ->
+                m4a.equalsIgnoreCase(String.valueOf(existing.get("master4aId")))
+                        || m4a.equalsIgnoreCase(String.valueOf(existing.get("subAccount"))));
+        if (duplicateAccount) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "登录账号「" + m4a + "」已存在，不可重复开户"));
+        }
         String orgId = body.get("orgId") != null ? String.valueOf(body.get("orgId")).trim() : "";
         if (!orgId.isBlank() && iam.findOrgUnitEntity(orgId) == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标所属组织不存在"));
@@ -919,6 +927,12 @@ public class AuthIamController {
         }
         IamUser u = iam.findUserEntity(uid);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        boolean isBuiltIn = IamMemoryStore.isBuiltInAdmin(u);
+        if (isBuiltIn && !u.getUserId().equals(sessionContext.getCurrentUserId(iam))) {
+            recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "USER", u.getUserId(), u.getName(),
+                    "拦截非本人修改系统内置默认管理员账户（admin）", null, body, "HIGH", "BLOCKED", "内置管理员受保护");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，仅限 admin 本人维护"));
+        }
         if ("RESIGNED".equalsIgnoreCase(u.getStatus()) || "CLOSED".equalsIgnoreCase(u.getStatus())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "已离职员工不可编辑，请先激活账户"));
         }
@@ -938,6 +952,16 @@ public class AuthIamController {
         if (body.get("master4aId") != null) {
             String m4a = String.valueOf(body.get("master4aId")).trim();
             if (m4a.isBlank()) return ResponseEntity.badRequest().body(Map.of("message", "4A 主账号不能为空"));
+            if (isBuiltIn && !IamMemoryStore.DEFAULT_ADMIN_ACCOUNT.equalsIgnoreCase(m4a)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账号标识（admin）不可更改"));
+            }
+            boolean takenByOther = iam.listUsers().stream().anyMatch(existing ->
+                    !uid.equals(existing.get("userId"))
+                            && (m4a.equalsIgnoreCase(String.valueOf(existing.get("master4aId")))
+                            || m4a.equalsIgnoreCase(String.valueOf(existing.get("subAccount")))));
+            if (takenByOther) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "登录账号「" + m4a + "」已被其他用户占用"));
+            }
             u.setMaster4aId(m4a);
         }
         if (body.get("subAccount") != null) {
@@ -958,6 +982,9 @@ public class AuthIamController {
         }
         if (body.get("roles") instanceof List<?> rawRoles) {
             List<String> nextRoles = rawRoles.stream().map(String::valueOf).toList();
+            if (isBuiltIn && !nextRoles.contains("PLATFORM_ADMIN")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）必须保留平台超级管理员（PLATFORM_ADMIN）最高权限"));
+            }
             Map<String, List<Map<String, Object>>> sodEval = iam.evaluateSodConflicts(nextRoles);
             if (!sodEval.get("blocking").isEmpty()) {
                 Map<String, Object> first = sodEval.get("blocking").get(0);
@@ -978,6 +1005,9 @@ public class AuthIamController {
         }
         if (body.get("status") != null) {
             String st = String.valueOf(body.get("status")).trim();
+            if (isBuiltIn && !"ACTIVE".equalsIgnoreCase(st)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，不可停用或冻结"));
+            }
             if (List.of("ACTIVE", "EXPIRING", "LOCKED").contains(st)) u.setStatus(st);
         }
 
@@ -989,6 +1019,31 @@ public class AuthIamController {
         return ResponseEntity.ok(Map.of("user", afterSnap, "message", "账户「" + u.getName() + "」信息已更新"));
     }
 
+    @DeleteMapping("/iam/users/{uid}")
+    public ResponseEntity<?> deleteUser(@PathVariable String uid) {
+        if (!canManageUsers()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「账户管理」权限"));
+        }
+        IamUser u = iam.findUserEntity(uid);
+        if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        if (IamMemoryStore.isBuiltInAdmin(u)) {
+            recordAudit("SECURITY", "IAM", "USER_DELETE_BLOCKED", "USER", u.getUserId(), u.getName(),
+                    "拦截删除系统内置默认管理员账户（admin）", null, Map.of("targetUserId", u.getUserId()), "HIGH", "BLOCKED", "系统内置默认管理员不可删除");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，不可被删除"));
+        }
+        if (uid.equals(sessionContext.getCurrentUserId(iam))) {
+            return ResponseEntity.badRequest().body(Map.of("message", "不可删除当前正在登录的账户"));
+        }
+        Map<String, Object> beforeSnap = iam.userToMap(u);
+        iam.revokeSessionsByUser(uid);
+        sessionContext.revokeUserTokens(uid);
+        iam.deleteUser(uid);
+        recordAudit("OPERATION", "IAM", "USER_DELETE", "USER", u.getUserId(), u.getName(),
+                "删除账户「" + u.getName() + "」（" + u.getMaster4aId() + "）并回收全部在线会话",
+                beforeSnap, null, "HIGH", "SUCCESS", "");
+        return ResponseEntity.ok(Map.of("message", "账户「" + u.getName() + "（" + u.getMaster4aId() + "）」已删除"));
+    }
+
     @PostMapping("/iam/users/{uid}/{act}")
     public ResponseEntity<?> userAction(@PathVariable String uid, @PathVariable String act,
                                         @RequestBody(required = false) Map<String, Object> body) {
@@ -997,6 +1052,8 @@ public class AuthIamController {
         }
         IamUser u = iam.findUserEntity(uid);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "用户不存在"));
+        boolean isBuiltIn = IamMemoryStore.isBuiltInAdmin(u);
+        String actorUid = sessionContext.getCurrentUserId(iam);
         boolean isResigned = "RESIGNED".equalsIgnoreCase(u.getStatus()) || "CLOSED".equalsIgnoreCase(u.getStatus());
         if (isResigned && !"status".equals(act)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "已离职员工不可编辑或操作，请先激活账户"));
@@ -1004,8 +1061,13 @@ public class AuthIamController {
         switch (act) {
             case "status" -> {
                 String st = body != null ? String.valueOf(body.getOrDefault("status", "ACTIVE")) : "ACTIVE";
+                if (isBuiltIn && !"ACTIVE".equalsIgnoreCase(st)) {
+                    recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "USER", u.getUserId(), u.getName(),
+                            "拦截停用/离职系统内置默认管理员账户（admin）", null, Map.of("targetStatus", st), "HIGH", "BLOCKED", "内置管理员不可停用或离职");
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，不可停用、冻结或设为离职"));
+                }
                 if (("RESIGNED".equalsIgnoreCase(st) || "LOCKED".equalsIgnoreCase(st))
-                        && uid.equals(sessionContext.getCurrentUserId(iam))) {
+                        && uid.equals(actorUid)) {
                     return ResponseEntity.badRequest().body(Map.of("message", "不可将当前登录账号设为离职，请使用其他管理员账号操作"));
                 }
                 String prevSt = u.getStatus();
@@ -1037,6 +1099,11 @@ public class AuthIamController {
             case "roles" -> {
                 @SuppressWarnings("unchecked")
                 List<String> nextRoles = body != null && body.get("roles") != null ? new ArrayList<>((List<String>) body.get("roles")) : new ArrayList<>();
+                if (isBuiltIn && (!u.getUserId().equals(actorUid) || !nextRoles.contains("PLATFORM_ADMIN"))) {
+                    recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "USER", u.getUserId(), u.getName(),
+                            "拦截篡改或降权系统内置默认管理员账户（admin）角色", null, Map.of("roles", nextRoles), "HIGH", "BLOCKED", "内置管理员最高权限受保护");
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）必须保留平台超级管理员（PLATFORM_ADMIN）最高权限，且不可被其他用户修改"));
+                }
                 List<String> prevRoles = iam.fromJsonStringList(u.getRolesJson());
                 Map<String, List<Map<String, Object>>> sodEval = iam.evaluateSodConflicts(nextRoles);
                 if (!sodEval.get("blocking").isEmpty()) {
@@ -1066,6 +1133,11 @@ public class AuthIamController {
                 ));
             }
             case "org" -> {
+                if (isBuiltIn && !u.getUserId().equals(actorUid)) {
+                    recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "USER", u.getUserId(), u.getName(),
+                            "拦截其他用户变更系统内置默认管理员（admin）所属组织", null, Map.of("actor", actorUid), "HIGH", "BLOCKED", "内置管理员受保护");
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，其他用户不可变更其所属组织"));
+                }
                 String targetOrgId = body != null && body.get("orgId") != null ? String.valueOf(body.get("orgId")).trim() : "";
                 Map<String, Object> beforeSnap = Map.of(
                         "orgId", u.getOrgId() != null ? u.getOrgId() : "",
@@ -1099,6 +1171,11 @@ public class AuthIamController {
                 ));
             }
             case "kick" -> {
+                if (isBuiltIn && !u.getUserId().equals(actorUid)) {
+                    recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "USER", u.getUserId(), u.getName(),
+                            "拦截其他用户强制踢出系统内置默认管理员（admin）会话", null, Map.of("actor", actorUid), "HIGH", "BLOCKED", "内置管理员会话受保护");
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，其他用户不可强制踢出其会话"));
+                }
                 iam.revokeSessionsByUser(uid);
                 sessionContext.revokeUserTokens(uid);
                 recordAudit("SECURITY", "IAM", "SESSION_KICK", "USER", u.getUserId(), u.getName(),
@@ -1106,6 +1183,11 @@ public class AuthIamController {
                 return ResponseEntity.ok(Map.of("message", "已强制踢出该用户全部在线会话"));
             }
             case "reset-password" -> {
+                if (isBuiltIn && !u.getUserId().equals(actorUid)) {
+                    recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "USER", u.getUserId(), u.getName(),
+                            "拦截其他用户重置系统内置默认管理员（admin）密码", null, Map.of("actor", actorUid), "HIGH", "BLOCKED", "内置管理员密码受保护");
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，其他用户不可重置其密码"));
+                }
                 String newPwd = body != null && body.get("password") != null && !String.valueOf(body.get("password")).isBlank()
                         ? String.valueOf(body.get("password")).trim() : "12345678";
                 u.setPassword(crypto.hashPassword(newPwd));
@@ -1126,6 +1208,11 @@ public class AuthIamController {
                 ));
             }
             case "offboard" -> {
+                if (isBuiltIn) {
+                    recordAudit("SECURITY", "IAM", "USER_DELETE_BLOCKED", "USER", u.getUserId(), u.getName(),
+                            "拦截对系统内置默认管理员账户（admin）执行离职销户", null, Map.of("actor", actorUid), "HIGH", "BLOCKED", "系统内置默认管理员不可销户");
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，不可离职销户"));
+                }
                 String handover = body != null && body.get("handoverTo") != null ? String.valueOf(body.get("handoverTo")) : "";
                 if ("u_zhangwei".equals(uid) && handover.isBlank()) {
                     return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "KEY_ADMIN_HANDOVER_REQUIRED", "message", "该账号为「能力交付中心」唯一主密钥管理员，销户前请先指定交接人"));
@@ -1378,6 +1465,11 @@ public class AuthIamController {
         if (role == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "角色不存在"));
         IamUser u = iam.findUserEntity(userId);
         if (u == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "目标成员不存在"));
+        if ("PLATFORM_ADMIN".equals(roleCode) && IamMemoryStore.isBuiltInAdmin(u)) {
+            recordAudit("SECURITY", "IAM", "USER_PROTECT_BLOCK", "ROLE", roleCode, role.getRoleName(),
+                    "拦截将系统内置默认管理员（admin）移出平台超级管理员角色", null, Map.of("userId", userId), "HIGH", "BLOCKED", "内置管理员不可移出超级管理员");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员账户（admin）受保护，不可移出平台超级管理员角色"));
+        }
         if ("PLATFORM_ADMIN".equals(roleCode) && userId.equals(sessionContext.getCurrentUserId(iam))) {
             return ResponseEntity.badRequest().body(Map.of("message", "不可将当前登录账号移出平台超级管理员"));
         }
@@ -1550,6 +1642,11 @@ public class AuthIamController {
         if (currentJti != null && currentJti.equals(sessionId)) {
             return ResponseEntity.badRequest().body(Map.of("message", "当前会话受保护，不可强制下线正在使用的会话"));
         }
+        IamSession targetSession = iam.findSession(sessionId);
+        if (targetSession != null && iam.isBuiltInAdmin(targetSession.getUserId())
+                && !targetSession.getUserId().equals(sessionContext.getCurrentUserId(iam))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员（admin）的在线会话受保护，其他用户不可强制下线"));
+        }
         iam.revokeSession(sessionId);
         recordAudit("SECURITY", "IAM", "SESSION_REVOKE", "SESSION", sessionId, sessionId,
                 "管理员强制下线在线会话 " + sessionId, null, Map.of("revoked", true), "MEDIUM", "SUCCESS", "");
@@ -1559,6 +1656,9 @@ public class AuthIamController {
     @DeleteMapping("/iam/sessions/user/{userId}")
     public ResponseEntity<?> kickUserSessions(@PathVariable String userId) {
         if (!canManageIdp()) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "权限拦截：当前账号缺少「登录与安全」管理权限"));
+        if (iam.isBuiltInAdmin(userId) && !userId.equals(sessionContext.getCurrentUserId(iam))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "系统内置默认管理员（admin）的在线会话受保护，其他用户不可强制下线"));
+        }
         int count = iam.revokeSessionsByUserExcept(userId, sessionContext.getRequestJti());
         recordAudit("SECURITY", "IAM", "SESSION_REVOKE_USER", "USER", userId, userId,
                 "批量下线用户 " + userId + " 的 " + count + " 个在线会话", null, Map.of("revokedCount", count), "HIGH", "SUCCESS", "");

@@ -164,7 +164,18 @@
 
           <!-- 右侧 4 种安装方式 Tab 切换 -->
           <aside class="card" style="position:sticky;top:74px">
-            <h3 style="font-size:15px;margin-bottom:10px">{{ t('installPanelTitle') }}</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+              <h3 style="font-size:15px;margin:0">{{ t('installPanelTitle') }}</h3>
+              <button
+                v-if="canManageClients"
+                type="button"
+                class="btn-link"
+                style="font-size:12px;white-space:nowrap"
+                @click="router.push('/console/c10')"
+              >
+                ⚙ 管理客户端 →
+              </button>
+            </div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px;background:#f3f4f6;padding:3px;border-radius:8px">
               <button v-for="t in installTabs" :key="t.id" class="btn btn-sm"
                       style="padding:5px 4px;font-size:11.5px;border:none"
@@ -175,15 +186,17 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
               <div>
                 <label class="form-label" style="font-size:11.5px">目标客户端</label>
-                <select v-model="targetAgent" class="form-select" style="padding:6px 8px;font-size:12px">
-                  <option v-for="ag in activeSkill.compatibleAgents || ['Cursor','Claude Code','Antigravity']" :key="ag" :value="ag">{{ ag }}</option>
+                <select v-model="selectedClientCode" class="form-select" style="padding:6px 8px;font-size:12px">
+                  <option v-for="c in availableClients" :key="c.clientCode" :value="c.clientCode">
+                    {{ c.name }}{{ c.recommended ? ' · 推荐' : (!c.builtin ? ' · 自定义' : '') }}
+                  </option>
                 </select>
               </div>
               <div>
                 <label class="form-label" style="font-size:11.5px">安装作用域</label>
                 <select v-model="installMode" class="form-select" style="padding:6px 8px;font-size:12px">
-                  <option value="GLOBAL">全局 (~/.agents/skills)</option>
-                  <option value="PROJECT">当前项目 (.cursor/skills)</option>
+                  <option value="GLOBAL">全局 ({{ selectedClient?.globalPath || '~/.agents/skills' }})</option>
+                  <option v-if="selectedClient?.projectPath" value="PROJECT">当前项目 ({{ selectedClient.projectPath }})</option>
                 </select>
               </div>
             </div>
@@ -226,12 +239,25 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import PaginationBar from "../components/PaginationBar.vue";
 import { usePagination } from "../composables/usePagination.js";
+import {
+  resolveClientInstallDir,
+  renderClientCliSnippet,
+  renderClientIdeSnippet,
+  renderClientGitSnippet,
+} from "../utils/clientTemplate.js";
+
+const FALLBACK_CLIENTS = [
+  { clientCode: "cursor", name: "Cursor", globalPath: "~/.agents/skills", projectPath: ".cursor/skills", builtin: true },
+  { clientCode: "workbuddy", name: "WorkBuddy", globalPath: "~/.workbuddy/skills", projectPath: ".workbuddy/skills", recommended: true, builtin: true },
+  { clientCode: "claude-code", name: "Claude Code", globalPath: "~/.claude/skills", projectPath: ".claude/skills", builtin: true },
+  { clientCode: "antigravity", name: "Antigravity", globalPath: "~/.agents/skills", projectPath: ".agents/skills", builtin: true },
+];
 
 const router = useRouter();
 const items = ref([]);
@@ -242,8 +268,26 @@ const categoryId = ref("");
 const activeSkill = ref(null);
 const selectedFilePath = ref("SKILL.md");
 const installTab = ref("cli");
-const targetAgent = ref("Cursor");
+const targetClients = ref([]);
+const canManageClients = ref(false);
+const selectedClientCode = ref("cursor");
 const installMode = ref("GLOBAL");
+
+const availableClients = computed(() =>
+  targetClients.value.length > 0 ? targetClients.value : FALLBACK_CLIENTS
+);
+
+const selectedClient = computed(
+  () => availableClients.value.find((c) => c.clientCode === selectedClientCode.value) || availableClients.value[0]
+);
+
+const targetAgent = computed(() => selectedClient.value?.name || "Cursor");
+
+watch(selectedClient, (c) => {
+  if (!c?.projectPath && installMode.value === "PROJECT") {
+    installMode.value = "GLOBAL";
+  }
+});
 
 const installTabs = [
   { id: "cli", label: "CLI" },
@@ -259,28 +303,17 @@ const currentFile = computed(() => {
 
 const cliSnippet = computed(() => {
   if (!activeSkill.value) return "";
-  const flag = installMode.value === "PROJECT" ? " --scope project" : " --global";
-  return `ecp skills add ${activeSkill.value.slug} --agent ${targetAgent.value}${flag}\n# 或一键脚本\ncurl -fsSL http://127.0.0.1:8080/skills/install.sh | bash -s -- ${activeSkill.value.slug}`;
+  return renderClientCliSnippet(selectedClient.value, activeSkill.value, installMode.value);
 });
 
 const ideSnippet = computed(() => {
   if (!activeSkill.value) return "";
-  return JSON.stringify({
-    skills: [
-      {
-        slug: activeSkill.value.slug,
-        version: activeSkill.value.version,
-        agent: targetAgent.value,
-        path: installMode.value === "PROJECT" ? `.cursor/skills/${activeSkill.value.skillCode}` : `~/.agents/skills/${activeSkill.value.skillCode}`,
-      },
-    ],
-  }, null, 2);
+  return renderClientIdeSnippet(selectedClient.value, activeSkill.value, installMode.value);
 });
 
 const gitSnippet = computed(() => {
   if (!activeSkill.value) return "";
-  const dir = installMode.value === "PROJECT" ? `.cursor/skills/${activeSkill.value.skillCode}` : `~/.agents/skills/${activeSkill.value.skillCode}`;
-  return `git clone https://git.corp.internal/skills/${activeSkill.value.skillCode}.git ${dir}\ncd ${dir} && git checkout ${activeSkill.value.version}`;
+  return renderClientGitSnippet(selectedClient.value, activeSkill.value, installMode.value);
 });
 
 function copyText(txt, msg) {
@@ -288,25 +321,53 @@ function copyText(txt, msg) {
   toast("✓ " + msg);
 }
 
+async function loadClients() {
+  try {
+    const res = await api("/api/v1/clients?capability=SKILL");
+    if (Array.isArray(res?.items) && res.items.length > 0) {
+      targetClients.value = res.items;
+      if (!res.items.some((c) => c.clientCode === selectedClientCode.value)) {
+        selectedClientCode.value = res.items[0].clientCode;
+      }
+    }
+    canManageClients.value = Boolean(res?.canManage);
+  } catch {
+    // Fallback to default list silently if endpoint unavailable
+  }
+}
+
 async function load() {
-  const [b, r] = await Promise.all([api("/api/v1/bootstrap"), api(`/api/v1/market/skills?q=${encodeURIComponent(q.value)}&categoryId=${categoryId.value}`)]);
+  const [b, r] = await Promise.all([
+    api("/api/v1/bootstrap"),
+    api(`/api/v1/market/skills?q=${encodeURIComponent(q.value)}&categoryId=${categoryId.value}`),
+    loadClients(),
+  ]);
   cats.value = b.skillCategories || [];
   items.value = r.items || [];
   resetPage();
 }
 
 async function openSkill(code) {
-  activeSkill.value = await api(`/api/v1/market/skills/${code}`);
+  const [detail] = await Promise.all([
+    api(`/api/v1/market/skills/${code}`),
+    loadClients(),
+  ]);
+  activeSkill.value = detail;
   selectedFilePath.value = activeSkill.value?.files?.[0]?.path || "SKILL.md";
-  if (activeSkill.value?.compatibleAgents?.length) {
-    targetAgent.value = activeSkill.value.compatibleAgents[0];
+  if (!availableClients.value.some((c) => c.clientCode === selectedClientCode.value)) {
+    selectedClientCode.value = availableClients.value[0]?.clientCode || "cursor";
   }
 }
 
 async function install(code) {
+  const dir = resolveClientInstallDir(selectedClient.value, installMode.value, code);
   const r = await api(`/api/v1/market/skills/${code}/install`, {
     method: "POST",
-    body: { targetAgent: targetAgent.value, installMode: installMode.value },
+    body: {
+      targetAgent: targetAgent.value,
+      installMode: installMode.value,
+      installPath: dir,
+    },
   });
   toast(r.message);
   await openSkill(code);

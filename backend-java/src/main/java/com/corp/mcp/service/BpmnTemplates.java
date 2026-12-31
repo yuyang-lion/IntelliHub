@@ -235,10 +235,54 @@ public final class BpmnTemplates {
             </bpmn:definitions>
             """;
 
+    public static final String CLI_PUBLISH_XML = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                              xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                              xmlns:mcp="http://corp.internal/schema/mcp-bpmn"
+                              id="Defs_CliPublish_Std" targetNamespace="http://corp.internal/bpmn">
+              <bpmn:process id="wf_cli_publish_global" name="平台标准 CLI 发布与版本升级审批流" isExecutable="true">
+                <bpmn:startEvent id="StartEvent_CLI" name="提交 CLI 发布或版本升级">
+                  <bpmn:outgoing>Flow_CLI_1</bpmn:outgoing>
+                </bpmn:startEvent>
+                <bpmn:userTask id="Task_CliSecReview" name="供应链与护栏安全初审"
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  <bpmn:incoming>Flow_CLI_1</bpmn:incoming>
+                  <bpmn:outgoing>Flow_CLI_2</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:userTask id="Task_CliOpsReview" name="平台运维与机构复核"
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="OPS_VERIFIER,ORG_ADMIN,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  <bpmn:incoming>Flow_CLI_2</bpmn:incoming>
+                  <bpmn:outgoing>Flow_CLI_3</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:endEvent id="EndEvent_CLI" name="审批通过并原子上架/开放更新服务">
+                  <bpmn:incoming>Flow_CLI_3</bpmn:incoming>
+                </bpmn:endEvent>
+                <bpmn:sequenceFlow id="Flow_CLI_1" sourceRef="StartEvent_CLI" targetRef="Task_CliSecReview"/>
+                <bpmn:sequenceFlow id="Flow_CLI_2" sourceRef="Task_CliSecReview" targetRef="Task_CliOpsReview"/>
+                <bpmn:sequenceFlow id="Flow_CLI_3" sourceRef="Task_CliOpsReview" targetRef="EndEvent_CLI"/>
+              </bpmn:process>
+              <bpmndi:BPMNDiagram id="Diag_CLI_1">
+                <bpmndi:BPMNPlane id="Plane_CLI_1" bpmnElement="wf_cli_publish_global">
+                  <bpmndi:BPMNShape id="S_CLI_Start" bpmnElement="StartEvent_CLI"><dc:Bounds x="80" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_CLI_Sec" bpmnElement="Task_CliSecReview"><dc:Bounds x="180" y="140" width="150" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_CLI_Ops" bpmnElement="Task_CliOpsReview"><dc:Bounds x="400" y="140" width="150" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_CLI_End" bpmnElement="EndEvent_CLI"><dc:Bounds x="620" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNEdge id="E_CLI_1" bpmnElement="Flow_CLI_1"><di:waypoint x="116" y="180"/><di:waypoint x="180" y="180"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_CLI_2" bpmnElement="Flow_CLI_2"><di:waypoint x="330" y="180"/><di:waypoint x="400" y="180"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_CLI_3" bpmnElement="Flow_CLI_3"><di:waypoint x="550" y="180"/><di:waypoint x="620" y="180"/></bpmndi:BPMNEdge>
+                </bpmndi:BPMNPlane>
+              </bpmndi:BPMNDiagram>
+            </bpmn:definitions>
+            """;
+
     public static String byTemplate(String tpl) {
         if ("HIGHRISK".equalsIgnoreCase(tpl)) return HIGHRISK_XML;
         if ("LITE".equalsIgnoreCase(tpl)) return LITE_XML;
         if ("NET_POLICY".equalsIgnoreCase(tpl)) return NET_POLICY_XML;
+        if ("CLI_PUBLISH".equalsIgnoreCase(tpl)) return CLI_PUBLISH_XML;
         return STANDARD_XML;
     }
 }

@@ -91,6 +91,8 @@ const MENU_I18N_MAP = {
   C07: "menuC07",
   C08: "menuC08",
   C09: "menuC09",
+  C10: "menuC10",
+  C11: "menuC11",
 };
 
 const roleLabels = computed(() => userRoles.value.map((r) => roleNameMap[r] || r));
@@ -149,6 +151,8 @@ const fallbackMenuGroups = [
       { code: "C03", path: "/console/c03", exact: false, icon: "🔌", labelKey: "menuC03", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER"] },
       { code: "C08", path: "/console/c08", exact: false, icon: "📦", labelKey: "menuC08", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
       { code: "C09", path: "/console/c09", exact: false, icon: "🤖", labelKey: "menuC09", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+      { code: "C10", path: "/console/c10", exact: false, icon: "💻", labelKey: "menuC10", roles: ["PLATFORM_ADMIN", "ORG_ADMIN"] },
+      { code: "C11", path: "/console/c11", exact: false, icon: "⌨", labelKey: "menuC11", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER"] },
     ],
   },
   {

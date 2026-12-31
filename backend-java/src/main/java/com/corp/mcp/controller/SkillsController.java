@@ -85,7 +85,8 @@ public class SkillsController {
     public ResponseEntity<?> installSkill(@PathVariable String code, @RequestBody(required = false) Map<String, Object> body) {
         String targetAgent = body != null && body.get("targetAgent") != null ? String.valueOf(body.get("targetAgent")) : "Cursor";
         String installMode = body != null && body.get("installMode") != null ? String.valueOf(body.get("installMode")) : "GLOBAL";
-        Map<String, Object> rec = iam.installSkill(code, targetAgent, installMode);
+        String installPath = body != null && body.get("installPath") != null ? String.valueOf(body.get("installPath")) : "";
+        Map<String, Object> rec = iam.installSkill(code, targetAgent, installMode, installPath);
         if (rec == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("record", rec, "message", "已安装 Skill「" + rec.get("nameCn") + "」至 " + targetAgent));
     }

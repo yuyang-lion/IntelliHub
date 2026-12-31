@@ -159,11 +159,12 @@ public class UserSessionContext {
     }
 
     public void revokeUserTokens(String userId) {
-        if (userId == null || userId.isBlank()) return;
+        if (userId == null || userId.isBlank() || sessionMapper == null) return;
         List<IamSession> list = sessionMapper.selectList(
                 new LambdaQueryWrapper<IamSession>()
                         .eq(IamSession::getUserId, userId)
                         .eq(IamSession::getRevoked, false));
+        if (list == null) return;
         for (IamSession s : list) {
             s.setRevoked(true);
             sessionMapper.updateById(s);
@@ -254,7 +255,7 @@ public class UserSessionContext {
     }
 
     public boolean hasAnyConsolePermission(IamMemoryStore iam) {
-        return hasPermission(iam, "I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09");
+        return hasPermission(iam, "I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09", "C10", "C11");
     }
 
     public boolean isFullDataScope(IamMemoryStore iam) {

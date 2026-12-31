@@ -400,4 +400,55 @@ class AuthLoginSecurityTests {
         filterOnReplicaB.doFilter(apiReq, apiRes, (r, s) -> {});
         assertEquals(200, apiRes.getStatus());
     }
+
+    @Test
+    void defaultBuiltInAdminSeedIsIdempotentAndVerifiesInitialPassword() {
+        Map<String, IamUser> db = new LinkedHashMap<>();
+        IamUserMapper mockMapper = (IamUserMapper) Proxy.newProxyInstance(
+                IamUserMapper.class.getClassLoader(),
+                new Class<?>[]{IamUserMapper.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "selectById" -> db.get(String.valueOf(args[0]));
+                    case "selectList" -> new ArrayList<>(db.values());
+                    case "insert", "updateById" -> {
+                        IamUser u = (IamUser) args[0];
+                        db.put(u.getUserId(), u);
+                        yield 1;
+                    }
+                    default -> null;
+                }
+        );
+
+        // 1. Fresh initialization creates built-in admin with highest privilege and PBKDF2-hashed Abcd1234!
+        assertTrue(DataSeeder.ensureDefaultAdminUser(mockMapper, crypto, "Abcd1234!", false));
+        IamUser admin = db.get(IamMemoryStore.DEFAULT_ADMIN_USER_ID);
+        assertNotNull(admin);
+        assertEquals("admin", admin.getMaster4aId());
+        assertEquals("admin", admin.getSubAccount());
+        assertEquals(Boolean.TRUE, admin.getBuiltin());
+        assertEquals("ACTIVE", admin.getStatus());
+        assertTrue(admin.getRolesJson().contains("PLATFORM_ADMIN"));
+        assertTrue(crypto.isHashedPassword(admin.getPassword()));
+        assertTrue(crypto.verifyPassword("Abcd1234!", admin.getPassword()));
+
+        // 2. Subsequent startup is completely idempotent
+        assertFalse(DataSeeder.ensureDefaultAdminUser(mockMapper, crypto, "Abcd1234!", false));
+
+        // 3. After admin changes password, restart must NEVER reset password back to default
+        String customHash = crypto.hashPassword("NewAdminSecret#99");
+        admin.setPassword(customHash);
+        db.put(admin.getUserId(), admin);
+        assertFalse(DataSeeder.ensureDefaultAdminUser(mockMapper, crypto, "Abcd1234!", false));
+        assertEquals(customHash, db.get(IamMemoryStore.DEFAULT_ADMIN_USER_ID).getPassword());
+        assertTrue(crypto.verifyPassword("NewAdminSecret#99", db.get(IamMemoryStore.DEFAULT_ADMIN_USER_ID).getPassword()));
+
+        // 4. If status or PLATFORM_ADMIN role was tampered in DB, startup restores active highest-privilege admin
+        admin.setStatus("LOCKED");
+        admin.setRolesJson("[\"CONSUMER\"]");
+        admin.setBuiltin(false);
+        assertTrue(DataSeeder.ensureDefaultAdminUser(mockMapper, crypto, "Abcd1234!", false));
+        assertEquals("ACTIVE", db.get(IamMemoryStore.DEFAULT_ADMIN_USER_ID).getStatus());
+        assertEquals(Boolean.TRUE, db.get(IamMemoryStore.DEFAULT_ADMIN_USER_ID).getBuiltin());
+        assertTrue(db.get(IamMemoryStore.DEFAULT_ADMIN_USER_ID).getRolesJson().contains("PLATFORM_ADMIN"));
+    }
 }

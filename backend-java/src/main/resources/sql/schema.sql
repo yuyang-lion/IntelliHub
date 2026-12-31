@@ -218,6 +218,7 @@ CREATE TABLE IF NOT EXISTS `iam_user` (
   `expire_at` VARCHAR(32) DEFAULT '',
   `days_left` INT NOT NULL DEFAULT 365,
   `status` VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+  `builtin` TINYINT(1) NOT NULL DEFAULT 0,
   `password` VARCHAR(255) DEFAULT NULL,
   `must_change_password` TINYINT(1) NOT NULL DEFAULT 0,
   `failed_login_attempts` INT NOT NULL DEFAULT 0,
@@ -595,4 +596,135 @@ CREATE TABLE IF NOT EXISTS `sys_category` (
   `enabled` TINYINT(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   INDEX `idx_cat_scope_sort` (`scope`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== 接入客户端配置表（Skill / MCP 目标客户端动态管理） =====================
+
+CREATE TABLE IF NOT EXISTS `sys_target_client` (
+  `client_code` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(120) NOT NULL,
+  `client_type` VARCHAR(32) NOT NULL DEFAULT 'IDE',
+  `supports_skill` TINYINT(1) NOT NULL DEFAULT 1,
+  `supports_mcp` TINYINT(1) NOT NULL DEFAULT 1,
+  `global_path` VARCHAR(200) DEFAULT '',
+  `project_path` VARCHAR(200) DEFAULT '',
+  `mcp_config_hint` VARCHAR(300) DEFAULT '',
+  `cli_template` TEXT,
+  `recommended` TINYINT(1) NOT NULL DEFAULT 0,
+  `builtin` TINYINT(1) NOT NULL DEFAULT 0,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 100,
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`client_code`),
+  INDEX `idx_target_client_sort` (`enabled`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===================== CLI 管理平台（35 ~ 39 表：资产 / 护栏 / 凭据 / 审计 / 安装台账） =====================
+
+CREATE TABLE IF NOT EXISTS `cli_asset` (
+  `cli_code` VARCHAR(64) NOT NULL,
+  `command_name` VARCHAR(64) NOT NULL,
+  `name_cn` VARCHAR(160) NOT NULL,
+  `org_name` VARCHAR(120) DEFAULT '',
+  `category_id` VARCHAR(64) DEFAULT 'dev',
+  `category_name` VARCHAR(80) DEFAULT '',
+  `source_origin` VARCHAR(24) NOT NULL DEFAULT 'INTERNAL',
+  `install_type` VARCHAR(24) NOT NULL DEFAULT 'ARTIFACT',
+  `exec_mode` VARCHAR(24) NOT NULL DEFAULT 'HYBRID',
+  `version` VARCHAR(32) NOT NULL DEFAULT 'v1.0.0',
+  `active_version` VARCHAR(32) DEFAULT '',
+  `draft_version` VARCHAR(32) DEFAULT '',
+  `min_supported_version` VARCHAR(32) DEFAULT '',
+  `upgrade_policy` VARCHAR(24) NOT NULL DEFAULT 'RECOMMENDED',
+  `recalled_versions_json` TEXT,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+  `market_status` VARCHAR(24) NOT NULL DEFAULT 'UNLISTED',
+  `icon_text` VARCHAR(12) DEFAULT 'C',
+  `icon_bg` VARCHAR(24) DEFAULT '#D1FAE5',
+  `icon_color` VARCHAR(24) DEFAULT '#047857',
+  `summary` VARCHAR(500) DEFAULT '',
+  `install_matrix_json` TEXT,
+  `linked_skill_code` VARCHAR(64) DEFAULT '',
+  `linked_mcp_code` VARCHAR(64) DEFAULT '',
+  `security_scan_json` TEXT,
+  `installs` INT NOT NULL DEFAULT 0,
+  `stars` INT NOT NULL DEFAULT 0,
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `created_at` VARCHAR(32) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  `published_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`cli_code`),
+  UNIQUE KEY `uk_cli_command_name` (`command_name`),
+  INDEX `idx_cli_market` (`status`, `market_status`, `source_origin`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `cli_command_policy` (
+  `id` VARCHAR(64) NOT NULL,
+  `cli_code` VARCHAR(64) NOT NULL,
+  `subcommand` VARCHAR(160) NOT NULL,
+  `description` VARCHAR(300) DEFAULT '',
+  `args_schema_json` TEXT,
+  `example_cmd` VARCHAR(400) DEFAULT '',
+  `risk_level` VARCHAR(24) NOT NULL DEFAULT 'READ_ONLY',
+  `denied_arg_regex` VARCHAR(400) DEFAULT '',
+  `expose_as_mcp` TINYINT(1) NOT NULL DEFAULT 0,
+  `mcp_tool_name` VARCHAR(120) DEFAULT '',
+  `sort_order` INT NOT NULL DEFAULT 100,
+  PRIMARY KEY (`id`),
+  INDEX `idx_cli_cmd_code` (`cli_code`, `risk_level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `cli_credential_binding` (
+  `id` VARCHAR(64) NOT NULL,
+  `cli_code` VARCHAR(64) NOT NULL,
+  `env_var_name` VARCHAR(80) NOT NULL,
+  `cred_source` VARCHAR(32) NOT NULL DEFAULT 'PLATFORM_VAULT',
+  `secret_enc` TEXT,
+  `ticket_ttl_sec` INT NOT NULL DEFAULT 60,
+  `mask_in_audit` TINYINT(1) NOT NULL DEFAULT 1,
+  `description` VARCHAR(255) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_cli_cred_code` (`cli_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `cli_exec_audit` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `trace_id` VARCHAR(64) NOT NULL,
+  `cli_code` VARCHAR(64) NOT NULL,
+  `command_name` VARCHAR(64) NOT NULL,
+  `subcommand` VARCHAR(160) DEFAULT '',
+  `exec_mode` VARCHAR(24) NOT NULL,
+  `caller_user_id` VARCHAR(64) DEFAULT '',
+  `caller_name` VARCHAR(80) DEFAULT '',
+  `client_host` VARCHAR(64) DEFAULT '',
+  `client_cli_version` VARCHAR(32) DEFAULT '',
+  `masked_args` VARCHAR(500) DEFAULT '',
+  `policy_decision` VARCHAR(32) NOT NULL,
+  `hitl_order_no` VARCHAR(64) DEFAULT '',
+  `exit_code` INT DEFAULT 0,
+  `latency_ms` INT DEFAULT 0,
+  `output_summary` VARCHAR(1000) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_cli_audit_time` (`cli_code`, `created_at`),
+  INDEX `idx_cli_audit_caller` (`caller_user_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `cli_install` (
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `cli_code` VARCHAR(64) NOT NULL,
+  `command_name` VARCHAR(64) NOT NULL,
+  `name_cn` VARCHAR(160) DEFAULT '',
+  `installed_version` VARCHAR(32) NOT NULL DEFAULT 'v1.0.0',
+  `os_arch` VARCHAR(32) DEFAULT 'darwin-arm64',
+  `install_mode` VARCHAR(24) DEFAULT 'IH_WRAPPER',
+  `installed_at` VARCHAR(32) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_cli_install_user_cli` (`user_id`, `cli_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -90,6 +90,10 @@ class IamOrgAccountTests {
                         userStore.add(updated);
                         yield 1;
                     }
+                    case "deleteById" -> {
+                        String id = String.valueOf(args[0]);
+                        yield userStore.removeIf(u -> id.equals(u.getUserId())) ? 1 : 0;
+                    }
                     default -> null;
                 }
         );
@@ -432,6 +436,74 @@ class IamOrgAccountTests {
             assertEquals(HttpStatus.FORBIDDEN, realCtrl.addRole(Map.of("roleName", "审计员越权")).getStatusCode());
         } finally {
             realCtx.clear();
+        }
+    }
+
+    @Test
+    void builtInAdminCannotBeDeletedDisabledDemotedOrTamperedByOtherAdmins() {
+        // Add built-in default system administrator `admin`
+        IamUser builtInAdmin = user("u_admin", "ADMIN001", "系统管理员", "000", "000 · 集团总部", "admin", "ACTIVE");
+        builtInAdmin.setRolesJson("[\"PLATFORM_ADMIN\"]");
+        builtInAdmin.setBuiltin(true);
+        userStore.add(builtInAdmin);
+
+        // Another PLATFORM_ADMIN (u_zhangwei) attempts destructive/tampering actions on u_admin
+        UserSessionContext otherAdminCtx = new UserSessionContext(null, "test-jwt-secret-32-chars-minimum-key", 60L);
+        AuthIamController ctrl = new AuthIamController(iam, null, null, null, otherAdminCtx, null, null, true);
+
+        try {
+            otherAdminCtx.setRequestContext("tok_zw", Map.of(
+                    "userId", "u_zhangwei",
+                    "name", "张伟",
+                    "orgCode", "00601",
+                    "roles", List.of("PLATFORM_ADMIN")
+            ));
+
+            // 1. Built-in admin cannot be deleted by another admin -> 403
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.deleteUser("u_admin").getStatusCode());
+            assertNotNull(iam.findUserEntity("u_admin"), "u_admin must remain in store");
+
+            // 2. Built-in admin cannot be resigned, locked, or offboarded -> 403
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "status", Map.of("status", "RESIGNED")).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "status", Map.of("status", "LOCKED")).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "offboard", Map.of()).getStatusCode());
+
+            // 3. Built-in admin cannot be stripped of PLATFORM_ADMIN, kicked, reset-password, edited, or moved org by another admin -> 403
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "roles", Map.of("roles", List.of("CONSUMER"))).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.removeRoleMember("PLATFORM_ADMIN", "u_admin").getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "kick", Map.of()).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "reset-password", Map.of("password", "Hack1234")).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.userAction("u_admin", "org", Map.of("orgId", "00602")).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.updateUser("u_admin", Map.of("name", "被篡改")).getStatusCode());
+
+            // 4. Duplicate account shadowing `admin` is blocked -> 409
+            assertEquals(HttpStatus.CONFLICT, ctrl.addUser(Map.of(
+                    "name", "伪装管理员",
+                    "master4aId", "admin",
+                    "orgId", "00601",
+                    "roles", List.of("CONSUMER")
+            )).getStatusCode());
+
+            // 5. Ordinary non-builtin user CAN be deleted (200), while self-deletion is blocked (400)
+            assertEquals(HttpStatus.BAD_REQUEST, ctrl.deleteUser("u_zhangwei").getStatusCode());
+            assertEquals(HttpStatus.OK, ctrl.deleteUser("u_closed").getStatusCode());
+            assertNull(iam.findUserEntity("u_closed"));
+
+            // 6. Even admin itself cannot delete itself, strip its own PLATFORM_ADMIN, or rename master4aId away from admin
+            otherAdminCtx.setRequestContext("tok_admin", Map.of(
+                    "userId", "u_admin",
+                    "name", "系统管理员",
+                    "orgCode", "000",
+                    "roles", List.of("PLATFORM_ADMIN")
+            ));
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.deleteUser("u_admin").getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.updateUser("u_admin", Map.of("master4aId", "other")).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.updateUser("u_admin", Map.of("roles", List.of("CONSUMER"))).getStatusCode());
+            assertEquals(HttpStatus.FORBIDDEN, ctrl.updateUser("u_admin", Map.of("status", "LOCKED")).getStatusCode());
+            assertEquals(HttpStatus.OK, ctrl.updateUser("u_admin", Map.of("email", "root-admin@corp.internal")).getStatusCode());
+            assertEquals("root-admin@corp.internal", iam.findUserEntity("u_admin").getEmail());
+        } finally {
+            otherAdminCtx.clear();
         }
     }
 

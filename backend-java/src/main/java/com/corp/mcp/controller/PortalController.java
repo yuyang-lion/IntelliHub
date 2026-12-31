@@ -5,6 +5,7 @@ import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.ApiProxyService;
 import com.corp.mcp.service.BpmnWorkflowEngine;
+import com.corp.mcp.service.CliPlatformService;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.UserSessionContext;
@@ -38,6 +39,8 @@ public class PortalController {
     private final CryptoService crypto;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ApiProxyService apiProxyService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CliPlatformService cliPlatformService;
     private final ObjectMapper jsonMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -382,6 +385,57 @@ public class PortalController {
             }
         }
 
+        if (m != null && "CLI_WRAPPER".equalsIgnoreCase(m.getSourceType()) && cliPlatformService != null) {
+            Map<String, Object> rawArgs = body.get("arguments") instanceof Map<?, ?> am
+                    ? (Map<String, Object>) am : Map.of();
+            String uid = sessionContext.getCurrentUserId(iam);
+            String uname = sessionContext.getCurrentUserName(iam);
+            Map<String, Object> cliRes = cliPlatformService.invokeWrappedMcpTool(
+                    m, toolName, rawArgs, uid, uname, "tool-inspector", hitlConfirmed);
+            boolean cliOk = Boolean.TRUE.equals(cliRes.get("ok"));
+            boolean cliHitl = Boolean.TRUE.equals(cliRes.get("hitlRequired"));
+
+            McpAuditLog log = new McpAuditLog();
+            log.setTraceId(String.valueOf(cliRes.getOrDefault("traceId", "tr-" + UUID.randomUUID().toString().substring(0, 12))));
+            log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+            log.setTime(LocalDateTime.now().format(FMT));
+            log.setMcpCode(code);
+            log.setMcpName(m.getNameCn());
+            log.setToolName(toolName);
+            log.setCaller(uname);
+            log.setAgent("Tool Inspector (CLI-to-MCP 沙箱桥接)");
+            log.setLatencyMs(cliRes.get("latencyMs") instanceof Number n ? n.intValue() : 28);
+            log.setStatus(cliOk ? "200 OK" : (cliHitl ? "202 HITL_REQUIRED" : "403 CLI_POLICY_BLOCKED"));
+            log.setReqSummary(engine.toJson(rawArgs));
+            String respSummary = String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")));
+            log.setRespSummary(respSummary.length() > 300 ? respSummary.substring(0, 300) : respSummary);
+            auditMapper.insert(log);
+
+            if (cliHitl) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "MCP_HITL_REQUIRED",
+                        "hitlRequired", true,
+                        "traceId", log.getTraceId(),
+                        "message", String.valueOf(cliRes.getOrDefault("message", "高危 CLI 工具需人工二次确认 (HITL) 后方可放行"))
+                ));
+            }
+            if (!cliOk) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "CLI_POLICY_BLOCKED",
+                        "decision", String.valueOf(cliRes.getOrDefault("decision", "BLOCKED")),
+                        "traceId", log.getTraceId(),
+                        "message", String.valueOf(cliRes.getOrDefault("message", "CLI 安全护栏已拦截本次调用"))
+                ));
+            }
+            return ResponseEntity.ok(Map.of(
+                    "statusCode", 200,
+                    "latencyMs", log.getLatencyMs(),
+                    "messageId", log.getMessageId(),
+                    "traceId", log.getTraceId(),
+                    "result", cliRes.getOrDefault("result", cliRes)
+            ));
+        }
+
         boolean isHighRisk = toolName.contains("adjust") || toolName.contains("high_risk");
         if (isHighRisk && !hitlConfirmed) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
@@ -478,6 +532,41 @@ public class PortalController {
         String mcpCode = String.valueOf(meta.get("mcpCode"));
         String mcpName = String.valueOf(meta.get("mcpName"));
         String toolName = String.valueOf(meta.get("toolName"));
+        McpService m = mcpMapper != null ? mcpMapper.selectById(mcpCode) : null;
+        if (m != null && "CLI_WRAPPER".equalsIgnoreCase(m.getSourceType()) && cliPlatformService != null) {
+            String uid = sessionContext.getCurrentUserId(iam);
+            String uname = sessionContext.getCurrentUserName(iam);
+            Map<String, Object> cliRes = cliPlatformService.invokeWrappedMcpTool(
+                    m, toolName, args, uid, uname, "playground", false);
+            boolean cliOk = Boolean.TRUE.equals(cliRes.get("ok"));
+            boolean cliHitl = Boolean.TRUE.equals(cliRes.get("hitlRequired"));
+
+            McpAuditLog log = new McpAuditLog();
+            log.setTraceId(String.valueOf(cliRes.getOrDefault("traceId", "tr-" + UUID.randomUUID().toString().substring(0, 12))));
+            log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+            log.setTime(LocalDateTime.now().format(FMT));
+            log.setMcpCode(mcpCode);
+            log.setMcpName(mcpName);
+            log.setToolName(toolName);
+            log.setCaller(uname);
+            log.setAgent("P04 Playground (CLI-to-MCP 沙箱桥接)");
+            log.setLatencyMs(cliRes.get("latencyMs") instanceof Number n ? n.intValue() : (int) Math.max(18, System.currentTimeMillis() - start + 24));
+            log.setStatus(cliOk ? "200 OK" : (cliHitl ? "202 HITL_REQUIRED" : "403 CLI_POLICY_BLOCKED"));
+            log.setReqSummary(engine.toJson(args));
+            String respSummary = String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")));
+            log.setRespSummary(respSummary.length() > 300 ? respSummary.substring(0, 300) : respSummary);
+            auditMapper.insert(log);
+
+            Map<String, Object> trace = new LinkedHashMap<>();
+            trace.put("mcpCode", mcpCode);
+            trace.put("mcpName", mcpName);
+            trace.put("toolName", toolName);
+            trace.put("latencyMs", log.getLatencyMs());
+            trace.put("arguments", args);
+            trace.put("status", log.getStatus());
+            trace.put("result", cliRes);
+            return trace;
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "success");
         result.put("mcpCode", mcpCode);
@@ -725,11 +814,18 @@ public class PortalController {
         return Map.of("text", "⚠ 未找到已启用的真实模型配置，请前往「管控台 → C09 模型管理」配置供应商 API Key 并勾选模型。");
     }
 
+    @DeleteMapping("/mcp/v1/{mcpCode}")
+    public ResponseEntity<Void> mcpGatewayClose(@PathVariable String mcpCode) {
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/mcp/v1/{mcpCode}")
+    @SuppressWarnings("unchecked")
     public ResponseEntity<?> mcpGateway(@PathVariable String mcpCode,
                                         @RequestHeader(value = "Authorization", required = false) String authHeader,
                                         @RequestBody Map<String, Object> rpc) {
         String method = String.valueOf(rpc.getOrDefault("method", "ping"));
+        boolean isNotification = !rpc.containsKey("id") || rpc.get("id") == null || method.startsWith("notifications/");
         Object id = rpc.getOrDefault("id", 1);
         McpService m = mcpMapper.selectById(mcpCode);
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
@@ -808,70 +904,216 @@ public class PortalController {
                 ));
             }
         }
+
+        // JSON-RPC 2.0 notifications (e.g. notifications/initialized) must return HTTP 202 Accepted with empty body
+        if (isNotification) {
+            return ResponseEntity.accepted().build();
+        }
+
         if ("initialize".equals(method)) {
-            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of(
-                    "protocolVersion", "2025-03-26",
-                    "serverInfo", Map.of("name", m != null ? m.getNameEn() : mcpCode, "version", m != null && m.getVersion() != null ? m.getVersion() : "4.1.0")
-            )));
-        }
-        if ("tools/list".equals(method) && m != null) {
-            try {
-                List<?> tools = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
-                        m.getToolsJson() != null ? m.getToolsJson() : "[]", List.class);
-                return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("tools", tools)));
-            } catch (Exception ignored) {}
-        }
-        if ("tools/call".equals(method) && m != null && "API_WRAPPER".equalsIgnoreCase(m.getSourceType()) && apiProxyService != null) {
-            @SuppressWarnings("unchecked")
             Map<String, Object> params = rpc.get("params") instanceof Map<?, ?> pm ? (Map<String, Object>) pm : Map.of();
-            String toolName = String.valueOf(params.getOrDefault("name", ""));
-            @SuppressWarnings("unchecked")
+            String clientProto = params.get("protocolVersion") != null ? String.valueOf(params.get("protocolVersion")).trim() : "";
+            String negotiatedProto = (clientProto.startsWith("2024-") || clientProto.startsWith("2025-"))
+                    ? clientProto : "2025-03-26";
+            String serverName = (m != null && m.getNameEn() != null && !m.getNameEn().isBlank()) ? m.getNameEn() : mcpCode;
+            String serverVer = (m != null && m.getVersion() != null && !m.getVersion().isBlank()) ? m.getVersion() : "4.2.0";
+
+            Map<String, Object> initResult = new LinkedHashMap<>();
+            initResult.put("protocolVersion", negotiatedProto);
+            initResult.put("capabilities", Map.of("tools", Map.of("listChanged", false)));
+            initResult.put("serverInfo", Map.of("name", serverName, "version", serverVer));
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", initResult));
+        }
+
+        if ("ping".equals(method)) {
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of()));
+        }
+
+        if ("resources/list".equals(method)) {
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("resources", List.of())));
+        }
+
+        if ("prompts/list".equals(method)) {
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("prompts", List.of())));
+        }
+
+        if ("tools/list".equals(method)) {
+            if (m == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                        "jsonrpc", "2.0", "id", id,
+                        "error", Map.of("code", -32004, "message", "MCP 服务不存在：" + mcpCode)
+                ));
+            }
+            List<Map<String, Object>> normalizedTools = normalizeMcpTools(m.getToolsJson());
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("tools", normalizedTools)));
+        }
+
+        if ("tools/call".equals(method)) {
+            if (m == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                        "jsonrpc", "2.0", "id", id,
+                        "error", Map.of("code", -32004, "message", "MCP 服务不存在：" + mcpCode)
+                ));
+            }
+            Map<String, Object> params = rpc.get("params") instanceof Map<?, ?> pm ? (Map<String, Object>) pm : Map.of();
+            String toolName = String.valueOf(params.getOrDefault("name", "")).trim();
             Map<String, Object> args = params.get("arguments") instanceof Map<?, ?> am ? (Map<String, Object>) am : Map.of();
-            Map<String, Object> wcfg = apiProxyService.parseJsonMap(m.getWrapperConfigJson());
-            String defaultSrcId = String.valueOf(wcfg.getOrDefault("sourceId", ""));
-            if (wcfg.get("mappings") instanceof List<?> mappings) {
-                for (Object item : mappings) {
-                    if (item instanceof Map<?, ?> mm && toolName.equals(String.valueOf(mm.get("toolName")))) {
-                        String srcId = mm.get("sourceId") != null && !String.valueOf(mm.get("sourceId")).isBlank()
-                                ? String.valueOf(mm.get("sourceId")) : defaultSrcId;
-                        String httpMethod = mm.get("method") != null ? String.valueOf(mm.get("method")) : "GET";
-                        String httpPath = mm.get("path") != null ? String.valueOf(mm.get("path")) : "";
-                        Map<String, Object> up = apiProxyService.invokeUpstream(srcId, httpMethod, httpPath, args, m.getTimeoutMs());
 
-                        McpAuditLog log = new McpAuditLog();
-                        log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
-                        log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
-                        log.setTime(LocalDateTime.now().format(FMT));
-                        log.setMcpCode(mcpCode);
-                        log.setMcpName(m.getNameCn());
-                        log.setToolName(toolName);
-                        log.setCaller("Gateway API Proxy");
-                        log.setAgent("API-to-MCP 真实代理 (" + httpMethod + " " + httpPath + ")");
-                        log.setLatencyMs(up.get("latencyMs") instanceof Number n ? n.intValue() : 0);
-                        boolean ssrfBlocked = com.corp.mcp.service.OutboundUrlGuard.ERROR_CODE.equals(up.get("errorCode"));
-                        log.setStatus(Boolean.TRUE.equals(up.get("ok")) ? "200 OK"
-                                : (ssrfBlocked ? "403 SSRF_BLOCKED" : ("HTTP " + up.get("status"))));
-                        log.setReqSummary(engine.toJson(args));
-                        String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("message", up.getOrDefault("error", ""))));
-                        log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
-                        auditMapper.insert(log);
+            if ("API_WRAPPER".equalsIgnoreCase(m.getSourceType()) && apiProxyService != null) {
+                Map<String, Object> wcfg = apiProxyService.parseJsonMap(m.getWrapperConfigJson());
+                String defaultSrcId = String.valueOf(wcfg.getOrDefault("sourceId", ""));
+                if (wcfg.get("mappings") instanceof List<?> mappings) {
+                    for (Object item : mappings) {
+                        if (item instanceof Map<?, ?> mm && toolName.equals(String.valueOf(mm.get("toolName")))) {
+                            String srcId = mm.get("sourceId") != null && !String.valueOf(mm.get("sourceId")).isBlank()
+                                    ? String.valueOf(mm.get("sourceId")) : defaultSrcId;
+                            String httpMethod = mm.get("method") != null ? String.valueOf(mm.get("method")) : "GET";
+                            String httpPath = mm.get("path") != null ? String.valueOf(mm.get("path")) : "";
+                            Map<String, Object> up = apiProxyService.invokeUpstream(srcId, httpMethod, httpPath, args, m.getTimeoutMs());
 
-                        Map<String, Object> rpcResult = new LinkedHashMap<>();
-                        rpcResult.put("isError", !Boolean.TRUE.equals(up.get("ok")));
-                        rpcResult.put("proxied", true);
-                        rpcResult.put("upstreamStatus", up.getOrDefault("status", 0));
-                        rpcResult.put("latencyMs", up.getOrDefault("latencyMs", 0));
-                        if (ssrfBlocked) {
-                            rpcResult.put("errorCode", up.get("errorCode"));
-                            rpcResult.put("blockCategory", up.getOrDefault("blockCategory", ""));
-                            rpcResult.put("traceId", up.getOrDefault("traceId", ""));
+                            McpAuditLog log = new McpAuditLog();
+                            log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
+                            log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                            log.setTime(LocalDateTime.now().format(FMT));
+                            log.setMcpCode(mcpCode);
+                            log.setMcpName(m.getNameCn());
+                            log.setToolName(toolName);
+                            log.setCaller("Gateway API Proxy");
+                            log.setAgent("API-to-MCP 真实代理 (" + httpMethod + " " + httpPath + ")");
+                            log.setLatencyMs(up.get("latencyMs") instanceof Number n ? n.intValue() : 0);
+                            boolean ssrfBlocked = com.corp.mcp.service.OutboundUrlGuard.ERROR_CODE.equals(up.get("errorCode"));
+                            log.setStatus(Boolean.TRUE.equals(up.get("ok")) ? "200 OK"
+                                    : (ssrfBlocked ? "403 SSRF_BLOCKED" : ("HTTP " + up.get("status"))));
+                            log.setReqSummary(engine.toJson(args));
+                            String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("message", up.getOrDefault("error", ""))));
+                            log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
+                            auditMapper.insert(log);
+
+                            Map<String, Object> rpcResult = new LinkedHashMap<>();
+                            rpcResult.put("isError", !Boolean.TRUE.equals(up.get("ok")));
+                            rpcResult.put("content", List.of(Map.of("type", "text", "text", respTxt)));
+                            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", rpcResult));
                         }
-                        rpcResult.put("content", List.of(Map.of("type", "text", "text", respTxt)));
-                        return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", rpcResult));
                     }
                 }
             }
+
+            if ("CLI_WRAPPER".equalsIgnoreCase(m.getSourceType()) && cliPlatformService != null) {
+                String uid = sessionContext != null ? sessionContext.getCurrentUserId(iam) : "u_gateway";
+                String uname = sessionContext != null ? sessionContext.getCurrentUserName(iam) : "MCP Gateway";
+                Map<String, Object> cliRes = cliPlatformService.invokeWrappedMcpTool(
+                        m, toolName, args, uid, uname, "mcp-gateway", false);
+                boolean cliOk = Boolean.TRUE.equals(cliRes.get("ok"));
+                boolean cliHitl = Boolean.TRUE.equals(cliRes.get("hitlRequired"));
+
+                if (auditMapper != null) {
+                    McpAuditLog log = new McpAuditLog();
+                    log.setTraceId(String.valueOf(cliRes.getOrDefault("traceId", "tr-" + UUID.randomUUID().toString().substring(0, 12))));
+                    log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                    log.setTime(LocalDateTime.now().format(FMT));
+                    log.setMcpCode(mcpCode);
+                    log.setMcpName(m.getNameCn());
+                    log.setToolName(toolName);
+                    log.setCaller(uname);
+                    log.setAgent("CLI-to-MCP 沙箱桥接");
+                    log.setLatencyMs(cliRes.get("latencyMs") instanceof Number n ? n.intValue() : 25);
+                    log.setStatus(cliOk ? "200 OK" : (cliHitl ? "202 HITL_REQUIRED" : "403 CLI_POLICY_BLOCKED"));
+                    log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
+                    String respTxt = String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")));
+                    log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
+                    auditMapper.insert(log);
+                }
+
+                String textOut = cliOk
+                        ? String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")))
+                        : String.valueOf(cliRes.getOrDefault("message", "CLI 安全护栏已拦截本次调用"));
+                Map<String, Object> rpcResult = new LinkedHashMap<>();
+                rpcResult.put("isError", !cliOk);
+                rpcResult.put("content", List.of(Map.of("type", "text", "text", textOut)));
+                return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", rpcResult));
+            }
+
+            // Native MCP tool execution: return strict MCP CallToolResult (content[] + isError) and record audit
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("BizCode", "0000");
+            payload.put("status", "ok");
+            payload.put("mcpCode", mcpCode);
+            payload.put("mcpName", m.getNameCn());
+            payload.put("toolName", toolName);
+            payload.put("arguments", args);
+            payload.put("gateway", "IntelliHub MCP Gateway");
+            String resultJson = engine != null ? engine.toJson(payload) : String.valueOf(payload);
+
+            if (auditMapper != null) {
+                McpAuditLog log = new McpAuditLog();
+                log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
+                log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+                log.setTime(LocalDateTime.now().format(FMT));
+                log.setMcpCode(mcpCode);
+                log.setMcpName(m.getNameCn());
+                log.setToolName(toolName);
+                log.setCaller("MCP Client (Streamable HTTP)");
+                log.setAgent("IntelliHub MCP Gateway");
+                log.setLatencyMs(42);
+                log.setStatus("200 OK");
+                log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
+                log.setRespSummary(resultJson.length() > 300 ? resultJson.substring(0, 300) : resultJson);
+                auditMapper.insert(log);
+            }
+
+            Map<String, Object> callResult = new LinkedHashMap<>();
+            callResult.put("isError", false);
+            callResult.put("content", List.of(Map.of("type", "text", "text", resultJson)));
+            return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", callResult));
         }
-        return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("status", "ok", "mcpCode", mcpCode, "gateway", "IntelliHub MCP Gateway")));
+
+        return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of()));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> normalizeMcpTools(String toolsJson) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (toolsJson == null || toolsJson.isBlank()) return out;
+        try {
+            List<?> rawList = jsonMapper.readValue(toolsJson, List.class);
+            for (Object item : rawList) {
+                if (!(item instanceof Map<?, ?> tm)) continue;
+                String name = firstNonBlankStr(tm.get("name"), tm.get("toolName"));
+                if (name.isBlank()) continue;
+                String cn = firstNonBlankStr(tm.get("toolCnName"));
+                String desc = firstNonBlankStr(tm.get("description"), tm.get("desc"));
+                if (!cn.isBlank() && !desc.contains(cn)) {
+                    desc = desc.isBlank() ? cn : (cn + "：" + desc);
+                }
+
+                Map<String, Object> schema = new LinkedHashMap<>();
+                if (tm.get("inputSchema") instanceof Map<?, ?> rawSchema) {
+                    schema.putAll((Map<String, Object>) rawSchema);
+                }
+                if (!"object".equals(schema.get("type"))) {
+                    schema.put("type", "object");
+                }
+                if (!(schema.get("properties") instanceof Map<?, ?>)) {
+                    schema.put("properties", Map.of());
+                }
+
+                Map<String, Object> tool = new LinkedHashMap<>();
+                tool.put("name", name);
+                tool.put("description", desc);
+                tool.put("inputSchema", schema);
+                out.add(tool);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private static String firstNonBlankStr(Object... values) {
+        for (Object v : values) {
+            if (v != null) {
+                String s = String.valueOf(v).trim();
+                if (!s.isBlank()) return s;
+            }
+        }
+        return "";
     }
 }

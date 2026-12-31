@@ -4,7 +4,7 @@
 
 # IntelliHub · 智枢
 
-**エンタープライズ MCP & スキル管理プラットフォーム**
+**エンタープライズ MCP・スキル & CLI 統合管理プラットフォーム**
 
 [简体中文](./README.md) | [English](./README.en.md) | [Русский](./README.ru.md) | **日本語** | [한국어](./README.ko.md) | [Deutsch](./README.de.md)
 
@@ -21,21 +21,20 @@
 
 ---
 
-**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）** ツールおよび **AI Skill（`SKILL.md`）** を統合管理するゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（33テーブル）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
+**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）**・**AI Skill（`SKILL.md`）**・**エンタープライズ CLI** を統合管理するゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（**39テーブル**）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
 
-## 主な機能（v4.2）
+## 主な機能（v4.3）
 
-- **ゼロトラスト MCP ゲートウェイ & 階層型クレデンシャル**：Streamable HTTP / SSE・JSON-RPC 2.0、アプリ API Key（`app_live_*`）＋個人 PAT（`ih_pat_*`）の二層認証、24時間鍵ローテーション、`PUBLISHED && LISTED` 厳格制御を標準搭載。
-- **エンタープライズ OIDC PKCE SSO & 本番認証強化**：標準 **OIDC Authorization Code + PKCE (S256) + JWKS RS256** 署名検証、`attrMapping`・`ssoAutoProvision` 自動プロビジョニングに対応。本番モード（`APP_DEMO_MODE=false`）では模擬ログインを遮断し、DB 共有アカウントロック（**HTTP 423**）、動的セッション有効期限（`sessionTtlHours`）、初期パスワード移行（`APP_INIT_PASSWORD`）、マルチタブ 401 同期回収を実装。
-- **ネットワーク & 外部接続セキュリティ（SSRF 対策）**：`OutboundUrlGuard` による4つの必須ベースライン、安全デフォルト／許可リスト限定モード、即時遮断／ドライラン切替、URL 疎通シミュレーター、ドメイン・HTTPS 証明書管理、BPMN 2.0 承認付きネットワーク開通申請を提供。
-- **既存 API ノーコード MCP 化 & 統合マルチバージョン管理**：OpenAPI／手動 HTTP／ゲートウェイ同期を AES-256 暗号化認証付きで `/mcp/v1/{mcpCode}` へ実プロキシ変換。MCP・Skill 共通の監査メタデータ、BPMN 承認切替、ワンクリック・ロールバックに対応。
-- **動的 RBAC・3タブ監査 & 6言語自動検出**：DB 駆動権限メニュー（`iam_permission_menu`）、2ペイン組織ツリー選択（SoD 即時遮断）、全テーブル共通ページネーション・列固定・列幅調整、Before/After Diff 監査、`APP_DEFAULT_LOCALE=auto`、**50単体テスト + 16 E2E** 検証済み。
+- **エンタープライズ CLI 管理プラットフォーム（v4.3 新機能）**：自社開発・商用ベンダー・OSS の CLI を統合管理。4 態動的フォーム（ソース種別 × 配布方式 × 実行モード + 実バイナリアップロード・SHA-256 検証）、**BPMN 2.0 必須承認**、マルチバージョン切替・ロールバック・リコール、ローカル旧版向け **プラットフォーム更新サービス**（`Bearer ih_pat_*` 認証）を提供。ローカル `ih` ゼロディスク認証注入＋クラウドサンドボックス二層実行、4 段階サブコマンド制御、**CLI→Skill 生成 & CLI→MCP 変換（`CLI_WRAPPER` ゲートウェイ実連携）**、`OutboundUrlGuard` 検証を標準装備。
+- **ターゲットクライアント管理（v4.3 新機能）**：`Cursor` / `WorkBuddy` / `Claude Code` / `Antigravity` / `Dify` およびカスタムクライアントのディレクトリ・テンプレートを一元管理し、Skill・CLI 広場へ即時連携。
+- **ゼロトラスト MCP ゲートウェイ & OIDC PKCE SSO**：Streamable HTTP / SSE・JSON-RPC 2.0、アプリ API Key（`app_live_*`）＋個人 PAT（`ih_pat_*`）、標準 OIDC PKCE (S256) + JWKS RS256、DB 共有アカウントロック（HTTP 423）、マルチタブ 401 同期回収を実装。
+- **SSRF 外部接続防御・API ノーコード MCP 化・4 タブ監査**：`OutboundUrlGuard` による 4 つの必須ベースライン（API プロキシ＆CLI 配布元を同時保護）、動的 RBAC、全テーブル共通ページネーション・列固定、4 タブ監査ログ（MCP / CLI / 操作 Diff / セキュリティ）、**63 単体テスト + 全链路 E2E + 6 言語ゲート** 検証済み。
 
 ## クイックスタート
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.2 Architecture" width="100%" />
+    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.3 Architecture" width="100%" />
   </a>
 </p>
 

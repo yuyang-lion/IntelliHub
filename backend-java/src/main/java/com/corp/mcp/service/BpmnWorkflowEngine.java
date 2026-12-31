@@ -37,6 +37,8 @@ public class BpmnWorkflowEngine {
     @Autowired(required = false)
     private NetEgressRuleMapper netEgressRuleMapper;
     @Autowired(required = false)
+    private CliAssetMapper cliAssetMapper;
+    @Autowired(required = false)
     private SysAuditLogService sysAuditLogService;
 
     @Autowired
@@ -442,6 +444,50 @@ public class BpmnWorkflowEngine {
             """;
 
     public static final String STANDARD_NET_POLICY_BPMN_XML = BpmnTemplates.NET_POLICY_XML;
+    public static final String STANDARD_CLI_PUBLISH_BPMN_XML = BpmnTemplates.CLI_PUBLISH_XML;
+
+    public Map<String, Object> startCliWorkflowForOrder(CliAsset cli, McpOrder order, String actorId, String actorName) {
+        if (cli == null || order == null) return null;
+        WfProcessDef wf = null;
+        try {
+            Map<String, Object> match = matchWorkflow(order.getOrgCode(), cli.getCategoryId(), actorId, "CLI_CREATE_PUBLISH");
+            Object cand = match.get("workflow");
+            if (cand instanceof WfProcessDef def && "CLI_CREATE_PUBLISH".equals(def.getTriggerEvent())) {
+                wf = def;
+            }
+        } catch (Exception ignored) {}
+        String xml = (wf != null && wf.getBpmnXml() != null && !wf.getBpmnXml().isBlank())
+                ? wf.getBpmnXml() : STANDARD_CLI_PUBLISH_BPMN_XML;
+        BpmnGraph graph = parseXml(xml);
+        BpmnNode start = graph.nodes.values().stream().filter(n -> "StartEvent".equals(n.type)).findFirst().orElse(null);
+
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        ctx.put("orderType", order.getOrderType());
+        ctx.put("cliCode", cli.getCliCode());
+        ctx.put("commandName", cli.getCommandName());
+        ctx.put("version", cli.getVersion());
+
+        WfProcessInstance inst = new WfProcessInstance();
+        inst.setInstanceId("WFI" + System.currentTimeMillis() % 100000000);
+        inst.setOrderNo(order.getOrderNo());
+        inst.setMcpCode(cli.getCliCode());
+        inst.setProcessDefId(wf != null ? wf.getId() : "WF_GLOBAL_CLI_PUBLISH");
+        inst.setProcessName(wf != null ? wf.getName() : "平台标准 CLI 发布与版本升级审批流");
+        inst.setProcessVersion(wf != null && wf.getVersion() != null ? wf.getVersion() : 1);
+        inst.setBpmnXmlSnapshot(xml);
+        inst.setCurrentNodeIds("[]");
+        inst.setCompletedNodeIds("[]");
+        inst.setRejectedNodeIds("[]");
+        inst.setContextJson(toJson(ctx));
+        inst.setStatus("RUNNING");
+        inst.setStartedAt(LocalDateTime.now());
+        instanceMapper.insert(inst);
+
+        if (start != null) {
+            advanceFromNodes(List.of(start.id), graph, inst, order, null, ctx);
+        }
+        return getTrace(order.getOrderNo());
+    }
 
     public void startNetPolicyWorkflow(NetPolicy policy, McpOrder order) {
         String appOrOrg = (order.getOrgCode() != null && !order.getOrgCode().isBlank()) ? order.getOrgCode() + "001" : "00601001";
@@ -648,7 +694,16 @@ public class BpmnWorkflowEngine {
                     sk.setMarketStatus("UNLISTED");
                     skillAssetMapper.updateById(sk);
                 }
-            } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
+            } else if ("CLI_PUBLISH".equals(order.getOrderType()) && cliAssetMapper != null) {
+                CliAsset cli = cliAssetMapper.selectById(order.getMcpCode());
+                if (cli != null) {
+                    cli.setStatus("DRAFT");
+                    cli.setMarketStatus("UNLISTED");
+                    cliAssetMapper.updateById(cli);
+                }
+            } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType())
+                    || "SKILL_VERSION_PUBLISH".equals(order.getOrderType())
+                    || "CLI_VERSION_PUBLISH".equals(order.getOrderType()))
                     && assetVersionService != null) {
                 assetVersionService.rejectVersionByOrder(order, actorName);
             } else if ("NET_POLICY".equals(order.getOrderType())) {
@@ -693,7 +748,24 @@ public class BpmnWorkflowEngine {
                     if (setFeatured) sk.setFeatured(true);
                     skillAssetMapper.updateById(sk);
                 }
-            } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
+            } else if ("CLI_PUBLISH".equals(order.getOrderType()) && cliAssetMapper != null) {
+                CliAsset cli = cliAssetMapper.selectById(order.getMcpCode());
+                if (cli != null) {
+                    String pubNow = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+                    cli.setStatus("PUBLISHED");
+                    cli.setMarketStatus("LISTED");
+                    cli.setActiveVersion(cli.getVersion());
+                    cli.setPublishedAt(pubNow);
+                    cli.setUpdatedAt(pubNow);
+                    cli.setUpdatedBy(actorName);
+                    cliAssetMapper.updateById(cli);
+                    if (assetVersionService != null) {
+                        assetVersionService.markInitialCliPublished(cli, actorName);
+                    }
+                }
+            } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType())
+                    || "SKILL_VERSION_PUBLISH".equals(order.getOrderType())
+                    || "CLI_VERSION_PUBLISH".equals(order.getOrderType()))
                     && assetVersionService != null) {
                 assetVersionService.activateVersionByOrder(order, actorName);
             } else if ("NET_POLICY".equals(order.getOrderType())) {
@@ -703,11 +775,15 @@ public class BpmnWorkflowEngine {
                     ? "节点「" + tl.getNodeName() + "」通过，正式访问凭证已自动签发并同步至「我的服务与凭证」"
                     : ("NET_POLICY".equals(order.getOrderType())
                             ? "节点「" + tl.getNodeName() + "」通过，网络开通申请已生效并自动加入「允许平台调用的外部系统」名单"
-                            : (("MCP_VERSION_PUBLISH".equals(order.getOrderType()) || "SKILL_VERSION_PUBLISH".equals(order.getOrderType()))
-                            ? "节点「" + tl.getNodeName() + "」通过，新版本已原子切换上线，原运行版本已自动下线归档"
-                            : ("SKILL_PUBLISH".equals(order.getOrderType())
+                            : (("MCP_VERSION_PUBLISH".equals(order.getOrderType())
+                                    || "SKILL_VERSION_PUBLISH".equals(order.getOrderType())
+                                    || "CLI_VERSION_PUBLISH".equals(order.getOrderType()))
+                            ? "节点「" + tl.getNodeName() + "」通过，新版本已原子切换上线并开放更新服务，原运行版本已自动下线归档"
+                            : ("CLI_PUBLISH".equals(order.getOrderType())
+                                    ? "节点「" + tl.getNodeName() + "」通过，CLI 已正式上架至 CLI 广场并开放受控执行与更新服务"
+                                    : ("SKILL_PUBLISH".equals(order.getOrderType())
                                     ? "节点「" + tl.getNodeName() + "」通过，Skill 已自动发布并上架至 Skill 广场"
-                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场")));
+                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场"))));
             return Map.of("finished", true, "message", doneMsg);
         }
 

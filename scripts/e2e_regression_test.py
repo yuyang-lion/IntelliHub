@@ -20,6 +20,7 @@ import urllib.request
 
 BASE = "http://127.0.0.1:8080"
 INIT_PWD = os.getenv("APP_INIT_PASSWORD", "Admin@2026")
+ADMIN_INIT_PWD = os.getenv("APP_ADMIN_INIT_PASSWORD", "Abcd1234!")
 
 
 def req(method, path, body=None, token=None, accept_lang=None):
@@ -478,7 +479,33 @@ def main():
     assert st_oidc_ex == 401, f"Invalid OIDC one-time ticket must return 401, got {st_oidc_ex}"
     print("PASS: Dynamic /auth/config, SSO CRUD, OIDC PKCE guards, Enforce-SSO + Emergency Admin, Dynamic TTL, DB Lockout & Session Self-Kick Guard verified")
 
-    print("\n=== ALL 16 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n=== 17. Built-In Default Super Administrator (admin / Abcd1234!) & Delete/Demote Protection ===")
+    st_adm, r_adm = login_token(account="admin", password=ADMIN_INIT_PWD)
+    assert st_adm == 200 and r_adm.get("sessionToken"), f"Built-in admin login failed: {st_adm} {r_adm}"
+    tok_adm = r_adm["sessionToken"]
+    adm_user = r_adm["user"]
+    assert adm_user["userId"] == "u_admin" and "PLATFORM_ADMIN" in adm_user["roles"] and adm_user["dataScope"] == "ALL"
+    assert len(adm_user.get("permissions", [])) >= 15, f"Expected full permissions for admin, got {adm_user.get('permissions')}"
+    # Another PLATFORM_ADMIN (u_zhangwei) MUST be blocked (403) from deleting/resigning/offboarding/demoting/resetting u_admin
+    assert req("DELETE", "/api/v1/iam/users/u_admin", token=tok_zw)[0] == 403, "Other admin must NOT delete u_admin"
+    assert req("POST", "/api/v1/iam/users/u_admin/status", {"status": "RESIGNED"}, token=tok_zw)[0] == 403
+    assert req("POST", "/api/v1/iam/users/u_admin/offboard", {}, token=tok_zw)[0] == 403
+    assert req("POST", "/api/v1/iam/users/u_admin/roles", {"roles": ["CONSUMER"]}, token=tok_zw)[0] == 403
+    assert req("DELETE", "/api/v1/iam/roles/PLATFORM_ADMIN/members/u_admin", token=tok_zw)[0] == 403
+    assert req("POST", "/api/v1/iam/users/u_admin/reset-password", {"password": "Hack1234"}, token=tok_zw)[0] == 403
+    assert req("DELETE", "/api/v1/iam/users/u_admin", token=tok_adm)[0] == 403, "Even admin cannot delete itself"
+    # Duplicate account shadowing admin must be rejected with 409
+    assert req("POST", "/api/v1/iam/users", {"name": "FakeAdmin", "master4aId": "admin", "orgId": "00601", "roles": ["CONSUMER"]}, token=tok_adm)[0] == 409
+    # Built-in admin can create and delete a temporary ordinary user cleanly
+    st_cu, r_cu = req("POST", "/api/v1/iam/users", {"name": "E2E临时用户", "master4aId": "e2e_tmp_del_user", "orgId": "00601", "roles": ["CONSUMER"]}, token=tok_adm)
+    assert st_cu == 201
+    tmp_uid = r_cu["user"]["userId"]
+    st_du, _ = req("DELETE", f"/api/v1/iam/users/{tmp_uid}", token=tok_adm)
+    assert st_du == 200
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm)
+    print("PASS: Built-in default super admin (admin) login, highest permissions & deletion/demotion guards verified")
+
+    print("\n=== ALL 17 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":
