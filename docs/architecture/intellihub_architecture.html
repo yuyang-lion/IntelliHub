@@ -375,9 +375,9 @@
       { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/审计/通知域 (8 表)", sub: "BPMN · sys_audit_log · 通知",
         summary: "存储 BPMN 2.0 流程定义与实例、流转轨迹、审批委托、抄送、动态分类、站内通知以及全栈系统操作与安全审计日志表 sys_audit_log。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/SysAuditLog.java"], specs: ["sys_audit_log", "wf_process_def", "wf_process_instance", "sys_notification"] },
-      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.3.0.jar",
-        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.3.0 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
-        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.3.0", "Docker Compose", "39 MySQL Tables"] },
+      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.3.1.jar",
+        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.3.1 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
+        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.3.1", "Docker Compose", "39 MySQL Tables"] },
     ];
 
     const FLOWS = [
@@ -426,7 +426,7 @@
       { id: "ci", label: "🚀 单端口 CI/CD (67+19)", color: "#10b981", steps: [
         { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 108×6 / 599×5、官网 53×6 及后端 42×6 全栈对齐" },
         { from: "ci", to: "cli_exec", text: "2. Maven 执行 67 项 JUnit 5 单测（含 CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/桥接、C10、OIDC PKCE、SSRF、RBAC/SoD）" },
-        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.3.0.jar" },
+        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.3.1.jar" },
         { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（39 张表），19 套件 E2E 全链路回归验收" },
       ] },
     ];
