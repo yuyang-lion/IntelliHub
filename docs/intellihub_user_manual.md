@@ -139,7 +139,7 @@
 - **Skill 连接器管理**：维护 `SKILL.md` 资产包、接入 BPMN 发布审批、SemVer 多版本迭代与真实安装/收藏统计。
 - **模型管理**：配置多供应商大模型（OpenAI 兼容 / DeepSeek / 通义千问等），API Key 经后端 **AES-256 加密落库**，支持一键探测模型列表与连通性测试。
 - **接入客户端管理（v4.3 新增）**：集中维护内置（Cursor / WorkBuddy / Claude Code / Antigravity / Dify）及自定义目标客户端的全局/项目安装目录与 CLI 命令模板，保存后即时同步至 Skill 广场与 CLI 详情页。
-- **CLI 工具管理（v4.3 新增）**：点击 **「+ 新建 CLI」** 弹出 4 态动态联动表单（随来源类型、分发方式、执行模式自动切换专属配置并支持真实制品包上传与外联白名单实时检测）；新建与版本迭代强制走 `WF_GLOBAL_CLI_PUBLISH` BPMN 2.0 审批流；支持 `--help` 自动解析子命令护栏、AES-256 零落盘凭据托管、一键生成配套 Skill 及一键封装为 `CLI_WRAPPER` MCP 服务（真实接入 MCP 网关、在线调测与 AI 实验场）。
+- **CLI 工具管理（v4.3 新增）**：点击 **「+ 新建 CLI」** 弹出 4 态动态联动表单（随来源类型、分发方式、执行模式自动切换专属配置并支持真实制品包上传与外联白名单实时检测）；新建与版本迭代强制走 `WF_GLOBAL_CLI_PUBLISH` BPMN 2.0 审批流；支持 `--help` 自动解析子命令护栏、AES-256 零落盘凭据托管、可插拔真实云端沙箱 `CliSandboxExecutor`（支持通过 `APP_CLI_SANDBOX_MODE=AUTO|SUBPROCESS|DOCKER|SIMULATED` 切换，严禁 `sh -c`、超时强杀并自动对输出中的凭据明文脱敏 `******`）、一键生成配套 Skill 及一键封装为 `CLI_WRAPPER` MCP 服务（真实接入 MCP 网关、在线调测与 AI 实验场）。
 
 ---
 
@@ -204,10 +204,10 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端 63 项 JUnit 5 单元测试（含 CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
+  # 运行后端 67 项 JUnit 5 单元测试（含 CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行 16 套件全栈端到端自动化回归（含生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
+  # 运行 19 套件全栈端到端自动化回归（含 C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

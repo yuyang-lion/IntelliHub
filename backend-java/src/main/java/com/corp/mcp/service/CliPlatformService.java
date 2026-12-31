@@ -46,6 +46,12 @@ public class CliPlatformService {
     private final McpServiceMapper mcpMapper;
     private final CryptoService crypto;
     private final ObjectMapper objectMapper;
+    @Autowired(required = false)
+    private CliSandboxExecutor sandboxExecutor;
+
+    public void setSandboxExecutor(CliSandboxExecutor sandboxExecutor) {
+        this.sandboxExecutor = sandboxExecutor;
+    }
 
     @Autowired(required = false)
     private AssetVersionService assetVersionService;
@@ -348,27 +354,38 @@ public class CliPlatformService {
         return out;
     }
 
-    private DownloadArtifact tryLoadUploadedArtifact(CliAsset cli, String targetVer, String osKey) {
+    private Path resolveUploadedArtifactFile(CliAsset cli, String targetVer, String osKey) {
         try {
+            if (cli == null || targetVer == null || targetVer.isBlank()) return null;
             String safeCode = sanitizePathSegment(cli.getCliCode());
             String safeVer = sanitizePathSegment(targetVer);
             String safeOs = sanitizePathSegment(osKey);
             Path dir = artifactRootDir.resolve(safeCode).resolve(safeVer).resolve(safeOs).normalize();
             if (!dir.startsWith(artifactRootDir) || !Files.isDirectory(dir)) return null;
-            // Prefer filename referenced in installMatrixJson if present
-            Path chosen = null;
             if (cli.getInstallMatrixJson() != null && !cli.getInstallMatrixJson().isBlank()) {
                 Map<String, Object> matrix = objectMapper.readValue(cli.getInstallMatrixJson(), new TypeReference<>() {});
                 if (matrix.get(osKey) instanceof Map<?, ?> em && em.get("uploadedFile") != null) {
                     Path candidate = dir.resolve(sanitizePathSegment(String.valueOf(em.get("uploadedFile")))).normalize();
-                    if (candidate.startsWith(dir) && Files.isRegularFile(candidate)) chosen = candidate;
+                    if (candidate.startsWith(dir) && Files.isRegularFile(candidate)) return candidate;
                 }
             }
-            if (chosen == null) {
-                try (var stream = Files.list(dir)) {
-                    chosen = stream.filter(Files::isRegularFile).findFirst().orElse(null);
-                }
+            try (var stream = Files.list(dir)) {
+                return stream.filter(Files::isRegularFile).findFirst().orElse(null);
             }
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String currentHostOsKey() {
+        String os = System.getProperty("os.name", "linux").toLowerCase(Locale.ROOT);
+        String arch = System.getProperty("os.arch", "x64").toLowerCase(Locale.ROOT);
+        return normalizeOsArch(os, arch);
+    }
+
+    private DownloadArtifact tryLoadUploadedArtifact(CliAsset cli, String targetVer, String osKey) {
+        try {
+            Path chosen = resolveUploadedArtifactFile(cli, targetVer, osKey);
             if (chosen == null) return null;
             byte[] data = Files.readAllBytes(chosen);
             return new DownloadArtifact(chosen.getFileName().toString(), data, sha256Hex(data), targetVer);
@@ -412,6 +429,22 @@ public class CliPlatformService {
                 TARGET="$INSTALL_DIR/$CMD"
                 BACKUP="$TARGET.bak.$$"
                 TMP_FILE="$TARGET.new.$$"
+                HEADER_FILE="$(mktemp)"
+
+                cleanup() { rm -f "$HEADER_FILE" "$TMP_FILE"; }
+                trap cleanup EXIT
+
+                compute_sha256() {
+                  if command -v sha256sum >/dev/null 2>&1; then
+                    sha256sum "$1" | awk '{print $1}'
+                  elif command -v shasum >/dev/null 2>&1; then
+                    shasum -a 256 "$1" | awk '{print $1}'
+                  elif command -v openssl >/dev/null 2>&1; then
+                    openssl dgst -sha256 "$1" | awk '{print $NF}'
+                  else
+                    echo ""
+                  fi
+                }
 
                 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
                 ARCH="$(uname -m)"
@@ -422,29 +455,36 @@ public class CliPlatformService {
                 AUTH_HEADER=()
                 if [[ -n "${IH_PAT:-}" ]]; then AUTH_HEADER=(-H "Authorization: Bearer $IH_PAT"); fi
 
-                HEADER_FILE="$(mktemp)"
-                curl -fsSL -D "$HEADER_FILE" "${AUTH_HEADER[@]}" "$BASE_URL/api/v1/cli/updates/download/$CLI_CODE/$LATEST?os=$OS&arch=$ARCH" -o "$TMP_FILE"
-                EXPECTED_SHA="$(grep -i '^X-IntelliHub-SHA256:' "$HEADER_FILE" | awk '{print $2}' | tr -d '\\r\\n' || true)"
-                rm -f "$HEADER_FILE"
+                curl -fsSL -D "$HEADER_FILE" ${AUTH_HEADER[@]+"${AUTH_HEADER[@]}"} "$BASE_URL/api/v1/cli/updates/download/$CLI_CODE/$LATEST?os=$OS&arch=$ARCH" -o "$TMP_FILE"
+                EXPECTED_SHA="$(grep -i '^X-IntelliHub-SHA256:' "$HEADER_FILE" | tail -n 1 | awk '{print $2}' | tr -d '\\r\\n' || true)"
+
+                if [[ -n "${IH_FORCE_EXPECTED_SHA256:-}" ]]; then
+                  EXPECTED_SHA="$IH_FORCE_EXPECTED_SHA256"
+                fi
 
                 if [[ -n "$EXPECTED_SHA" ]]; then
-                  ACTUAL_SHA="$(shasum -a 256 "$TMP_FILE" | awk '{print $1}')"
-                  if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
-                    echo "[IntelliHub] ERROR: SHA-256 mismatch! Aborting upgrade." >&2
-                    rm -f "$TMP_FILE"
+                  ACTUAL_SHA="$(compute_sha256 "$TMP_FILE")"
+                  if [[ -z "$ACTUAL_SHA" || "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
+                    echo "[IntelliHub] ERROR: SHA-256 mismatch (expected $EXPECTED_SHA, got $ACTUAL_SHA)! Aborting upgrade." >&2
                     exit 1
                   fi
+                  echo "[IntelliHub] ✓ SHA-256 verified ($ACTUAL_SHA)"
                 fi
 
                 chmod +x "$TMP_FILE"
-                [[ -f "$TARGET" ]] && cp "$TARGET" "$BACKUP"
+                if [[ -f "$TARGET" ]]; then cp -p "$TARGET" "$BACKUP"; fi
                 mv "$TMP_FILE" "$TARGET"
                 if ! "$TARGET" --version >/dev/null 2>&1; then
                   echo "[IntelliHub] Smoke test failed, rolling back previous version..." >&2
-                  [[ -f "$BACKUP" ]] && mv "$BACKUP" "$TARGET"
+                  if [[ -f "$BACKUP" ]]; then mv "$BACKUP" "$TARGET"; else rm -f "$TARGET"; fi
                   exit 1
                 fi
                 rm -f "$BACKUP"
+                # Best-effort sync installed version back to P05 My Services
+                if [[ -n "${IH_PAT:-}" ]]; then
+                  curl -fsSL -X POST -H "Authorization: Bearer $IH_PAT" -H "Content-Type: application/json" \
+                    "$BASE_URL/api/v1/cli-installs/$CLI_CODE/mark-upgraded" >/dev/null 2>&1 || true
+                fi
                 echo "[IntelliHub] ✓ Successfully updated $CMD to $LATEST at $TARGET"
                 """.formatted(cli.getCommandName(), cli.getCliCode(), latest, origin);
     }
@@ -456,31 +496,45 @@ public class CliPlatformService {
                 # IntelliHub (智枢) Controlled CLI Launcher (`ih`) — Zero-Disk Credential Injection & Self-Update
                 set -euo pipefail
                 BASE_URL="${IH_BASE_URL:-%s}"
+                if [[ "${1:-}" == "cli" && "${2:-}" == "check" ]]; then
+                  CMD="${3:?Usage: ih cli check <commandName> [currentVersion]}"
+                  CUR="${4:-v0.0.0}"
+                  curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/updates/check?cmd=$CMD&currentVersion=$CUR"
+                  echo ""
+                  exit 0
+                fi
                 if [[ "${1:-}" == "cli" && "${2:-}" == "upgrade" ]]; then
                   CMD="${3:?Usage: ih cli upgrade <commandName>}"
-                  curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/updates/script/$CMD" | bash
+                  curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/updates/script/$CMD" | IH_BASE_URL="$BASE_URL" IH_PAT="$IH_PAT" IH_CLI_BIN_DIR="${IH_CLI_BIN_DIR:-$HOME/.intellihub/bin}" bash
                   exit 0
                 fi
                 if [[ "${1:-}" == "cli" && "${2:-}" == "install" ]]; then
                   SPEC="${3:?Usage: ih cli install <commandName>[@version]}"
                   CMD="${SPEC%%@*}"
-                  curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/updates/script/$CMD" | bash
+                  curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/updates/script/$CMD" | IH_BASE_URL="$BASE_URL" IH_PAT="$IH_PAT" IH_CLI_BIN_DIR="${IH_CLI_BIN_DIR:-$HOME/.intellihub/bin}" bash
                   exit 0
                 fi
                 if [[ "${1:-}" == "run" ]]; then
                   shift
                   CMD="${1:?Usage: ih run <commandName> <subcommand> [args...]}"
                   shift
+                  SUB="${1:-}"
+                  shift || true
+                  ARGS_JSON="[]"
+                  if command -v python3 >/dev/null 2>&1; then
+                    ARGS_JSON="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@")"
+                  fi
                   echo "[ih] Requesting zero-disk execution ticket from $BASE_URL for $CMD..."
                   curl -fsSL -X POST -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" -H "Content-Type: application/json" \
-                    -d "{\\"commandName\\":\\"$CMD\\",\\"subcommand\\":\\"${1:-}\\",\\"args\\":[]}" \
+                    -d "{\\"commandName\\":\\"$CMD\\",\\"subcommand\\":\\"$SUB\\",\\"args\\":$ARGS_JSON}" \
                     "$BASE_URL/api/v1/cli/exec-ticket"
                   echo ""
                   exit 0
                 fi
                 echo "IntelliHub Controlled CLI Launcher (ih) — Usage:"
-                echo "  ih cli install <cmd>[@ver]   Install BPMN-approved CLI"
-                echo "  ih cli upgrade <cmd>         Upgrade local CLI to latest approved version"
+                echo "  ih cli check <cmd> [ver]     Check latest BPMN-approved version & recall policy"
+                echo "  ih cli install <cmd>[@ver]   Install BPMN-approved CLI with SHA-256 verification"
+                echo "  ih cli upgrade <cmd>         Upgrade local CLI with backup & automatic rollback"
                 echo "  ih run <cmd> <subcmd> [args] Execute with zero-disk credential injection"
                 """.formatted(origin);
     }
@@ -653,15 +707,70 @@ public class CliPlatformService {
         }
 
         long t0 = System.currentTimeMillis();
-        // Isolated parameter-array execution output (never invokes sh -c; zero secret leakage)
+        // Decrypt short-lived credentials for memory-only injection (never written to disk)
+        Map<String, String> injectedEnv = new LinkedHashMap<>();
+        for (CliCredentialBinding b : listCredentials(cli.getCliCode())) {
+            if ("USER_PAT_OBO".equalsIgnoreCase(b.getCredSource())) {
+                injectedEnv.put(b.getEnvVarName(), "obo_" + userId + "_" + traceId);
+            } else if (b.getSecretEnc() != null && !b.getSecretEnc().isBlank()) {
+                String val = crypto != null ? crypto.decryptSecret(b.getSecretEnc()) : b.getSecretEnc();
+                injectedEnv.put(b.getEnvVarName(), val);
+            }
+        }
+
+        // Try real pluggable sandbox executor (DOCKER or SUBPROCESS for real uploaded/allowlisted binary)
+        if (sandboxExecutor != null) {
+            Path uploadedBin = resolveUploadedArtifactFile(cli, cli.getActiveVersion(), currentHostOsKey());
+            Map<String, Object> sandboxCfg = extractSandboxConfig(cli);
+            CliSandboxExecutor.ExecutionResult realExec = sandboxExecutor.execute(
+                    cli, uploadedBin, subcommand, args, injectedEnv, sandboxCfg);
+            if (realExec != null) {
+                boolean success = realExec.exitCode() == 0 && !realExec.timedOut();
+                String decisionFinal = success ? pd.decisionCode() : (realExec.timedOut() ? "TIMEOUT" : "EXEC_ERROR");
+                recordExecAudit(traceId, cli, subcommand, mode, userId, userName, clientHost,
+                        cli.getActiveVersion(), maskedArgs, decisionFinal, "", realExec.exitCode(), realExec.latencyMs(),
+                        realExec.stdout().length() > 800 ? realExec.stdout().substring(0, 800) : realExec.stdout());
+
+                Map<String, Object> realPayload = new LinkedHashMap<>();
+                realPayload.put("command", cli.getCommandName());
+                realPayload.put("version", cli.getActiveVersion());
+                realPayload.put("subcommand", subcommand);
+                realPayload.put("args", args != null ? args : List.of());
+                realPayload.put("execMode", mode);
+                realPayload.put("executorMode", realExec.executorMode());
+                realPayload.put("sandboxIsolation", realExec.executorMode() + " (ProcessBuilder-ArgArray · Env-Isolated · Secret-Redacted)");
+                realPayload.put("injectedEnvCount", injectedEnv.size());
+                realPayload.put("exitCode", realExec.exitCode());
+                realPayload.put("timedOut", realExec.timedOut());
+                realPayload.put("stdout", realExec.stdout());
+
+                Map<String, Object> res = new LinkedHashMap<>();
+                res.put("ok", success);
+                res.put("executorMode", realExec.executorMode());
+                res.put("traceId", traceId);
+                res.put("decision", decisionFinal);
+                res.put("exitCode", realExec.exitCode());
+                res.put("timedOut", realExec.timedOut());
+                res.put("latencyMs", realExec.latencyMs());
+                res.put("stdout", realExec.stdout());
+                res.put("result", realPayload);
+                res.put("message", success
+                        ? ("真实云端沙箱(" + realExec.executorMode() + ")执行成功（TraceID: " + traceId + "）")
+                        : ("真实云端沙箱(" + realExec.executorMode() + ")返回退出码 " + realExec.exitCode() + "（TraceID: " + traceId + "）"));
+                return res;
+            }
+        }
+
+        // Graceful fallback: isolated parameter-array simulated output (when no binary/Docker runtime is configured)
         Map<String, Object> simulatedResult = new LinkedHashMap<>();
         simulatedResult.put("command", cli.getCommandName());
         simulatedResult.put("version", cli.getActiveVersion());
         simulatedResult.put("subcommand", subcommand);
         simulatedResult.put("args", args != null ? args : List.of());
         simulatedResult.put("execMode", mode);
+        simulatedResult.put("executorMode", "SIMULATED");
         simulatedResult.put("sandboxIsolation", "ProcessBuilder-ArgArray (No-Shell) · Secret-Redacted");
-        simulatedResult.put("injectedEnvCount", listCredentials(cli.getCliCode()).size());
+        simulatedResult.put("injectedEnvCount", injectedEnv.size());
         simulatedResult.put("operator", userName);
         simulatedResult.put("status", "OK");
         simulatedResult.put("data", Map.of(
@@ -683,6 +792,7 @@ public class CliPlatformService {
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("ok", true);
+        res.put("executorMode", "SIMULATED");
         res.put("traceId", traceId);
         res.put("decision", pd.decisionCode());
         res.put("exitCode", 0);
@@ -691,6 +801,19 @@ public class CliPlatformService {
         res.put("result", simulatedResult);
         res.put("message", "云端安全沙箱执行成功（TraceID: " + traceId + "）");
         return res;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> extractSandboxConfig(CliAsset cli) {
+        try {
+            if (cli != null && cli.getInstallMatrixJson() != null && !cli.getInstallMatrixJson().isBlank()) {
+                Map<String, Object> matrix = objectMapper.readValue(cli.getInstallMatrixJson(), new TypeReference<>() {});
+                if (matrix.get("sandboxConfig") instanceof Map<?, ?> sc) {
+                    return (Map<String, Object>) sc;
+                }
+            }
+        } catch (Exception ignored) {}
+        return Map.of();
     }
 
     /**

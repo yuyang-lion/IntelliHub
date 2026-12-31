@@ -25,16 +25,16 @@
 
 ## 主な機能（v4.3）
 
-- **エンタープライズ CLI 管理プラットフォーム（v4.3 新機能）**：自社開発・商用ベンダー・OSS の CLI を統合管理。4 態動的フォーム（ソース種別 × 配布方式 × 実行モード + 実バイナリアップロード・SHA-256 検証）、**BPMN 2.0 必須承認**、マルチバージョン切替・ロールバック・リコール、ローカル旧版向け **プラットフォーム更新サービス**（`Bearer ih_pat_*` 認証）を提供。ローカル `ih` ゼロディスク認証注入＋クラウドサンドボックス二層実行、4 段階サブコマンド制御、**CLI→Skill 生成 & CLI→MCP 変換（`CLI_WRAPPER` ゲートウェイ実連携）**、`OutboundUrlGuard` 検証を標準装備。
+- **エンタープライズ CLI 管理プラットフォーム（v4.3 新機能）**：自社開発・商用ベンダー・OSS の CLI を統合管理。4 態動的フォーム（ソース種別 × 配布方式 × 実行モード + 実バイナリアップロード・SHA-256 検証）、**BPMN 2.0 必須承認**、マルチバージョン切替・ロールバック・リコール、ローカル旧版向け **プラットフォーム更新サービス**（`Bearer ih_pat_*` 認証）を提供。ローカル `ih` ゼロディスク認証注入＋プラグイン式実サンドボックス `CliSandboxExecutor`（`AUTO | SUBPROCESS | DOCKER`・出力マスク対応）、4 段階サブコマンド制御、**CLI→Skill 生成 & CLI→MCP 変換（`CLI_WRAPPER` ゲートウェイ実連携）**、`OutboundUrlGuard` 検証を標準装備。
 - **ターゲットクライアント管理（v4.3 新機能）**：`Cursor` / `WorkBuddy` / `Claude Code` / `Antigravity` / `Dify` およびカスタムクライアントのディレクトリ・テンプレートを一元管理し、Skill・CLI 広場へ即時連携。
 - **ゼロトラスト MCP ゲートウェイ & OIDC PKCE SSO**：Streamable HTTP / SSE・JSON-RPC 2.0、アプリ API Key（`app_live_*`）＋個人 PAT（`ih_pat_*`）、標準 OIDC PKCE (S256) + JWKS RS256、DB 共有アカウントロック（HTTP 423）、マルチタブ 401 同期回収を実装。
-- **SSRF 外部接続防御・API ノーコード MCP 化・4 タブ監査**：`OutboundUrlGuard` による 4 つの必須ベースライン（API プロキシ＆CLI 配布元を同時保護）、動的 RBAC、全テーブル共通ページネーション・列固定、4 タブ監査ログ（MCP / CLI / 操作 Diff / セキュリティ）、**63 単体テスト + 全链路 E2E + 6 言語ゲート** 検証済み。
+- **SSRF 外部接続防御・API ノーコード MCP 化・4 タブ監査**：`OutboundUrlGuard` による 4 つの必須ベースライン（API プロキシ＆CLI 配布元を同時保護）、動的 RBAC、全テーブル共通ページネーション・列固定、4 タブ監査ログ（MCP / CLI / 操作 Diff / セキュリティ）、**67 単体テスト + 19 E2E + 6 言語ゲート（599×5）** 検証済み。
 
 ## クイックスタート
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.3 Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.3 Architecture" width="100%" />
   </a>
 </p>
 

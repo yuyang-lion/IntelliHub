@@ -25,16 +25,16 @@
 
 ## Kernfunktionen (v4.3)
 
-- **Enterprise CLI-Management-Plattform (Neu in v4.3)**: Einheitliche Governance für interne, kommerzielle und Open-Source-CLIs mit **4-Zustands-Dynamikformular** (Herkunft × Distribution × Ausführungsmodus + echter Binary-Upload & SHA-256), **zwingender BPMN-2.0-Freigabe**, Multi-Version-Switch/Rollback/Recall und **Plattform-Update-Service** (`Bearer ih_pat_*`). Kombiniert lokale `ih`-Zero-Disk-Credential-Injektion mit Cloud-Sandbox, 4-stufigen Subcommand-Guardrails, **1-Klick CLI→Skill & CLI→MCP (`CLI_WRAPPER` Gateway-Bridge)** sowie `OutboundUrlGuard`-Prüfung.
+- **Enterprise CLI-Management-Plattform (Neu in v4.3)**: Einheitliche Governance für interne, kommerzielle und Open-Source-CLIs mit **4-Zustands-Dynamikformular** (Herkunft × Distribution × Ausführungsmodus + echter Binary-Upload & SHA-256), **zwingender BPMN-2.0-Freigabe**, Multi-Version-Switch/Rollback/Recall und **Plattform-Update-Service** (`Bearer ih_pat_*`). Kombiniert lokale `ih`-Zero-Disk-Credential-Injektion mit steckbarer Cloud-Sandbox `CliSandboxExecutor` (`AUTO | SUBPROCESS | DOCKER`, Secret-Maskierung), 4-stufigen Subcommand-Guardrails, **1-Klick CLI→Skill & CLI→MCP (`CLI_WRAPPER` Gateway-Bridge)** sowie `OutboundUrlGuard`-Prüfung.
 - **Konfigurierbare Ziel-Clients (Neu in v4.3)**: Zentrale Pflege von `Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify` und eigenen Clients inkl. Verzeichnis- & Befehls-Templates mit Live-Sync zum Skill- & CLI-Marktplatz.
 - **Zero-Trust MCP-Gateway & OIDC PKCE SSO**: Streamable HTTP / SSE & JSON-RPC 2.0, App-API-Keys (`app_live_*`) + PATs (`ih_pat_*`), Standard-OIDC PKCE (S256) + JWKS RS256, DB-gestützte Sperre (HTTP 423) und Multi-Tab-401-Sync.
-- **SSRF-Egress-Schutz, No-Code API-zu-MCP & 4-Tab-Audit**: `OutboundUrlGuard` (schützt API-Proxys & CLI-Quellen), dynamisches RBAC, globale Tabellen-Pagination/Spalten-Pinning, 4-Tab-Audit (MCP / CLI / Admin-Diff / Sicherheit) und **63 JUnit-5-Tests + E2E + 6-Sprachen-Gate**.
+- **SSRF-Egress-Schutz, No-Code API-zu-MCP & 4-Tab-Audit**: `OutboundUrlGuard` (schützt API-Proxys & CLI-Quellen), dynamisches RBAC, globale Tabellen-Pagination/Spalten-Pinning, 4-Tab-Audit (MCP / CLI / Admin-Diff / Sicherheit) und **67 JUnit-5-Tests + 19 E2E + 6-Sprachen-Gate (599×5)**.
 
 ## Schnellstart
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.3 Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.3 Architecture" width="100%" />
   </a>
 </p>
 

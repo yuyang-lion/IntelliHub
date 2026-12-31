@@ -25,20 +25,20 @@
 
 ## 核心亮点（v4.3）
 
-- **企业级 CLI 管理平台（v4.3 重磅新增）**：统一纳管 **企业自研 + 商业厂商 + 外部开源** 混合来源 CLI；支持 **「+ 新建 CLI」4 态动态联动表单**（来源类型 × 分发方式 × 执行模式联动 + 真实二进制制品包上传与 SHA-256 校验）、**强制 BPMN 2.0 审批后方可使用**（`WF_GLOBAL_CLI_PUBLISH`）、统一多版本切流/回滚/漏洞召回与 **平台更新服务**（本地老版本经 `Bearer ih_pat_*` 一键检测更新与 SHA-256 签名下载）；落地 **本地受控启动器 `ih` 零落盘凭据注入 + 云端安全沙箱** 双模执行、4 级子命令护栏与 Shell 防注入，并支持 **CLI 一键生成配套 Skill** 与 **CLI 一键封装 MCP（`CLI_WRAPPER` 真实网关/实验场/调测桥接）**；所有外部下载/私服源强制接入 `OutboundUrlGuard` 外联白名单拦截，全链路写入「监控与全链路审计 · CLI 审计」Tab。
+- **企业级 CLI 管理平台（v4.3 重磅新增）**：统一纳管 **企业自研 + 商业厂商 + 外部开源** 混合来源 CLI；支持 **「+ 新建 CLI」4 态动态联动表单**（来源类型 × 分发方式 × 执行模式联动 + 真实二进制制品包上传与 SHA-256 校验）、**强制 BPMN 2.0 审批后方可使用**（`WF_GLOBAL_CLI_PUBLISH`）、统一多版本切流/回滚/漏洞召回与 **平台更新服务**（本地老版本经 `Bearer ih_pat_*` 一键检测更新与 SHA-256 签名下载，兼容 macOS/Linux Bash 3.2+ 与含空格路径）；落地 **本地受控启动器 `ih` 零落盘凭据注入 + 可插拔真实云端沙箱 `CliSandboxExecutor`（`AUTO | SUBPROCESS | DOCKER`，零 `sh -c`、超时强杀、输出脱敏 `******`）** 双模执行、4 级子命令护栏，并支持 **CLI 一键生成配套 Skill** 与 **CLI 一键封装 MCP（`CLI_WRAPPER` 真实网关/实验场/调测桥接）**；所有外部下载/私服源强制接入 `OutboundUrlGuard` 外联白名单拦截，全链路写入「监控与全链路审计 · CLI 审计」Tab。
 - **可自定义「接入客户端管理」（v4.3 新增）**：统一维护 `Cursor`、`WorkBuddy`、`Claude Code`、`Antigravity`、`Dify` 及管理员自定义目标客户端，配置全局/项目安装目录与命令模板并实时联动 Skill 广场与 CLI 详情页一键接入；同步优化 MCP Streamable HTTP 协议 `capabilities` 握手兼容性。
 - **零信任 MCP 网关 & 分层凭证体系**：原生支持 Streamable HTTP / SSE 与 JSON-RPC 2.0，提供企业应用 API Key（`app_live_*`）+ 个人访问令牌 PAT（`ih_pat_*`）双活策略、24h 密钥平滑轮换，全栈强锁仅 `PUBLISHED && LISTED` 资产可曝光与调用。
 - **企业级 OIDC PKCE 单点登录 & 生产鉴权加固**：完整实现标准 **OIDC Authorization Code + PKCE (S256) + JWKS RS256 验签**、属性映射（`attrMapping`）与首次登录自动开户（`ssoAutoProvision`）；生产模式（`APP_DEMO_MODE=false`）默认阻断模拟登录，落地 **内置超管防误删保护**、**DB 级多副本共享失败锁定（HTTP 423）**、动态会话时长、PBKDF2 密码迁移与多标签页 401 同步回收。
 - **网络与外联安全（SSRF 防护） & 存量 API 零代码封装**：内置 `OutboundUrlGuard` 4 项不可绕过 SSRF 安全底线，同步守护 **存量 API 封装代理** 与 **CLI 外部下载/私服源**；支持「默认安全 / 仅限名单内地址」「直接拦截 / 灰度试跑」、平台域名证书管理及 BPMN 审批网络开通申请单；MCP、Skill 与 CLI 共享统一多版本工作台。
-- **动态 RBAC 权限、全站表格交互 & 6 语言门禁**：数据库驱动动态菜单树（`iam_permission_menu`）并全栈打通 `dataScope` 隔离；全站列表统一分页、列锁定与列宽拖拽；4-Tab 防篡改审计中心（MCP / CLI / 管理操作 Before-After Diff / 安全拦截）；CI 覆盖 **63 项 JUnit 5 单元测试**、全链路 E2E 与全栈 6 语言门禁。
+- **动态 RBAC 权限、全站表格交互 & 6 语言门禁**：数据库驱动动态菜单树（`iam_permission_menu`）并全栈打通 `dataScope` 隔离；全站列表统一分页、列锁定与列宽拖拽；4-Tab 防篡改审计中心（MCP / CLI / 管理操作 Before-After Diff / 安全拦截）；CI 覆盖 **67 项 JUnit 5 单元测试**、**19 套件全链路 E2E** 与全栈 6 语言门禁（`599×5` 全量控件词典）。
 
 ## 全栈系统架构图
 
-> 💡 **在线动态交互架构图**：支持点击 27 个真实源码节点查看路由/表结构，并支持 6 条核心链路动画演示 → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
+> 💡 **在线动态交互架构图**：支持点击 **31 个真实源码节点**查看路由/表结构、实时关键词筛选，并支持 **7 条核心链路动画演示** → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub 智枢 v4.3 全栈系统架构图" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub 智枢 v4.3 全栈系统架构图" width="100%" />
   </a>
 </p>
 
@@ -47,7 +47,7 @@
 | 文档 / 资产 | 说明 | 入口 |
 | :--- | :--- | :--- |
 | **官方网站（6 国语言）** | GitHub Pages 托管产品官网 | <https://yuyang-lion.github.io/IntelliHub/> |
-| **动态交互架构图** | 27 节点源码/表结构探查 + 6 条核心链路单步动画（39 张 MySQL 表） | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [矢量图](./docs/assets/architecture.svg) |
+| **动态交互架构图** | 31 节点源码/表结构探查 + 7 条核心链路单步动画（39 张 MySQL 表） | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [矢量图](./docs/assets/architecture.svg) |
 | **产品使用手册** | 门户/管控全功能操作、CLI 管理平台、OIDC PKCE 接入与运维排障 | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## 快速启动

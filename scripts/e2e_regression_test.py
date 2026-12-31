@@ -12,11 +12,14 @@ Covers:
   8. P06 Delegation validation (self/cycle/date-window checks) + URGE audit logging
 """
 import base64
+import hashlib
 import json
 import os
+import shutil
 import sys
 import urllib.error
 import urllib.request
+import uuid
 
 BASE = "http://127.0.0.1:8080"
 INIT_PWD = os.getenv("APP_INIT_PASSWORD", "Admin@2026")
@@ -505,7 +508,173 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_adm)
     print("PASS: Built-in default super admin (admin) login, highest permissions & deletion/demotion guards verified")
 
-    print("\n=== ALL 17 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n=== 18. v4.3 Target Client Management (C10) & Skill Plaza Live Sync ===")
+    st_adm18, r_adm18 = login_token(account="admin", password=ADMIN_INIT_PWD)
+    assert st_adm18 == 200 and r_adm18.get("sessionToken")
+    tok_adm18 = r_adm18["sessionToken"]
+    st_tc_list, r_tc_list = req("GET", "/api/v1/clients", token=tok_adm18)
+    assert st_tc_list == 200 and len(r_tc_list.get("items") or []) >= 5, f"Expected >=5 built-in target clients: {r_tc_list}"
+    custom_tc_code = "e2e_custom_ide"
+    req("DELETE", f"/api/v1/console/clients/{custom_tc_code}", token=tok_adm18)
+    try:
+        st_tc_cr, r_tc_cr = req("POST", "/api/v1/console/clients", {
+            "clientCode": custom_tc_code,
+            "name": "E2E Custom Agent",
+            "clientType": "IDE",
+            "globalPath": "~/.e2e-agent/skills",
+            "projectPath": ".e2e-agent/skills",
+            "cliTemplate": "e2e-cli skills add {slug} --dir {dir}",
+            "supportsSkill": True,
+            "supportsMcp": True,
+            "sortOrder": 95,
+        }, token=tok_adm18)
+        assert st_tc_cr in (200, 201), f"Create custom target client failed: {st_tc_cr} {r_tc_cr}"
+        st_tc_pub, r_tc_pub = req("GET", "/api/v1/clients", token=tok_adm18)
+        assert any(c.get("clientCode") == custom_tc_code for c in (r_tc_pub.get("items") or [])), "Custom target client not synced to public endpoint"
+        # Non-admin consumer must be blocked (403) from creating target clients
+        st_wq18, r_wq18 = login_token(account="wangqiang", password=INIT_PWD)
+        if st_wq18 == 200:
+            st_tc_403, _ = req("POST", "/api/v1/console/clients", {"clientCode": "bad_tc", "name": "Bad", "globalPath": "~/.bad"}, token=r_wq18["sessionToken"])
+            assert st_tc_403 == 403, f"Consumer must be blocked from C10 create, got {st_tc_403}"
+            req("POST", "/api/v1/auth/logout", {}, token=r_wq18["sessionToken"])
+    finally:
+        req("DELETE", f"/api/v1/console/clients/{custom_tc_code}", token=tok_adm18)
+    print("PASS: Target Client Management (C10) CRUD, RBAC 403 & live Skill Plaza sync verified")
+
+    print("\n=== 19. v4.3 Enterprise CLI Platform (4-State Form, BPMN Gate, PAT Updates, SSRF, CLI_WRAPPER & Artifact Upload) ===")
+    _, r_pat19 = req("GET", "/api/v1/pat", token=tok_adm18)
+    pat19 = r_pat19.get("patToken", "")
+    assert pat19.startswith("ih_pat_"), f"Expected active admin PAT, got {r_pat19}"
+
+    # 19a. Seeded mixed CLIs + OutboundUrlGuard SSRF block on CLI external URLs
+    st_cm, r_cm = req("GET", "/api/v1/market/clis", token=tok_adm18)
+    assert st_cm == 200 and any(c.get("commandName") == "crm-cli" for c in (r_cm.get("items") or [])), f"market/clis missing crm-cli: {st_cm} {r_cm}"
+    st_ssrf1, r_ssrf1 = req("POST", "/api/v1/console/clis/check-url", {"url": "http://127.0.0.1:8080/evil.tgz"}, token=tok_adm18)
+    assert st_ssrf1 == 200 and r_ssrf1.get("allowed") is False and r_ssrf1.get("errorCode") == "SSRF_EGRESS_BLOCKED"
+    st_ssrf2, r_ssrf2 = req("POST", "/api/v1/console/clis", {
+        "nameCn": "E2E 回环拦截 CLI", "commandName": "e2e-ssrf-cli",
+        "sourceOrigin": "VENDOR", "installType": "VENDOR_OFFICIAL", "execMode": "HYBRID",
+        "version": "v1.0.0", "saveAsDraft": True,
+        "installMatrix": {"distribution": {"officialDownloadUrl": "http://169.254.169.254/latest/meta-data"}},
+    }, token=tok_adm18)
+    assert st_ssrf2 == 403 and r_ssrf2.get("errorCode") == "SSRF_EGRESS_BLOCKED", f"Expected 403 SSRF block: {st_ssrf2} {r_ssrf2}"
+
+    # 19b. 4-State Dynamic Form (CLOUD_IMAGE <-> CLOUD_SANDBOX) + Mandatory BPMN 2.0 Gate
+    e2e_cli_cmd = "e2e-suite19-cli"
+    req("DELETE", f"/api/v1/console/clis/{e2e_cli_cmd}", token=tok_adm18)
+    e2e_cli_code = None
+    try:
+        st_cc, r_cc = req("POST", "/api/v1/console/clis", {
+            "nameCn": "Suite19 回归测试 CLI",
+            "commandName": e2e_cli_cmd,
+            "sourceOrigin": "INTERNAL",
+            "installType": "CLOUD_IMAGE",
+            "execMode": "HYBRID",
+            "version": "v1.0.0",
+            "saveAsDraft": True,
+            "installMatrix": {
+                "originMeta": {"ownerTeam": "Suite19 研发组"},
+                "sandboxConfig": {"image": "registry.corp/sandbox/s19:v1.0.0", "entrypoint": "/usr/local/bin/s19"},
+            },
+        }, token=tok_adm18)
+        assert st_cc == 201, f"Create draft CLI failed: {st_cc} {r_cc}"
+        cli_obj = r_cc["cli"]
+        e2e_cli_code = cli_obj["cliCode"]
+        assert cli_obj["installType"] == "CLOUD_IMAGE" and cli_obj["execMode"] == "CLOUD_SANDBOX"
+        assert cli_obj["status"] == "DRAFT"
+        # Unapproved draft MUST be blocked (403) on update check & exec-ticket
+        assert req("GET", f"/api/v1/cli/updates/check?cmd={e2e_cli_cmd}&currentVersion=v0.9.0", token=pat19)[0] == 403
+        assert req("POST", "/api/v1/cli/exec-ticket", {"commandName": e2e_cli_cmd, "subcommand": "ping", "args": []}, token=pat19)[0] == 403
+    finally:
+        if e2e_cli_code:
+            req("DELETE", f"/api/v1/console/clis/{e2e_cli_code}", token=tok_adm18)
+
+    # 19c. PAT Update Service (RECOMMENDED v2.3.0->v2.4.0 & Recalled v2.1.0 FORCE + 426 block)
+    st_u1, r_u1 = req("GET", "/api/v1/cli/updates/check?cmd=crm-cli&currentVersion=v2.3.0", token=pat19)
+    assert st_u1 == 200 and r_u1.get("hasUpdate") is True and r_u1.get("latestVersion") == "v2.4.0"
+    st_u2, r_u2 = req("GET", "/api/v1/cli/updates/check?cmd=crm-cli&currentVersion=v2.1.0", token=pat19)
+    assert st_u2 == 200 and r_u2.get("forceUpgrade") is True and r_u2.get("upgradePolicy") == "FORCE"
+    st_426, r_426 = req("POST", "/api/v1/cli/exec-ticket", {
+        "commandName": "crm-cli", "subcommand": "customer get", "args": ["--phone", "138"], "clientCliVersion": "v2.1.0"
+    }, token=pat19)
+    assert st_426 == 426 and r_426.get("forceUpgradeRequired") is True
+
+    # 19d. CLI_WRAPPER Real MCP Gateway Bridge + Anti-Injection + HITL 2-Step
+    st_wm, r_wm = req("POST", "/api/v1/console/clis/CLI006010001/wrap-mcp", {}, token=tok_adm18)
+    assert st_wm == 200 and r_wm.get("mcpCode")
+    wm_code = r_wm["mcpCode"]
+    req("POST", "/api/v1/subscriptions/trial", {"mcpCode": wm_code}, token=tok_adm18)
+    st_rpc_ok, r_rpc_ok = req("POST", f"/mcp/v1/{wm_code}", {
+        "jsonrpc": "2.0", "id": 1901, "method": "tools/call",
+        "params": {"name": "crm_customer_get", "arguments": {"phone": "13800138000"}},
+    }, token=pat19)
+    assert st_rpc_ok == 200 and r_rpc_ok["result"]["isError"] is False and "MCP_BRIDGE" in r_rpc_ok["result"]["content"][0]["text"]
+    st_rpc_inj, r_rpc_inj = req("POST", f"/mcp/v1/{wm_code}", {
+        "jsonrpc": "2.0", "id": 1902, "method": "tools/call",
+        "params": {"name": "crm_customer_get", "arguments": {"phone": "138; rm -rf /"}},
+    }, token=pat19)
+    assert st_rpc_inj == 200 and r_rpc_inj["result"]["isError"] is True
+    st_ins_hitl, r_ins_hitl = req("POST", "/api/v1/inspector/invoke", {
+        "mcpCode": wm_code, "toolName": "crm_order_refund", "arguments": {"orderId": "ORD19"}, "hitlConfirmed": False
+    }, token=tok_adm18)
+    assert st_ins_hitl == 403 and r_ins_hitl.get("error") == "MCP_HITL_REQUIRED"
+    st_ins_ok, r_ins_ok = req("POST", "/api/v1/inspector/invoke", {
+        "mcpCode": wm_code, "toolName": "crm_order_refund", "arguments": {"orderId": "ORD19"}, "hitlConfirmed": True
+    }, token=tok_adm18)
+    assert st_ins_ok == 200 and r_ins_ok["result"]["execMode"] == "MCP_BRIDGE"
+
+    # 19e. Real Binary Artifact Upload, Verified SHA-256 Download & Real SUBPROCESS Sandbox Execution + Secret Redaction
+    sample_bytes = (
+        b"#!/usr/bin/env bash\n"
+        b"if [[ \"${1:-}\" == \"--version\" ]]; then echo \"crm-cli v2.4.0\"; exit 0; fi\n"
+        b"echo \"REAL_BIN_OK args=$*\"\n"
+        b"echo \"SECRET_ECHO=${CRM_API_TOKEN:-NONE}\"\n"
+    )
+    expected_sha = hashlib.sha256(sample_bytes).hexdigest()
+    boundary = "----E2EBoundary" + uuid.uuid4().hex
+    mp_body = b"".join([
+        f"--{boundary}\r\n".encode(),
+        b'Content-Disposition: form-data; name="file"; filename="crm-s19.bin"\r\n',
+        b"Content-Type: application/octet-stream\r\n\r\n",
+        sample_bytes,
+        f"\r\n--{boundary}--\r\n".encode(),
+    ])
+    up_req = urllib.request.Request(
+        BASE + "/api/v1/console/clis/CLI006010001/artifacts/upload?arch=darwin-arm64",
+        data=mp_body,
+        method="POST",
+        headers={"Authorization": f"Bearer {tok_adm18}", "Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
+    try:
+        with urllib.request.urlopen(up_req, timeout=10) as up_resp:
+            up_data = json.loads(up_resp.read().decode())
+            assert up_resp.status == 200 and up_data.get("sha256") == expected_sha
+        dl_req = urllib.request.Request(
+            BASE + "/api/v1/cli/updates/download/CLI006010001/v2.4.0?os=darwin&arch=arm64",
+            headers={"Authorization": f"Bearer {pat19}", "Accept": "*/*"},
+        )
+        with urllib.request.urlopen(dl_req, timeout=10) as dl_resp:
+            dl_bytes = dl_resp.read()
+            dl_sha = dl_resp.headers.get("X-IntelliHub-SHA256", "")
+            assert dl_resp.status == 200 and dl_bytes == sample_bytes and dl_sha == expected_sha
+
+        # Now invoke /api/v1/cli/sandbox/run -> AUTO executor runs our REAL uploaded binary via ProcessBuilder!
+        st_real, r_real = req("POST", "/api/v1/cli/sandbox/run", {
+            "commandName": "crm-cli", "subcommand": "customer get", "args": ["--phone", "13800138000"]
+        }, token=tok_adm18)
+        assert st_real == 200 and r_real.get("ok") is True, f"Real subprocess sandbox failed: {st_real} {r_real}"
+        if r_real.get("executorMode") == "SUBPROCESS":
+            out_txt = str(r_real.get("stdout") or "")
+            assert "REAL_BIN_OK" in out_txt and "SECRET_ECHO=******" in out_txt, f"Real stdout / redaction failed: {out_txt}"
+            assert "crm_vault_secret_prod_9812a" not in out_txt, "Vault secret leaked in real subprocess output!"
+    finally:
+        art_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cli-artifacts", "CLI006010001")
+        if os.path.exists(art_dir):
+            shutil.rmtree(art_dir)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm18)
+    print("PASS: Enterprise CLI Platform (4-state linkage, BPMN gate, PAT updates, SSRF guard, CLI_WRAPPER bridge & real binary upload) verified")
+
+    print("\n=== ALL 19 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

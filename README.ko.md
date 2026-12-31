@@ -25,16 +25,16 @@
 
 ## 핵심 기능 (v4.3)
 
-- **엔터프라이즈 CLI 관리 플랫폼 (v4.3 신규)**: 자체 개발·상용 벤더·오픈소스 CLI를 통합 거버넌스합니다. 4-상태 동적 생성 폼(출처 × 배포 방식 × 실행 모드 + 실제 바이너리 업로드 및 SHA-256 검증), **BPMN 2.0 필수 승인**, 멀티버전 전환/롤백/리콜, 로컬 구버전용 **플랫폼 업데이트 서비스**(`Bearer ih_pat_*`), 로컬 `ih` 제로 디스크 자격 증명 주입 + 클라우드 샌드박스 이중 실행, **CLI→Skill / CLI→MCP(`CLI_WRAPPER` 실제 게이트웨이 브리지)** 및 `OutboundUrlGuard` 아웃바운드 검증을 지원합니다.
+- **엔터프라이즈 CLI 관리 플랫폼 (v4.3 신규)**: 자체 개발·상용 벤더·오픈소스 CLI를 통합 거버넌스합니다. 4-상태 동적 생성 폼(출처 × 배포 방식 × 실행 모드 + 실제 바이너리 업로드 및 SHA-256 검증), **BPMN 2.0 필수 승인**, 멀티버전 전환/롤백/리콜, 로컬 구버전용 **플랫폼 업데이트 서비스**(`Bearer ih_pat_*`), 로컬 `ih` 제로 디스크 자격 증명 주입 + 플러그형 실제 클라우드 샌드박스 `CliSandboxExecutor`(`AUTO | SUBPROCESS | DOCKER`, 출력 마스킹), **CLI→Skill / CLI→MCP(`CLI_WRAPPER` 실제 게이트웨이 브리지)** 및 `OutboundUrlGuard` 아웃바운드 검증을 지원합니다.
 - **대상 클라이언트 관리 (v4.3 신규)**: `Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify` 및 관리자 정의 클라이언트의 설치 경로·명령 템플릿을 중앙 관리하고 Skill/CLI 광장에 실시간 연동합니다.
 - **제로 트러스트 MCP 게이트웨이 & OIDC PKCE SSO**: Streamable HTTP / SSE · JSON-RPC 2.0, 앱 API Key(`app_live_*`) + 개인 PAT(`ih_pat_*`), 표준 OIDC PKCE (S256) + JWKS RS256, DB 기반 잠금(HTTP 423) 및 멀티 탭 401 동기화.
-- **SSRF 보안 · 노코드 API 래핑 · 4-Tab 감사**: `OutboundUrlGuard` 4대 보안 기준선(API 프록시 및 CLI 배포 소스 동시 보호), 동적 RBAC, 전 테이블 페이징/열 고정, 4-Tab 감사 로그(MCP / CLI / 관리자 Diff / 보안), **63개 단위 테스트 + E2E + 6개 언어 게이트** 통과.
+- **SSRF 보안 · 노코드 API 래핑 · 4-Tab 감사**: `OutboundUrlGuard` 4대 보안 기준선(API 프록시 및 CLI 배포 소스 동시 보호), 동적 RBAC, 전 테이블 페이징/열 고정, 4-Tab 감사 로그(MCP / CLI / 관리자 Diff / 보안), **67개 단위 테스트 + 19 E2E + 6개 언어 게이트(599×5)** 통과.
 
 ## 빠른 시작
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/hero-banner.png" alt="IntelliHub v4.3 Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.3 Architecture" width="100%" />
   </a>
 </p>
 
