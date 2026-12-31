@@ -21,9 +21,11 @@
 
 ---
 
-**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）**・**仮想統合 MCP（vMCP）**・**AI Skill（`SKILL.md`）**・**エンタープライズ CLI** を統合管理し、**OWASP MCP ランタイムコンテンツ保護**を備えたゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（**43テーブル**）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
+**IntelliHub（智枢）**は、企業向けの **MCP（Model Context Protocol）**・**仮想統合 MCP（vMCP）**・**AI Skill（`SKILL.md`）**・**エンタープライズ CLI** を統合管理し、**OWASP MCP ランタイム保護**・**SIEM リアルタイム配信**・**透明 3 次元健全性診断**を備えたゼロトラスト・ガバナンス基盤です。Vue 3、Spring Boot 3、MyBatis-Plus、MySQL 8.0（**44テーブル**）、`bpmn-js` で構築され、単一ポート（`8080`）ですぐに稼働します。
 
-## 主な機能（v4.5）
+## 主な機能（v4.6）
+
+- **SIEM リアルタイム外出し + 透明 3 次元健全性診断 + 公式 MCP Registry API（v4.6 新機能）**：① **SIEM リアルタイム配信（監査 5 タブ目）**：`WEBHOOK_JSON` / `SPLUNK_HEC` / `OTLP_HTTP` / `SYSLOG_HTTP` の 4 プロトコル対応（AES-256 トークン暗号化・`OutboundUrlGuard` SSRF 強制検証・接続テスト診断）；② **0→100 透明加点式 3 次元健全性 & 診断レポートカード**：ブラックボックス基礎点を廃止し安全・安定・保守の各チェック項目 `checks` を全開示（ガードレール遮断で安定性を誤減点せず）、疑似波形を廃した **100% 実 DB 7 日間推移** を MCP / Skill / CLI 広場バッジと詳細展開カードに表示；③ **標準 MCP Registry API**：`GET /v1/servers` および `/v1/servers/{namespace}/{name}` を提供し、遮断中サービスを自動除外。
 
 - **OWASP MCP ランタイムコンテンツ＆契約保護（v4.5 新機能）**：承認時の Tools 契約 SHA-256 ベースライン固定＋多言語 Prompt インジェクション検知により、上流 Rug-Pull 改ざんを即時遮断（`403 CONTRACT_DRIFT_BLOCKED`）。連携する vMCP バンドルは **異常 MCP のみ局所隔離** し正常ツールを継続稼働。さらに行単位 Diff・BPMN 2.0 再審査、および **応答 PII・秘密鍵リアルタイムマスキング**（鍵レッドライン強制ロック・ReDoS 検証・リアルタイム演習シミュレータ）を標準装備。
 
@@ -32,13 +34,13 @@
 - **エンタープライズ CLI 管理プラットフォーム（v4.3 新機能）**：自社開発・商用ベンダー・OSS の CLI を統合管理。4 態動的フォーム（ソース種別 × 配布方式 × 実行モード + 実バイナリアップロード・SHA-256 検証）、**BPMN 2.0 必須承認**、マルチバージョン切替・ロールバック・リコール、ローカル旧版向け **プラットフォーム更新サービス**（`Bearer ih_pat_*` 認証）を提供。ローカル `ih` ゼロディスク認証注入＋プラグイン式実サンドボックス `CliSandboxExecutor`（`AUTO | SUBPROCESS | DOCKER`・出力マスク対応）、4 段階サブコマンド制御、**CLI→Skill 生成 & CLI→MCP 変換（`CLI_WRAPPER` ゲートウェイ実連携）**、`OutboundUrlGuard` 検証を標準装備。
 - **ターゲットクライアント管理（v4.3 新機能）**：`Cursor` / `WorkBuddy` / `Claude Code` / `Antigravity` / `Dify` およびカスタムクライアントのディレクトリ・テンプレートを一元管理し、Skill・CLI 広場へ即時連携。
 - **ゼロトラスト MCP ゲートウェイ & OIDC PKCE SSO**：Streamable HTTP / SSE・JSON-RPC 2.0、アプリ API Key（`app_live_*`）＋個人 PAT（`ih_pat_*`）、標準 OIDC PKCE (S256) + JWKS RS256、DB 共有アカウントロック（HTTP 423）、マルチタブ 401 同期回収を実装。
-- **SSRF 外部接続防御・API ノーコード MCP 化・4 タブ監査**：`OutboundUrlGuard` による 4 つの必須ベースライン（API プロキシ＆CLI 配布元を同時保護）、動的 RBAC、全テーブル共通ページネーション・列固定、4 タブ監査ログ（MCP / CLI / 操作 Diff / セキュリティ）、**78 単体テスト + 21 E2E + 6 言語ゲート（643×5）** 検証済み。
+- **SSRF 外部接続防御・API ノーコード MCP 化・5 タブ監査**：`OutboundUrlGuard` による 4 つの必須ベースライン（API プロキシ＆CLI 配布元＆SIEM 送信先を同時保護）、動的 RBAC、全テーブル共通ページネーション・列固定、5 タブ監査ログ（MCP / CLI / 操作 Diff / セキュリティ / SIEM 外出し）、**81 単体テスト + 22 E2E + 6 言語ゲート（655×5）** 検証済み。
 
 ## クイックスタート
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.5 Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.6 Architecture" width="100%" />
   </a>
 </p>
 
