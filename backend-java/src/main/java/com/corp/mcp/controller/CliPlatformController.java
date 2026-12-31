@@ -53,6 +53,9 @@ public class CliPlatformController {
     @Autowired(required = false)
     private OutboundUrlGuard outboundUrlGuard;
 
+    @Autowired(required = false)
+    private AssetHealthService assetHealthService;
+
     public CliPlatformController(CliAssetMapper cliMapper,
                                  CliCommandPolicyMapper policyMapper,
                                  CliCredentialBindingMapper credMapper,
@@ -141,10 +144,14 @@ public class CliPlatformController {
         m.put("securityScan", fromJsonMap(c.getSecurityScanJson()));
 
         List<CliCommandPolicy> policies = cliService.listPolicies(c.getCliCode());
+        long highRiskCnt = policies.stream().filter(p -> "HIGH_RISK".equalsIgnoreCase(p.getRiskLevel())).count();
         m.put("commandCount", policies.size());
-        m.put("highRiskCount", policies.stream().filter(p -> "HIGH_RISK".equalsIgnoreCase(p.getRiskLevel())).count());
+        m.put("highRiskCount", highRiskCnt);
         m.put("deniedCount", policies.stream().filter(p -> "DENIED".equalsIgnoreCase(p.getRiskLevel())).count());
         m.put("mcpExposedCount", policies.stream().filter(p -> Boolean.TRUE.equals(p.getExposeAsMcp()) && !"DENIED".equalsIgnoreCase(p.getRiskLevel())).count());
+        if (assetHealthService != null) {
+            m.put("healthScore", assetHealthService.scoreCli(c, policies.size(), highRiskCnt));
+        }
 
         if (versionService != null) {
             m.putAll(versionService.getVersionSummary("CLI", c.getCliCode()));

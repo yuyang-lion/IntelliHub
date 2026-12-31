@@ -35,6 +35,8 @@
       </div>
     </div>
 
+    <AssetHealthReportCard v-if="m.healthScore" :score="m.healthScore" />
+
     <div v-if="coveredBundles.length" class="card" style="margin-bottom:16px;padding:12px 16px;background:#eff6ff;border:1px solid #bfdbfe;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div style="font-size:12.5px;color:#1e3a8a">
         🎁 <strong>防重复挂载提醒：</strong>该 MCP 服务已包含在为你开通的岗位能力包
@@ -286,6 +288,7 @@
 import { ref, computed, reactive, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, toast } from "../api.js";
+import AssetHealthReportCard from "../components/AssetHealthReportCard.vue";
 
 const route = useRoute();
 const router = useRouter();

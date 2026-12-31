@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.corp.mcp.entity.*;
 import com.corp.mcp.mapper.*;
 import com.corp.mcp.service.ApiProxyService;
+import com.corp.mcp.service.AssetHealthService;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.CliPlatformService;
 import com.corp.mcp.service.CryptoService;
@@ -44,6 +45,8 @@ public class PortalController {
     private CliPlatformService cliPlatformService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private RuntimeGuardService runtimeGuardService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AssetHealthService assetHealthService;
     private final ObjectMapper jsonMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -111,6 +114,9 @@ public class PortalController {
                     m.getToolsJson() != null ? m.getToolsJson() : "[]", List.class));
         } catch (Exception e) {
             map.put("tools", List.of());
+        }
+        if (assetHealthService != null) {
+            map.put("healthScore", assetHealthService.scoreMcp(m));
         }
         return map;
     }

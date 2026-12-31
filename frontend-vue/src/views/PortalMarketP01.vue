@@ -46,6 +46,7 @@
               <button class="pill" :class="{ active: proto === 'STREAMABLE_HTTP' }" @click="proto = 'STREAMABLE_HTTP'; load()">Streamable HTTP</button>
               <button class="pill" :class="{ active: proto === 'SSE' }" @click="proto = 'SSE'; load()">SSE</button>
               <button class="pill" :class="{ active: proto === 'STDIO' }" @click="proto = 'STDIO'; load()">STDIO</button>
+              <button class="pill" style="border-color:#c7d2fe;color:#4338ca;background:#eef2ff" title="兼容 Official MCP Registry 标准只读目录接口" @click="copyRegistryApi">Registry API ↗</button>
             </div>
           </div>
 
@@ -80,9 +81,10 @@
                 <span>创建：{{ m.createdAt || '—' }}</span>
                 <span>更新：{{ m.updatedAt || '—' }}</span>
               </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid #f3f4f6">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid #f3f4f6;gap:6px;flex-wrap:wrap">
                 <span class="badge badge-gray">{{ m.categoryName }}</span>
-                <span style="font-size:12px;color:#10b981;font-weight:500">{{ t('statusHealthy') }}</span>
+                <HealthBadgeSparkline v-if="m.healthScore" :score="m.healthScore" />
+                <span v-else style="font-size:12px;color:#10b981;font-weight:500">{{ t('statusHealthy') }}</span>
               </div>
             </div>
             </div>
@@ -97,9 +99,10 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { api } from "../api.js";
+import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import PaginationBar from "../components/PaginationBar.vue";
+import HealthBadgeSparkline from "../components/HealthBadgeSparkline.vue";
 import { usePagination } from "../composables/usePagination.js";
 
 const router = useRouter();
@@ -115,6 +118,12 @@ const categoryId = ref("");
 const appCode = ref("");
 const mode = ref("");
 const proto = ref("");
+
+function copyRegistryApi() {
+  const url = `${window.location.origin}/v1/servers`;
+  navigator.clipboard?.writeText(url);
+  toast(`已复制官方标准 MCP Registry 目录地址：${url}`);
+}
 
 async function load() {
   const params = new URLSearchParams();

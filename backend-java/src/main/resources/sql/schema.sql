@@ -811,3 +811,25 @@ CREATE TABLE IF NOT EXISTS `runtime_pii_rule` (
   UNIQUE KEY `uk_pii_rule_code` (`rule_code`),
   INDEX `idx_pii_enabled` (`enabled`, `category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 44. SIEM 审计日志实时外推通道表 (v4.6)
+CREATE TABLE IF NOT EXISTS `siem_export_sink` (
+  `id` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `sink_type` VARCHAR(32) NOT NULL DEFAULT 'WEBHOOK_JSON',
+  `endpoint_url` VARCHAR(400) NOT NULL,
+  `auth_header` VARCHAR(80) DEFAULT 'Authorization',
+  `auth_token_enc` TEXT,
+  `categories_csv` VARCHAR(160) DEFAULT 'SECURITY,AUTH',
+  `min_risk_level` VARCHAR(16) NOT NULL DEFAULT 'MEDIUM',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `sent_count` BIGINT NOT NULL DEFAULT 0,
+  `failed_count` BIGINT NOT NULL DEFAULT 0,
+  `last_sent_at` VARCHAR(32) DEFAULT '',
+  `last_status` VARCHAR(32) DEFAULT 'IDLE',
+  `last_error` VARCHAR(300) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_siem_enabled` (`enabled`, `sink_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

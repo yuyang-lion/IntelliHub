@@ -72,6 +72,9 @@ public class DataSeeder implements CommandLineRunner {
     private RuntimePiiRuleMapper runtimePiiRuleMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SiemExportSinkMapper siemExportSinkMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetVersionMapper assetVersionMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -170,6 +173,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureCliPlatformSchemaAndSeed();
         ensureMcpBundleSchemaAndSeed();
         ensureRuntimeGuardSchemaAndSeed();
+        ensureSiemExportSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -2404,5 +2408,70 @@ public class DataSeeder implements CommandLineRunner {
         r.setEnabled(enabled); r.setLocked(locked); r.setHitCount(hits);
         r.setUpdatedBy("系统内置"); r.setUpdatedAt("2026-12-31 12:00");
         runtimePiiRuleMapper.insert(r);
+    }
+
+    private void ensureSiemExportSchemaAndSeed() {
+        String ddl = """
+                CREATE TABLE IF NOT EXISTS `siem_export_sink` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `name` VARCHAR(160) NOT NULL,
+                  `sink_type` VARCHAR(32) NOT NULL DEFAULT 'WEBHOOK_JSON',
+                  `endpoint_url` VARCHAR(400) NOT NULL,
+                  `auth_header` VARCHAR(80) DEFAULT 'Authorization',
+                  `auth_token_enc` TEXT,
+                  `categories_csv` VARCHAR(160) DEFAULT 'SECURITY,AUTH',
+                  `min_risk_level` VARCHAR(16) NOT NULL DEFAULT 'MEDIUM',
+                  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                  `sent_count` BIGINT NOT NULL DEFAULT 0,
+                  `failed_count` BIGINT NOT NULL DEFAULT 0,
+                  `last_sent_at` VARCHAR(32) DEFAULT '',
+                  `last_status` VARCHAR(32) DEFAULT 'IDLE',
+                  `last_error` VARCHAR(300) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_siem_enabled` (`enabled`, `sink_type`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        try { jdbcTemplate.execute(ddl); } catch (Exception ignored) {}
+        if (siemExportSinkMapper == null || siemExportSinkMapper.selectCount(null) > 0) return;
+
+        SiemExportSink s1 = new SiemExportSink();
+        s1.setId("siem_demo_splunk");
+        s1.setName("企业 SOC · Splunk HEC 安全事件通道（示例）");
+        s1.setSinkType("SPLUNK_HEC");
+        s1.setEndpointUrl("https://siem.example.com/services/collector/event");
+        s1.setAuthHeader("Authorization");
+        s1.setAuthTokenEnc(crypto != null ? crypto.encryptSecret("splunk_hec_demo_token_2026") : "splunk_hec_demo_token_2026");
+        s1.setCategoriesCsv("SECURITY,AUTH");
+        s1.setMinRiskLevel("MEDIUM");
+        s1.setEnabled(false);
+        s1.setSentCount(142L);
+        s1.setFailedCount(0L);
+        s1.setLastSentAt("2026-12-31 11:30:00");
+        s1.setLastStatus("IDLE");
+        s1.setLastError("");
+        s1.setUpdatedBy("系统内置");
+        s1.setUpdatedAt("2026-12-31 12:00:00");
+        siemExportSinkMapper.insert(s1);
+
+        SiemExportSink s2 = new SiemExportSink();
+        s2.setId("siem_demo_otlp");
+        s2.setName("可观测平台 · OTLP/HTTP 全链路审计汇聚（示例）");
+        s2.setSinkType("OTLP_HTTP");
+        s2.setEndpointUrl("https://otlp.example.com/v1/logs");
+        s2.setAuthHeader("Authorization");
+        s2.setAuthTokenEnc(crypto != null ? crypto.encryptSecret("otlp_demo_bearer_2026") : "otlp_demo_bearer_2026");
+        s2.setCategoriesCsv("ALL");
+        s2.setMinRiskLevel("LOW");
+        s2.setEnabled(false);
+        s2.setSentCount(856L);
+        s2.setFailedCount(0L);
+        s2.setLastSentAt("2026-12-31 11:45:00");
+        s2.setLastStatus("IDLE");
+        s2.setLastError("");
+        s2.setUpdatedBy("系统内置");
+        s2.setUpdatedAt("2026-12-31 12:00:00");
+        siemExportSinkMapper.insert(s2);
     }
 }

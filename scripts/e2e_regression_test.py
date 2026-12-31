@@ -853,7 +853,84 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_adm21)
     print("PASS: v4.5 OWASP MCP Runtime Content Guard (Anti-Rug-Pull, vMCP Local Isolation & PII/Secret Redaction) verified")
 
-    print("\n=== ALL 21 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    # 22. v4.6 SIEM Real-Time Export, 3D Asset Health Ratings & Official MCP Registry API (/v1/servers)
+    print("\n[22/22] Testing v4.6 SIEM Real-Time Export, 3D Health Ratings & Standard MCP Registry API (/v1/servers)...")
+    st_adm22, r_adm22 = login_token(account="admin", password=ADMIN_INIT_PWD)
+    assert st_adm22 == 200 and r_adm22.get("sessionToken")
+    tok_adm22 = r_adm22["sessionToken"]
+
+    # 22a. SIEM sinks list + SSRF guard on loopback & metadata + create/test/delete
+    st_sl, r_sl = req("GET", "/api/v1/console/audit/siem-sinks", token=tok_adm22)
+    assert st_sl == 200 and len(r_sl.get("items", [])) >= 2
+
+    st_ssrf1, _ = req("POST", "/api/v1/console/audit/siem-sinks", {
+        "name": "Bad Loopback", "sinkType": "WEBHOOK_JSON", "endpointUrl": "http://127.0.0.1:9999/siem"
+    }, token=tok_adm22)
+    assert st_ssrf1 == 403, f"Expected 403 SSRF block on loopback SIEM sink, got {st_ssrf1}"
+
+    st_ssrf2, _ = req("POST", "/api/v1/console/audit/siem-sinks", {
+        "name": "Bad Meta", "sinkType": "OTLP_HTTP", "endpointUrl": "http://169.254.169.254/latest/meta-data"
+    }, token=tok_adm22)
+    assert st_ssrf2 == 403, f"Expected 403 SSRF block on cloud metadata SIEM sink, got {st_ssrf2}"
+
+    st_sc, r_sc = req("POST", "/api/v1/console/audit/siem-sinks", {
+        "name": "E2E Splunk HEC Sink", "sinkType": "SPLUNK_HEC",
+        "endpointUrl": "https://siem-e2e.example.com/services/collector/event",
+        "authToken": "hec-e2e-secret-token", "categories": ["SECURITY", "AUTH"], "minRiskLevel": "HIGH", "enabled": False
+    }, token=tok_adm22)
+    assert st_sc == 200 and r_sc["hasAuthToken"] is True and "hec-e2e-secret-token" not in str(r_sc)
+    try:
+        st_st, r_st = req("POST", f"/api/v1/console/audit/siem-sinks/{r_sc['id']}/test", {}, token=tok_adm22)
+        assert st_st == 200 and r_st["sinkType"] == "SPLUNK_HEC"
+        assert r_st["payloadPreview"]["sourcetype"] == "_json"
+    finally:
+        req("DELETE", f"/api/v1/console/audit/siem-sinks/{r_sc['id']}", token=tok_adm22)
+
+    # 22b. 3D Asset Health Ratings (transparent checks + 100% real 7d trendDays) across MCP, Skill & CLI plazas
+    st_m22, r_m22 = req("GET", "/api/v1/market/mcps", token=tok_adm22)
+    assert st_m22 == 200 and len(r_m22["items"]) >= 3
+    hs_m = r_m22["items"][0].get("healthScore")
+    assert hs_m and hs_m["overallGrade"] in ("A", "B", "C") and len(hs_m["trendDays"]) == 7 and len(hs_m["checks"]) >= 6
+
+    st_sk22, r_sk22 = req("GET", "/api/v1/market/skills", token=tok_adm22)
+    assert st_sk22 == 200 and len(r_sk22["items"]) >= 1
+    assert r_sk22["items"][0].get("healthScore", {}).get("overallGrade") in ("A", "B", "C")
+    assert len(r_sk22["items"][0].get("healthScore", {}).get("checks", [])) >= 5
+
+    st_cl22, r_cl22 = req("GET", "/api/v1/market/clis", token=tok_adm22)
+    assert st_cl22 == 200 and len(r_cl22["items"]) >= 1
+    hs_cli = r_cl22["items"][0].get("healthScore", {})
+    assert hs_cli.get("overallGrade") in ("A", "B", "C") and hs_cli.get("reliabilityScore", 0) >= 90
+    assert len(hs_cli.get("checks", [])) >= 6
+
+    # 22c. Official MCP Registry Read-Only Discovery API (/v1/servers) — unauthenticated + circuit-break hiding!
+    st_reg, r_reg = req("GET", "/v1/servers?limit=20")
+    assert st_reg == 200 and r_reg["metadata"]["registry_spec"] == "mcp-registry/v0.1"
+    assert len(r_reg["servers"]) >= 4
+    srv_names = [s["server"]["name"] for s in r_reg["servers"]]
+    assert "com.intellihub/order-business-mcp" in srv_names
+
+    st_reg1, r_reg1 = req("GET", "/v1/servers/com.intellihub/order-business-mcp")
+    assert st_reg1 == 200 and r_reg1["server"]["remotes"][0]["type"] == "streamable-http"
+
+    # Circuit-broken MCP MUST automatically disappear from /v1/servers!
+    try:
+        req("POST", "/api/v1/console/runtime-guard/contracts/M0060100021/simulate-drift", {}, token=tok_adm22)
+        st_reg_brk, r_reg_brk = req("GET", "/v1/servers")
+        brk_names = [s["server"]["name"] for s in r_reg_brk["servers"]]
+        assert "com.intellihub/order-business-mcp" not in brk_names, "Circuit-broken MCP must be hidden from /v1/servers"
+        st_reg_404, _ = req("GET", "/v1/servers/com.intellihub/order-business-mcp")
+        assert st_reg_404 == 404
+    finally:
+        req("POST", "/api/v1/console/runtime-guard/contracts/M0060100021/restore-baseline", {}, token=tok_adm22)
+
+    st_reg_ok, _ = req("GET", "/v1/servers/com.intellihub/order-business-mcp")
+    assert st_reg_ok == 200
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm22)
+    print("PASS: v4.6 SIEM Real-Time Export, 3D Health Ratings & Official MCP Registry API (/v1/servers) verified")
+
+    print("\n=== ALL 22 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

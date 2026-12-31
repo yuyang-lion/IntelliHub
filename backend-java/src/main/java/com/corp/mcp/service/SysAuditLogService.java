@@ -36,6 +36,10 @@ public class SysAuditLogService {
     private final IamMemoryStore iam;
     private final ObjectMapper mapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private SiemExportService siemExportService;
+
     public SysAuditLogService(SysAuditLogMapper sysAuditLogMapper,
                               McpAuditLogMapper mcpAuditLogMapper,
                               UserSessionContext sessionContext,
@@ -156,6 +160,9 @@ public class SysAuditLogService {
             log.setErrorMsg(truncate(errorMsg, 500));
             log.setCreatedAt(LocalDateTime.now().format(DT_SEC));
             sysAuditLogMapper.insert(log);
+            if (siemExportService != null) {
+                siemExportService.dispatchAsync(log);
+            }
         } catch (Exception e) {
             // Audit logging must never break primary business transactions, but log errors to stderr
             System.err.println("[SysAuditLogService] Failed to persist audit log: " + e.getMessage());

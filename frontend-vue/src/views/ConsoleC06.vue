@@ -220,6 +220,145 @@
       </div>
     </template>
 
+    <!-- Tab 5: SIEM 实时日志外推 (v4.6) -->
+    <template v-else-if="activeTab === 'SIEM'">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+          <div>
+            <strong style="font-size:15px">SIEM / SOC 实时日志外推通道 ({{ siemSinks.length }})</strong>
+            <div style="font-size:12px;color:#64748b;margin-top:3px">
+              异步零阻塞将安全拦截、契约熔断与管理审计事件实时推送至 Splunk HEC、OTLP/HTTP、Webhook 或 Syslog；所有目标地址强制经由外联安全底线校验防 SSRF，鉴权 Token AES-256 加密托管。
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" @click="openSiemModal(null)">+ 新增 SIEM 通道</button>
+        </div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>通道名称与协议</th>
+              <th>目标地址与订阅范围</th>
+              <th>最低风险</th>
+              <th>累计投递 / 失败</th>
+              <th>最近状态</th>
+              <th>启用</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in siemSinks" :key="s.id">
+              <td>
+                <strong>{{ s.name }}</strong>
+                <div style="margin-top:3px">
+                  <span class="badge badge-blue">{{ s.sinkType }}</span>
+                  <span v-if="s.hasAuthToken" class="badge badge-green" style="margin-left:4px">已加密托管凭据</span>
+                </div>
+              </td>
+              <td>
+                <code style="font-size:11.5px;word-break:break-all">{{ s.endpointUrl }}</code>
+                <div style="font-size:11px;color:#64748b;margin-top:2px">订阅类别：{{ (s.categories || []).join(', ') }}</div>
+              </td>
+              <td><span class="badge" :class="riskClass(s.minRiskLevel)">{{ riskLabel(s.minRiskLevel) }}</span></td>
+              <td style="white-space:nowrap">
+                <strong style="color:#059669">{{ s.sentCount || 0 }}</strong> /
+                <span :style="{ color: (s.failedCount || 0) > 0 ? '#dc2626' : '#64748b' }">{{ s.failedCount || 0 }}</span>
+              </td>
+              <td style="font-size:12px">
+                <span class="badge" :class="s.lastStatus === 'DELIVERED' ? 'badge-green' : (s.lastStatus === 'IDLE' ? 'badge-gray' : 'badge-red')">{{ s.lastStatus }}</span>
+                <div v-if="s.lastSentAt" style="font-size:11px;color:#94a3b8;margin-top:2px">{{ s.lastSentAt }}</div>
+                <div v-if="s.lastError" style="font-size:11px;color:#dc2626;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="s.lastError">{{ s.lastError }}</div>
+              </td>
+              <td>
+                <input type="checkbox" :checked="s.enabled" @change="toggleSiemSink(s, $event.target.checked)" />
+              </td>
+              <td style="white-space:nowrap">
+                <div style="display:flex;gap:10px">
+                  <button class="btn-link" @click="testSiemSink(s)">测试投递</button>
+                  <button class="btn-link" @click="openSiemModal(s)">编辑</button>
+                  <button class="btn-link" style="color:#dc2626" @click="deleteSiemSink(s)">删除</button>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="!siemSinks.length">
+              <td colspan="7" style="text-align:center;color:#94a3b8;padding:24px">尚未配置 SIEM 日志外推通道，点击右上角「+ 新增 SIEM 通道」开始接入</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 测试投递结果与协议报文预览 -->
+      <div v-if="siemTestResult" class="card" style="margin-top:14px;border-color:#bfdbfe;background:#f8fafc">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong style="font-size:13.5px">最近一次 SIEM 测试投递诊断（{{ siemTestResult.sinkType }}）</strong>
+          <button class="btn-link" @click="siemTestResult = null">✕ 关闭</button>
+        </div>
+        <div style="font-size:12.5px;margin-bottom:8px">
+          <span class="badge" :class="siemTestResult.delivered ? 'badge-green' : 'badge-amber'" style="margin-right:8px">
+            {{ siemTestResult.delivered ? '投递成功' : '已校验报文与外联安全' }}
+          </span>
+          <span>{{ siemTestResult.message }}</span>
+        </div>
+        <pre class="code-block" style="max-height:220px;overflow:auto">{{ JSON.stringify(siemTestResult.payloadPreview, null, 2) }}</pre>
+      </div>
+    </template>
+
+    <!-- SIEM 通道配置弹窗 -->
+    <div v-if="siemModal.open" class="drawer-backdrop" @click.self="siemModal.open = false">
+      <div class="drawer" style="width:520px;max-width:94vw">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <h3 style="margin:0">{{ siemModal.form.id ? '编辑 SIEM 外推通道' : '新增 SIEM 实时外推通道' }}</h3>
+          <button class="btn-link" @click="siemModal.open = false">✕ 关闭</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">通道名称 *</label>
+            <input v-model="siemModal.form.name" class="form-input" placeholder="例如：企业 SOC Splunk HEC 告警通道" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">推送协议类型</label>
+              <select v-model="siemModal.form.sinkType" class="form-select">
+                <option value="WEBHOOK_JSON">Webhook JSON（通用/企微/飞书）</option>
+                <option value="SPLUNK_HEC">Splunk HEC</option>
+                <option value="OTLP_HTTP">OpenTelemetry OTLP/HTTP</option>
+                <option value="SYSLOG_HTTP">Syslog RFC 5424 桥接</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">最低推送风险等级</label>
+              <select v-model="siemModal.form.minRiskLevel" class="form-select">
+                <option value="LOW">低风险及以上（全量）</option>
+                <option value="MEDIUM">中风险及以上</option>
+                <option value="HIGH">仅高风险安全告警</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">推送目标 URL *（强制校验外联 SSRF 安全底线）</label>
+            <input v-model="siemModal.form.endpointUrl" class="form-input" placeholder="https://siem.example.com/services/collector/event" />
+          </div>
+          <div style="display:grid;grid-template-columns:160px 1fr;gap:10px">
+            <div>
+              <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">认证 Header</label>
+              <input v-model="siemModal.form.authHeader" class="form-input" placeholder="Authorization" />
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">鉴权 Token（AES-256 加密存储，留空则保持原值）</label>
+              <input v-model="siemModal.form.authToken" type="password" class="form-input" placeholder="输入 HEC Token / Bearer Secret..." />
+            </div>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">订阅事件类别（逗号分隔或 ALL）</label>
+            <input v-model="siemModal.form.categoriesText" class="form-input" placeholder="SECURITY,AUTH 或 ALL" />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+            <button class="btn btn-outline btn-sm" @click="siemModal.open = false">取消</button>
+            <button class="btn btn-primary btn-sm" @click="saveSiemSink">保存通道</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- MCP 调用链路详情抽屉 -->
     <div v-if="activeMcpLog" class="drawer-backdrop" @click.self="activeMcpLog = null">
       <div class="drawer">
@@ -294,6 +433,7 @@ const tabs = [
   { key: "OPERATION", label: "管理操作日志 (全模块留痕)" },
   { key: "SECURITY", label: "登录、安全拦截与系统异常" },
   { key: "CLI", label: "CLI 执行与更新审计" },
+  { key: "SIEM", label: "SIEM 实时日志外推" },
 ];
 
 const activeTab = ref("MCP");
@@ -313,6 +453,22 @@ const sysPager = usePagination(sysItems, { pageSize: 10 });
 const cliAuditItems = ref([]);
 const cliDecision = ref("ALL");
 const cliAuditPager = usePagination(cliAuditItems, { pageSize: 10 });
+const siemSinks = ref([]);
+const siemTestResult = ref(null);
+const siemModal = ref({
+  open: false,
+  form: {
+    id: "",
+    name: "",
+    sinkType: "WEBHOOK_JSON",
+    endpointUrl: "",
+    authHeader: "Authorization",
+    authToken: "",
+    categoriesText: "SECURITY,AUTH",
+    minRiskLevel: "MEDIUM",
+    enabled: true,
+  },
+});
 
 function riskLabel(r) {
   if (r === "HIGH") return "高风险";
@@ -351,10 +507,114 @@ async function loadCliAudits() {
   cliAuditPager.resetPage();
 }
 
+async function loadSiemSinks() {
+  try {
+    const r = await api("/api/v1/console/audit/siem-sinks");
+    siemSinks.value = r.items || [];
+  } catch (e) {
+    toast(e?.message || "加载 SIEM 通道失败");
+  }
+}
+
+function openSiemModal(sink) {
+  if (sink) {
+    siemModal.value = {
+      open: true,
+      form: {
+        id: sink.id,
+        name: sink.name,
+        sinkType: sink.sinkType || "WEBHOOK_JSON",
+        endpointUrl: sink.endpointUrl,
+        authHeader: sink.authHeader || "Authorization",
+        authToken: "",
+        categoriesText: (sink.categories || ["SECURITY", "AUTH"]).join(","),
+        minRiskLevel: sink.minRiskLevel || "MEDIUM",
+        enabled: sink.enabled,
+      },
+    };
+  } else {
+    siemModal.value = {
+      open: true,
+      form: {
+        id: "",
+        name: "",
+        sinkType: "SPLUNK_HEC",
+        endpointUrl: "",
+        authHeader: "Authorization",
+        authToken: "",
+        categoriesText: "SECURITY,AUTH",
+        minRiskLevel: "MEDIUM",
+        enabled: true,
+      },
+    };
+  }
+}
+
+async function saveSiemSink() {
+  const f = siemModal.value.form;
+  try {
+    const url = f.id ? `/api/v1/console/audit/siem-sinks/${encodeURIComponent(f.id)}` : "/api/v1/console/audit/siem-sinks";
+    await api(url, {
+      method: f.id ? "PUT" : "POST",
+      body: JSON.stringify({
+        name: f.name,
+        sinkType: f.sinkType,
+        endpointUrl: f.endpointUrl,
+        authHeader: f.authHeader,
+        authToken: f.authToken,
+        categories: f.categoriesText.split(",").map((x) => x.trim()).filter(Boolean),
+        minRiskLevel: f.minRiskLevel,
+        enabled: f.enabled,
+      }),
+    });
+    toast(f.id ? "SIEM 外推通道已更新" : "SIEM 外推通道已创建");
+    siemModal.value.open = false;
+    await loadSiemSinks();
+  } catch (e) {
+    toast(e?.message || "保存 SIEM 通道失败");
+  }
+}
+
+async function toggleSiemSink(sink, enabled) {
+  try {
+    await api(`/api/v1/console/audit/siem-sinks/${encodeURIComponent(sink.id)}/toggle`, {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    });
+    toast(enabled ? `已启用「${sink.name}」` : `已停用「${sink.name}」`);
+    await loadSiemSinks();
+  } catch (e) {
+    toast(e?.message || "切换状态失败");
+    await loadSiemSinks();
+  }
+}
+
+async function testSiemSink(sink) {
+  try {
+    const r = await api(`/api/v1/console/audit/siem-sinks/${encodeURIComponent(sink.id)}/test`, { method: "POST" });
+    siemTestResult.value = r;
+    toast(r.delivered ? "SIEM 测试事件投递成功" : "已完成协议格式与外联安全校验");
+    await loadSiemSinks();
+  } catch (e) {
+    toast(e?.message || "测试投递被安全拦截或失败");
+  }
+}
+
+async function deleteSiemSink(sink) {
+  try {
+    await api(`/api/v1/console/audit/siem-sinks/${encodeURIComponent(sink.id)}`, { method: "DELETE" });
+    toast(`已删除 SIEM 通道「${sink.name}」`);
+    await loadSiemSinks();
+  } catch (e) {
+    toast(e?.message || "删除通道失败");
+  }
+}
+
 function switchTab(k) {
   activeTab.value = k;
   if (k === "MCP") loadMcp();
   else if (k === "CLI") loadCliAudits();
+  else if (k === "SIEM") loadSiemSinks();
   else loadSys();
 }
 

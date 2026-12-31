@@ -84,8 +84,9 @@
                   <span>修改人：{{ c.updatedBy || '—' }}</span>
                   <span>发布：{{ c.publishedAt || '—' }}</span>
                 </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748b;padding-top:8px;border-top:1px solid #f1f5f9">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;padding-top:8px;border-top:1px solid #f1f5f9;gap:6px;flex-wrap:wrap">
                   <span>{{ c.commandCount || 0 }} 个子命令 · {{ c.highRiskCount || 0 }} 高危 · ⬇ {{ c.installs || 0 }}</span>
+                  <HealthBadgeSparkline v-if="c.healthScore" :score="c.healthScore" />
                   <span style="color:#059669;font-weight:600">查看与接入 →</span>
                 </div>
               </div>
@@ -138,6 +139,8 @@
             </button>
           </div>
         </div>
+
+        <AssetHealthReportCard v-if="activeCli.healthScore" :score="activeCli.healthScore" />
 
         <div class="detail-grid" style="grid-template-columns:1fr 420px">
           <!-- 左侧：协同资产 + 子命令契约 + 安全扫描 -->
@@ -344,6 +347,8 @@ import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import PaginationBar from "../components/PaginationBar.vue";
+import HealthBadgeSparkline from "../components/HealthBadgeSparkline.vue";
+import AssetHealthReportCard from "../components/AssetHealthReportCard.vue";
 import { usePagination } from "../composables/usePagination.js";
 
 const router = useRouter();

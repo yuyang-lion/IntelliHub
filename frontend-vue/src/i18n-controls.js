@@ -714,6 +714,18 @@ const DICT = {
   "▶ 立即运行安全检测与脱敏": ["▶ Run Guard & Redaction", "▶ Запустить проверку", "▶ セキュリティ検証を実行", "▶ 보안 검사 및 마스킹 실행", "▶ Schutz & Schwärzung starten"],
   "提交 BPMN 2.0 安全复审": ["Submit BPMN 2.0 Re-Approval", "Отправить в BPMN 2.0", "BPMN 2.0 再審査を申請", "BPMN 2.0 보안 재심사 제출", "BPMN 2.0 Prüfung einreichen"],
   "保存规则": ["Save Rule", "Сохранить правило", "規則を保存", "규칙 저장", "Regel speichern"],
+  "SIEM 实时日志外推": ["SIEM Real-Time Export", "Экспорт в SIEM", "SIEM リアルタイム転送", "SIEM 실시간 로그 전송", "SIEM Echtzeit-Export"],
+  "+ 新增 SIEM 通道": ["+ Add SIEM Sink", "+ Добавить SIEM", "+ SIEM 出力先を追加", "+ SIEM 채널 추가", "+ SIEM-Ziel hinzufügen"],
+  "测试投递": ["Test Delivery", "Тест отправки", "配信テスト", "전송 테스트", "Zustellung testen"],
+  "保存通道": ["Save Sink", "Сохранить канал", "出力先を保存", "채널 저장", "Ziel speichern"],
+  "已加密托管凭据": ["Encrypted Token", "Токен зашифрован", "トークン暗号化済", "암호화 토큰", "Verschlüsselter Token"],
+  "Registry API ↗": ["Registry API ↗", "Registry API ↗", "Registry API ↗", "Registry API ↗", "Registry API ↗"],
+  "三维健康度与可信体检报告": ["3D Health & Trust Checkup Report", "Отчёт о здоровье и доверии", "3次元ヘルス・信頼診断レポート", "3차원 건전성 및 신뢰 점검 리포트", "3D-Gesundheits- & Vertrauensbericht"],
+  "展开体检报告 ▾": ["Expand Checkup ▾", "Развернуть отчёт ▾", "詳細を展開 ▾", "점검 리포트 펼치기 ▾", "Bericht öffnen ▾"],
+  "收起体检明细 ▴": ["Collapse Details ▴", "Свернуть детали ▴", "詳細を閉じる ▴", "상세 접기 ▴", "Details schließen ▴"],
+  "近 7 日真实调用趋势": ["Real 7-Day Usage Trend", "Реальная статистика за 7 дн.", "直近7日間の実利用推移", "최근 7일 실제 호출 추이", "Echter 7-Tage-Trend"],
+  "100% DB 真实日志": ["100% Real DB Logs", "100% реальные логи", "100% DB 実ログ", "100% DB 실제 로그", "100% echte DB-Logs"],
+  "近7日 0次 · 待观测": ["0 calls (7d) · New", "0 вызовов (7д) · Новый", "7日 0回・観測中", "7일 0회 · 관찰 중", "0 Aufrufe (7T) · Neu"],
 };
 
 const LANG_INDEX = { en: 0, ru: 1, ja: 2, ko: 3, de: 4 };

@@ -50,8 +50,9 @@
                   <span>创建：{{ s.createdAt || '—' }}</span>
                   <span>更新：{{ s.updatedAt || '—' }}</span>
                 </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7280;padding-top:8px;border-top:1px solid #f3f4f6">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#6b7280;padding-top:8px;border-top:1px solid #f3f4f6;gap:6px;flex-wrap:wrap">
                   <span class="badge badge-gray">{{ s.categoryName }}</span>
+                  <HealthBadgeSparkline v-if="s.healthScore" :score="s.healthScore" />
                   <span>⬇ {{ s.installs }} &nbsp; <strong style="color:#d97706">★ {{ s.stars }}</strong></span>
                 </div>
               </div>
@@ -95,6 +96,8 @@
             <button class="btn btn-violet btn-sm" @click="install(activeSkill.skillCode)">{{ activeSkill.installed ? '✓ 已安装（同步更新）' : '一键安装至 ' + targetAgent }}</button>
           </div>
         </div>
+
+        <AssetHealthReportCard v-if="activeSkill.healthScore" :score="activeSkill.healthScore" />
 
         <div class="detail-grid">
           <div>
@@ -244,6 +247,8 @@ import { useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import PaginationBar from "../components/PaginationBar.vue";
+import HealthBadgeSparkline from "../components/HealthBadgeSparkline.vue";
+import AssetHealthReportCard from "../components/AssetHealthReportCard.vue";
 import { usePagination } from "../composables/usePagination.js";
 import {
   resolveClientInstallDir,

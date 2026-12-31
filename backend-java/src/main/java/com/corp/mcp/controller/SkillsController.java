@@ -4,6 +4,7 @@ import com.corp.mcp.entity.McpOrder;
 import com.corp.mcp.entity.SkillAsset;
 import com.corp.mcp.entity.WfProcessDef;
 import com.corp.mcp.mapper.McpOrderMapper;
+import com.corp.mcp.service.AssetHealthService;
 import com.corp.mcp.service.AssetVersionService;
 import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.IamMemoryStore;
@@ -25,6 +26,9 @@ public class SkillsController {
     private final McpOrderMapper orderMapper;
     private final BpmnWorkflowEngine workflowEngine;
     private final AssetVersionService assetVersionService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AssetHealthService assetHealthService;
 
     public SkillsController(IamMemoryStore iam,
                             UserSessionContext sessionContext,
@@ -70,6 +74,12 @@ public class SkillsController {
                             || String.valueOf(s.get("slug")).toLowerCase().contains(kw)
                             || String.valueOf(s.get("summary")).toLowerCase().contains(kw);
                 })
+                .map(s -> {
+                    if (assetHealthService == null) return s;
+                    Map<String, Object> copy = new LinkedHashMap<>(s);
+                    copy.put("healthScore", assetHealthService.scoreSkill(s));
+                    return copy;
+                })
                 .toList();
         return Map.of("items", list);
     }
@@ -78,6 +88,11 @@ public class SkillsController {
     public ResponseEntity<?> skillDetail(@PathVariable String code) {
         Map<String, Object> s = iam.findSkillMap(code);
         if (s == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Skill 不存在"));
+        if (assetHealthService != null) {
+            Map<String, Object> copy = new LinkedHashMap<>(s);
+            copy.put("healthScore", assetHealthService.scoreSkill(s));
+            return ResponseEntity.ok(copy);
+        }
         return ResponseEntity.ok(s);
     }
 
