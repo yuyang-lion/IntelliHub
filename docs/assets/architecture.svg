@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="IntelliHub v4.4 Full-Stack Architecture">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="IntelliHub v4.5 Full-Stack Architecture">
   <defs>
     <!-- Background & Ambient Glows -->
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -78,8 +78,8 @@
   <g class="f-sans">
     <rect x="32" y="24" width="42" height="42" rx="11" fill="url(#logoGrad)" />
     <text x="53" y="52" text-anchor="middle" font-size="21" font-weight="800" fill="#FFFFFF">枢</text>
-    <text x="88" y="42" font-size="20" font-weight="800" fill="#F8FAFC">IntelliHub · 智枢 v4.4</text>
-    <text x="88" y="61" font-size="12" fill="#94A3B8">Enterprise MCP, vMCP Bundles, Skill &amp; CLI Governance Platform · Full-Stack Architecture</text>
+    <text x="88" y="42" font-size="20" font-weight="800" fill="#F8FAFC">IntelliHub · 智枢 v4.5</text>
+    <text x="88" y="61" font-size="12" fill="#94A3B8">Enterprise MCP, vMCP Bundles, OWASP Runtime Guard, Skill &amp; CLI Platform · Full-Stack Architecture</text>
 
     <!-- Right Status Pills -->
     <g transform="translate(658, 30)">
@@ -89,15 +89,15 @@
 
       <rect x="148" y="0" width="136" height="28" rx="14" fill="#0F172A" stroke="#4C1D95" stroke-width="1" />
       <circle cx="162" cy="14" r="4" fill="#A78BFA" />
-      <text x="173" y="18" class="f-mono" font-size="11" fill="#DDD6FE">73 Unit + 20 E2E</text>
+      <text x="173" y="18" class="f-mono" font-size="11" fill="#DDD6FE">78 Unit + 21 E2E</text>
 
-      <rect x="294" y="0" width="152" height="28" rx="14" fill="#0F172A" stroke="#155E75" stroke-width="1" />
-      <circle cx="308" cy="14" r="4" fill="#22D3EE" />
-      <text x="319" y="18" class="f-mono" font-size="11" fill="#CFFAFE">vMCP + Zero-Trust</text>
+      <rect x="294" y="0" width="152" height="28" rx="14" fill="#0F172A" stroke="#991B1B" stroke-width="1" />
+      <circle cx="308" cy="14" r="4" fill="#F87171" />
+      <text x="319" y="18" class="f-mono" font-size="11" fill="#FECACA">OWASP Guard + vMCP</text>
 
       <rect x="456" y="0" width="134" height="28" rx="14" fill="#0F172A" stroke="#065F46" stroke-width="1" />
       <circle cx="470" cy="14" r="4" fill="#34D399" />
-      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 41 Tables</text>
+      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 43 Tables</text>
     </g>
   </g>
   <line x1="32" y1="82" x2="1248" y2="82" stroke="#1E293B" stroke-width="1" />
@@ -129,7 +129,7 @@
 
       <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4D40" />
       <text x="974" y="23" class="node-t">🧪 GitHub Actions CI</text>
-      <text x="974" y="41" class="node-s">Vite · 73 单测 · 20 E2E · 621×5 i18n</text>
+      <text x="974" y="41" class="node-s">Vite · 78 单测 · 21 E2E · 643×5 i18n</text>
     </g>
   </g>
 
@@ -177,9 +177,9 @@
       <text x="812" y="23" class="node-t">📋 流程中心 P06 &amp; 版本</text>
       <text x="812" y="41" class="node-s">BPMN 2.0 · 4 步探测 · 回滚</text>
 
-      <rect x="1000" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#2E4C80" />
-      <text x="1012" y="23" class="node-t">⚙️ 管控台 C12 &amp; 6 语言</text>
-      <text x="1012" y="41" class="node-s">vMCP 预览 · 621×5 全量译</text>
+      <rect x="1000" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#991B1B" />
+      <text x="1012" y="23" class="node-t">🛡️ 管控台 C13 &amp; 6 语言</text>
+      <text x="1012" y="41" class="node-s">防投毒/脱敏 · vMCP · 643×5</text>
     </g>
   </g>
 
@@ -214,9 +214,9 @@
       <text x="614" y="24" class="node-t">🗣️ SPA &amp; I18nResponseAdvice</text>
       <text x="614" y="42" class="node-s">单端口 :8080 转发 · 11 控制器 6 语种本地化</text>
 
-      <rect x="900" y="0" width="288" height="56" rx="10" fill="url(#gwCardFill)" stroke="#06B6D4" />
-      <text x="914" y="24" class="node-t">⚡ MCP &amp; vMCP 聚合网关</text>
-      <text x="914" y="42" class="node-s">/mcp/v1 · /mcp/bundle · 动态工具发现</text>
+      <rect x="900" y="0" width="288" height="56" rx="10" fill="url(#gwCardFill)" stroke="#EF4444" />
+      <text x="914" y="24" class="node-t">⚡ MCP/vMCP &amp; 运行时内容防护</text>
+      <text x="914" y="42" class="node-s">防 Rug-Pull 熔断 · 局部隔离 · PII/密钥脱敏</text>
     </g>
   </g>
 
@@ -239,17 +239,17 @@
 
     <!-- 5 Cards (width=226, gap=14) -->
     <g transform="translate(14, 42)">
-      <rect x="0" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
-      <text x="14" y="23" class="node-t">🎁 McpBundleService</text>
-      <text x="14" y="41" class="node-s">vMCP 裁剪 · Tool Search · 视角预览</text>
+      <rect x="0" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#991B1B" />
+      <text x="14" y="23" class="node-t">🛡️ RuntimeGuardService</text>
+      <text x="14" y="41" class="node-s">SHA-256 熔断 · PII脱敏 · 演练台</text>
 
-      <rect x="240" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#0F766E" />
-      <text x="254" y="23" class="node-t">🛠️ CliPlatformService</text>
-      <text x="254" y="41" class="node-s">PAT 更新 · 零落盘 · 双向转 Skill/MCP</text>
+      <rect x="240" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
+      <text x="254" y="23" class="node-t">🎁 McpBundleService</text>
+      <text x="254" y="41" class="node-s">vMCP 裁剪 · 局部隔离 · Tool Search</text>
 
       <rect x="480" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#0F766E" />
-      <text x="494" y="23" class="node-t">🧪 CliSandboxExecutor</text>
-      <text x="494" y="41" class="node-s">AUTO/SUBPROCESS/DOCKER · 输出脱敏</text>
+      <text x="494" y="23" class="node-t">🧪 CLI 治理 &amp; 真沙箱执行器</text>
+      <text x="494" y="41" class="node-s">PAT 更新 · SUBPROCESS/DOCKER</text>
 
       <rect x="720" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
       <text x="734" y="23" class="node-t">🔄 BpmnWorkflowEngine</text>
@@ -277,7 +277,7 @@
     <rect x="0" y="0" width="1216" height="114" rx="14" fill="#091C1E" fill-opacity="0.78" stroke="#065F46" stroke-width="1" />
     <rect x="14" y="12" width="28" height="20" rx="5" fill="#10B981" />
     <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">05</text>
-    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 41 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
+    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 43 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
 
     <!-- 5 Cards (width=226, gap=14) -->
     <g transform="translate(14, 42)">
@@ -285,9 +285,9 @@
       <text x="14" y="23" class="node-t">🗄 IAM 身份域 (11 表)</text>
       <text x="14" y="42" class="node-s">permission_menu · oidc_state · user</text>
 
-      <rect x="240" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#4C1D95" />
-      <text x="254" y="23" class="node-t">🗄 MCP &amp; vMCP/网络 (12 表)</text>
-      <text x="254" y="42" class="node-s">mcp_bundle · asset_version · egress</text>
+      <rect x="240" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#991B1B" />
+      <text x="254" y="23" class="node-t">🗄 MCP/vMCP/防护 (14 表)</text>
+      <text x="254" y="42" class="node-s">contract_baseline · pii_rule · bundle</text>
 
       <rect x="480" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#0F766E" />
       <text x="494" y="23" class="node-t">🗄 CLI &amp; 客户端域 (6 表)</text>
@@ -299,7 +299,7 @@
 
       <rect x="960" y="0" width="228" height="56" rx="10" fill="url(#cardFill)" stroke="#155E75" />
       <text x="974" y="23" class="node-t">📦 单端口 Fat JAR &amp; Docker</text>
-      <text x="974" y="42" class="node-s">intellihub-backend-4.4.0.jar · Compose</text>
+      <text x="974" y="42" class="node-s">intellihub-backend-4.5.0.jar · Compose</text>
     </g>
   </g>
 

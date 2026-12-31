@@ -66,6 +66,12 @@ public class DataSeeder implements CommandLineRunner {
     private McpBundleToolMapper mcpBundleToolMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private McpContractBaselineMapper contractBaselineMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RuntimePiiRuleMapper runtimePiiRuleMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetVersionMapper assetVersionMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -163,6 +169,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureTargetClientSchemaAndSeed();
         ensureCliPlatformSchemaAndSeed();
         ensureMcpBundleSchemaAndSeed();
+        ensureRuntimeGuardSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -1185,6 +1192,7 @@ public class DataSeeder implements CommandLineRunner {
             boolean wasC10Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C10") == null);
             boolean wasC11Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C11") == null);
             boolean wasC12Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C12") == null);
+            boolean wasC13Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C13") == null);
             insertPermissionMenuIfMissing("C12", "岗位能力包 (vMCP)", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c12", "🎁", "#a78bfa", 215, "将多个 MCP / API 代理 / CLI 封装的精选工具按岗位打包为单一入口，支持工具裁剪与动态工具发现");
             insertPermissionMenuIfMissing("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", "🤖", "#a78bfa", 240, "配置大模型供应商、API Key 与实验场可用模型");
             insertPermissionMenuIfMissing("C10", "接入客户端管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c10", "💻", "#a78bfa", 250, "管理 Skill 与 MCP 支持的目标客户端、安装路径与 CLI 模板");
@@ -1196,17 +1204,18 @@ public class DataSeeder implements CommandLineRunner {
             // 5. 安全、网络与可观测 (SECOPS)
             insertPermissionMenuIfMissing("I04", "登录与安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/i04", "🔐", "#34d399", 405, "管理员工登录方式与单点登录（SSO）、账号与网关安全策略及在线会话");
             insertPermissionMenuIfMissing("C05", "网络与外联安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c05", "🌐", "#34d399", 410, "管理允许平台调用的外部地址、域名证书与网络开通申请");
+            insertPermissionMenuIfMissing("C13", "运行时内容防护", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c13", "🛡️", "#34d399", 415, "防 Rug-Pull 契约篡改熔断、Prompt 注入检测与网关响应敏感信息实时脱敏");
             insertPermissionMenuIfMissing("C06", "监控与全链路审计", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c06", "📊", "#34d399", 420, "查阅 MCP 调用监控、管理操作留痕与安全拦截审计日志");
 
             // One-time migration of existing iam_role.permissions_json when upgrading from legacy hardcoded menu tree
             if (wasEmpty) {
                 java.util.Map<String, String> upgradedBuiltins = java.util.Map.of(
-                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C07\",\"C05\",\"C06\"]",
-                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C07\",\"C05\",\"C06\"]",
-                        "ORG_ADMIN", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C07\",\"C06\"]",
-                        "PROVIDER", "[\"P01\",\"S01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\"]",
-                        "OPS_VERIFIER", "[\"P01\",\"P06\",\"C08\",\"C07\",\"C05\",\"C06\"]",
-                        "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C06\"]"
+                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C05\",\"C13\",\"C06\"]",
+                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C11\",\"C12\",\"C07\",\"C05\",\"C13\",\"C06\"]",
+                        "ORG_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C06\"]",
+                        "PROVIDER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\",\"C11\",\"C12\"]",
+                        "OPS_VERIFIER", "[\"P01\",\"L01\",\"P06\",\"C08\",\"C11\",\"C07\",\"C05\",\"C13\",\"C06\"]",
+                        "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C12\",\"C13\",\"C06\"]"
                 );
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
                 for (IamRole r : roleMapper.selectList(null)) {
@@ -1227,7 +1236,7 @@ public class DataSeeder implements CommandLineRunner {
                         } catch (Exception ignored) {}
                     }
                 }
-            } else if (wasC10Missing || wasC11Missing || wasC12Missing) {
+            } else if (wasC10Missing || wasC11Missing || wasC12Missing || wasC13Missing) {
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
                 if (wasC10Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN")) {
@@ -1243,6 +1252,11 @@ public class DataSeeder implements CommandLineRunner {
                 if (wasC12Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER", "SECURITY_AUDITOR")) {
                         addPermToRole(om, roleCode, "C12");
+                    }
+                }
+                if (wasC13Missing) {
+                    for (String roleCode : List.of("PLATFORM_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR")) {
+                        addPermToRole(om, roleCode, "C13");
                     }
                 }
             }
@@ -2249,5 +2263,146 @@ public class DataSeeder implements CommandLineRunner {
         t.setExposedToolName(exposedName); t.setToolDescription(desc);
         t.setInputSchemaJson(schemaJson); t.setRiskLevel(risk); t.setEnabled(true);
         mcpBundleToolMapper.insert(t);
+    }
+
+    private void ensureRuntimeGuardSchemaAndSeed() {
+        String[] ddls = {
+                """
+                CREATE TABLE IF NOT EXISTS `mcp_contract_baseline` (
+                  `mcp_code` VARCHAR(64) NOT NULL,
+                  `mcp_name` VARCHAR(160) DEFAULT '',
+                  `locked_version` VARCHAR(32) DEFAULT 'v1.0.0',
+                  `baseline_sha256` VARCHAR(128) NOT NULL,
+                  `baseline_tools_json` LONGTEXT,
+                  `latest_sha256` VARCHAR(128) NOT NULL,
+                  `latest_tools_json` LONGTEXT,
+                  `drift_status` VARCHAR(32) NOT NULL DEFAULT 'MATCHED',
+                  `prompt_injection_hits_json` TEXT,
+                  `circuit_broken` TINYINT(1) NOT NULL DEFAULT 0,
+                  `reapprove_order_no` VARCHAR(64) DEFAULT '',
+                  `last_checked_at` VARCHAR(32) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`mcp_code`),
+                  INDEX `idx_contract_drift` (`drift_status`, `circuit_broken`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `runtime_pii_rule` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `rule_code` VARCHAR(64) NOT NULL,
+                  `rule_name` VARCHAR(160) NOT NULL,
+                  `category` VARCHAR(32) NOT NULL DEFAULT 'BUILTIN_PII',
+                  `pattern_regex` VARCHAR(512) NOT NULL,
+                  `mask_strategy` VARCHAR(32) NOT NULL DEFAULT 'MASK_KEEP_EDGE',
+                  `replacement_tag` VARCHAR(80) DEFAULT '[REDACTED]',
+                  `sample_before` VARCHAR(255) DEFAULT '',
+                  `sample_after` VARCHAR(255) DEFAULT '',
+                  `description` VARCHAR(300) DEFAULT '',
+                  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                  `locked` TINYINT(1) NOT NULL DEFAULT 0,
+                  `hit_count` BIGINT NOT NULL DEFAULT 0,
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_pii_rule_code` (`rule_code`),
+                  INDEX `idx_pii_enabled` (`enabled`, `category`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """
+        };
+        for (String ddl : ddls) {
+            try { jdbcTemplate.execute(ddl); } catch (Exception ignored) {}
+        }
+
+        // Default global policy in iam_gateway_auth_config
+        if (gatewayAuthConfigMapper != null && gatewayAuthConfigMapper.selectById(RuntimeGuardService.POLICY_CONFIG_KEY) == null) {
+            IamGatewayAuthConfig cfg = new IamGatewayAuthConfig();
+            cfg.setConfigKey(RuntimeGuardService.POLICY_CONFIG_KEY);
+            cfg.setConfigJson("{\"rugPullMode\":\"AUTO_BREAK\",\"promptInjectionGuardEnabled\":true,\"piiAction\":\"MASK\",\"piiScope\":\"ALL\",\"bundleIsolationMode\":\"LOCAL_ISOLATION\"}");
+            gatewayAuthConfigMapper.insert(cfg);
+        }
+
+        // Seed 5 built-in PII/secret rules (including locked secret redline) + 1 custom enterprise rule
+        if (runtimePiiRuleMapper != null && runtimePiiRuleMapper.selectCount(null) == 0) {
+            insertSeedPiiRule("pii_builtin_secret", "SEC_CREDENTIAL_REDLINE", "平台密钥 / 云厂商 AK / 私钥红线",
+                    "SECRET_REDLINE",
+                    "(?:sk-[A-Za-z0-9_\\-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|LTAI[A-Za-z0-9]{12,}|ih_pat_[A-Za-z0-9]{12,}|app_live_[A-Za-z0-9]{12,}|mcp_live_[A-Za-z0-9]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)",
+                    "REPLACE_TAG", "[REDACTED_SECRET]",
+                    "token=ih_pat_9f8a7b6c5d4e3f2a1b0c, key=sk-prod1234567890abcdef",
+                    "token=[REDACTED_SECRET], key=[REDACTED_SECRET]",
+                    "覆盖 OpenAI/GitHub/AWS/阿里云 AK、智枢 PAT/App Key 及 PEM 私钥，企业安全红线强制锁定不可关闭",
+                    true, true, 12L);
+            insertSeedPiiRule("pii_builtin_mobile", "PII_CN_MOBILE", "中国大陆 11 位手机号",
+                    "BUILTIN_PII", "(?<!\\d)1[3-9]\\d{9}(?!\\d)",
+                    "MASK_KEEP_EDGE", "[REDACTED_PHONE]",
+                    "联系电话 13800138000", "联系电话 138****8000",
+                    "保留前 3 位与后 4 位，隐藏中间 4 位敏感号码",
+                    true, false, 186L);
+            insertSeedPiiRule("pii_builtin_idcard", "PII_CN_IDCARD", "中国大陆 18 位身份证号",
+                    "BUILTIN_PII", "(?<!\\d)[1-9]\\d{5}(?:19|20)\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3}[0-9Xx](?!\\d)",
+                    "MASK_KEEP_EDGE", "[REDACTED_IDCARD]",
+                    "证件号 110101199001011234", "证件号 110101********1234",
+                    "保留行政区划前 6 位与末 4 位，脱敏出生日期与顺序码",
+                    true, false, 47L);
+            insertSeedPiiRule("pii_builtin_bank", "PII_BANK_CARD", "银行卡号（16-19 位）",
+                    "BUILTIN_PII", "(?<!\\d)(?:62|4\\d|5[1-5])\\d{14,17}(?!\\d)",
+                    "MASK_KEEP_EDGE", "[REDACTED_CARD]",
+                    "结算卡 6222021001123457890", "结算卡 6222 **** **** 7890",
+                    "匹配主流银联/Visa/MasterCard 卡号并保留首尾 4 位",
+                    true, false, 9L);
+            insertSeedPiiRule("pii_builtin_email", "PII_EMAIL", "企业与个人电子邮箱",
+                    "BUILTIN_PII", "[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}",
+                    "MASK_KEEP_EDGE", "[REDACTED_EMAIL]",
+                    "联系人 zhangwei@corp.cn", "联系人 z***@corp.cn",
+                    "保留邮箱首字母与域名后缀，防止员工与客户邮箱批量外泄",
+                    true, false, 73L);
+            insertSeedPiiRule("pii_custom_floor_price", "CUSTOM_CONTRACT_PRICE", "合同底价与折扣红线（自定义示例）",
+                    "CUSTOM_REGEX", "(?:合同底价|内部结算价|最低折扣)[：:=]\\s*[¥￥]?[0-9,.]+(?:万|元|%)?",
+                    "REPLACE_TAG", "[REDACTED_INTERNAL_PRICE]",
+                    "合同底价：¥185.5万", "[REDACTED_INTERNAL_PRICE]",
+                    "企业自定义业务机密脱敏示例，支持管理员按需编辑或新增正则规则",
+                    true, false, 5L);
+        }
+
+        // Seed initial SHA-256 baselines for all published MCPs
+        if (contractBaselineMapper != null && mcpMapper != null) {
+            List<McpService> published = mcpMapper.selectList(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<McpService>()
+                            .eq(McpService::getStatus, "PUBLISHED"));
+            String now = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            for (McpService m : published) {
+                if (contractBaselineMapper.selectById(m.getMcpCode()) != null) continue;
+                String norm = RuntimeGuardService.normalizeToolsJson(m.getToolsJson());
+                String sha = RuntimeGuardService.computeToolsSha256(norm);
+                McpContractBaseline b = new McpContractBaseline();
+                b.setMcpCode(m.getMcpCode());
+                b.setMcpName(m.getNameCn());
+                b.setLockedVersion(m.getActiveVersion() != null && !m.getActiveVersion().isBlank() ? m.getActiveVersion() : "v1.0.0");
+                b.setBaselineSha256(sha);
+                b.setBaselineToolsJson(norm);
+                b.setLatestSha256(sha);
+                b.setLatestToolsJson(norm);
+                b.setDriftStatus("MATCHED");
+                b.setPromptInjectionHitsJson("[]");
+                b.setCircuitBroken(false);
+                b.setReapproveOrderNo("");
+                b.setLastCheckedAt(now);
+                b.setUpdatedBy("系统初始化锁定");
+                b.setUpdatedAt(now);
+                contractBaselineMapper.insert(b);
+            }
+        }
+    }
+
+    private void insertSeedPiiRule(String id, String code, String name, String category, String regex,
+                                   String strategy, String tag, String before, String after, String desc,
+                                   boolean enabled, boolean locked, long hits) {
+        RuntimePiiRule r = new RuntimePiiRule();
+        r.setId(id); r.setRuleCode(code); r.setRuleName(name); r.setCategory(category);
+        r.setPatternRegex(regex); r.setMaskStrategy(strategy); r.setReplacementTag(tag);
+        r.setSampleBefore(before); r.setSampleAfter(after); r.setDescription(desc);
+        r.setEnabled(enabled); r.setLocked(locked); r.setHitCount(hits);
+        r.setUpdatedBy("系统内置"); r.setUpdatedAt("2026-12-31 12:00");
+        runtimePiiRuleMapper.insert(r);
     }
 }

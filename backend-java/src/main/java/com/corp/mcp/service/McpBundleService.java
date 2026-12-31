@@ -49,6 +49,9 @@ public class McpBundleService {
     @Autowired(required = false)
     private CliCommandPolicyMapper cliPolicyMapper;
 
+    @Autowired(required = false)
+    private RuntimeGuardService runtimeGuardService;
+
     public McpBundleService(McpBundleMapper bundleMapper,
                             McpBundleToolMapper bundleToolMapper,
                             McpServiceMapper mcpMapper,
@@ -738,8 +741,12 @@ public class McpBundleService {
             return Map.of("httpStatus", 200, "body", Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("prompts", List.of())));
         }
 
-        List<McpBundleTool> enabledTools = bundleToolMapper.selectList(
+        List<McpBundleTool> allEnabledTools = bundleToolMapper.selectList(
                 new LambdaQueryWrapper<McpBundleTool>().eq(McpBundleTool::getBundleCode, bundleCode).eq(McpBundleTool::getEnabled, true));
+        Set<String> brokenMcpCodes = runtimeGuardService != null ? runtimeGuardService.listCircuitBrokenMcpCodes() : Set.of();
+        List<McpBundleTool> enabledTools = brokenMcpCodes.isEmpty()
+                ? allEnabledTools
+                : allEnabledTools.stream().filter(t -> !brokenMcpCodes.contains(t.getSourceMcpCode())).toList();
 
         if ("tools/list".equals(method)) {
             List<Map<String, Object>> toolsList = buildGatewayToolsList(bundle, enabledTools);
@@ -781,6 +788,22 @@ public class McpBundleService {
             }
 
             String finalTarget = targetToolName;
+            // Check if the target tool belongs to a circuit-broken source MCP (local per-MCP isolation)
+            McpBundleTool isolatedMatch = allEnabledTools.stream()
+                    .filter(t -> brokenMcpCodes.contains(t.getSourceMcpCode())
+                            && (finalTarget.equals(t.getExposedToolName()) || finalTarget.equals(t.getOriginalToolName())))
+                    .findFirst().orElse(null);
+            if (isolatedMatch != null) {
+                recordBundleAudit(bundle, isolatedMatch, callerLabel, "403 CONTRACT_DRIFT_BLOCKED", 4, targetArgs,
+                        "运行时内容防护局部隔离：来源服务触发防 Rug-Pull 契约熔断");
+                return Map.of("httpStatus", 200, "body", Map.of("jsonrpc", "2.0", "id", id, "result", Map.of(
+                        "isError", true,
+                        "content", List.of(Map.of("type", "text", "text",
+                                "运行时内容防护局部隔离（CONTRACT_DRIFT_BLOCKED）：底层来源服务「" + isolatedMatch.getSourceMcpName()
+                                        + "」检测到契约篡改或投毒风险已熔断，该工具已被自动屏蔽，岗位能力包内其他正常工具不受影响。"))
+                )));
+            }
+
             McpBundleTool matchedTool = enabledTools.stream()
                     .filter(t -> finalTarget.equals(t.getExposedToolName()) || finalTarget.equals(t.getOriginalToolName()))
                     .findFirst().orElse(null);
@@ -936,6 +959,12 @@ public class McpBundleService {
                         Map<String, Object> up = apiProxyService.invokeUpstream(srcId, httpMethod, httpPath, args, src.getTimeoutMs());
                         String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("message", up.getOrDefault("error", ""))));
                         boolean ok = Boolean.TRUE.equals(up.get("ok"));
+                        if (runtimeGuardService != null) {
+                            RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(
+                                    respTxt, "bundle:" + bundle.getBundleCode() + ":" + tool.getExposedToolName(), true);
+                            respTxt = rr.redactedText();
+                            if (rr.blocked()) ok = false;
+                        }
                         recordBundleAudit(bundle, tool, callerLabel, ok ? "200 OK" : "HTTP " + up.get("status"),
                                 up.get("latencyMs") instanceof Number n ? n.intValue() : 20, args, respTxt);
                         return Map.of("isError", !ok, "content", List.of(Map.of("type", "text", "text", respTxt)));
@@ -952,6 +981,12 @@ public class McpBundleService {
                     src, tool.getOriginalToolName(), args, uid, uname, "vmcp-bundle:" + bundle.getBundleCode(), hitlApproved);
             boolean ok = Boolean.TRUE.equals(cliRes.get("ok"));
             String outTxt = ok ? safe(cliRes.get("stdout"), safe(cliRes.get("message"))) : safe(cliRes.get("message"), "CLI 安全护栏拦截");
+            if (runtimeGuardService != null) {
+                RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(
+                        outTxt, "bundle:" + bundle.getBundleCode() + ":" + tool.getExposedToolName(), true);
+                outTxt = rr.redactedText();
+                if (rr.blocked()) ok = false;
+            }
             recordBundleAudit(bundle, tool, callerLabel, ok ? "200 OK" : "403 CLI_BLOCKED",
                     cliRes.get("latencyMs") instanceof Number n ? n.intValue() : 25, args, outTxt);
             return Map.of("isError", !ok, "content", List.of(Map.of("type", "text", "text", outTxt)));
@@ -969,8 +1004,15 @@ public class McpBundleService {
         payload.put("exposedToolName", tool.getExposedToolName());
         payload.put("arguments", args);
         String outJson = toJson(payload);
-        recordBundleAudit(bundle, tool, callerLabel, "200 OK", 28, args, outJson);
-        return Map.of("isError", false, "content", List.of(Map.of("type", "text", "text", outJson)));
+        boolean ok = true;
+        if (runtimeGuardService != null) {
+            RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(
+                    outJson, "bundle:" + bundle.getBundleCode() + ":" + tool.getExposedToolName(), true);
+            outJson = rr.redactedText();
+            if (rr.blocked()) ok = false;
+        }
+        recordBundleAudit(bundle, tool, callerLabel, ok ? "200 OK" : "403 RUNTIME_PII_BLOCKED", 28, args, outJson);
+        return Map.of("isError", !ok, "content", List.of(Map.of("type", "text", "text", outJson)));
     }
 
     private void recordBundleAudit(McpBundle bundle, McpBundleTool tool, String caller, String status,

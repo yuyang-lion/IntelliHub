@@ -41,6 +41,9 @@ public class BpmnWorkflowEngine {
     @Autowired(required = false)
     private McpBundleMapper mcpBundleMapper;
     @Autowired(required = false)
+    @Lazy
+    private RuntimeGuardService runtimeGuardService;
+    @Autowired(required = false)
     private SysAuditLogService sysAuditLogService;
 
     @Autowired
@@ -788,6 +791,11 @@ public class BpmnWorkflowEngine {
                 mcp.setUpdatedBy(actorName);
                 if (setFeatured) mcp.setFeatured(true);
                 mcpMapper.updateById(mcp);
+                if (runtimeGuardService != null) {
+                    runtimeGuardService.lockBaseline(mcp, actorName);
+                }
+            } else if ("CONTRACT_REAPPROVE".equals(order.getOrderType()) && runtimeGuardService != null) {
+                runtimeGuardService.restoreVerifiedBaseline(order.getMcpCode(), actorId, actorName);
             } else if ("SKILL_PUBLISH".equals(order.getOrderType())) {
                 SkillAsset sk = skillAssetMapper.selectById(order.getMcpCode());
                 if (sk != null) {

@@ -183,6 +183,7 @@ public class ProcessCenterController {
             case "CLI_PUBLISH" -> "CLI 工具上架审批";
             case "CLI_VERSION_PUBLISH" -> "CLI 新版本发布审批";
             case "BUNDLE_PUBLISH" -> "岗位能力包 (vMCP) 发布审批";
+            case "CONTRACT_REAPPROVE" -> "MCP 契约变更安全复审";
             case "NET_POLICY" -> "网络开通与外联放行申请";
             default -> "企业能力审批流程";
         };

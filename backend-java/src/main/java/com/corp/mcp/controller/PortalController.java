@@ -8,6 +8,7 @@ import com.corp.mcp.service.BpmnWorkflowEngine;
 import com.corp.mcp.service.CliPlatformService;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
+import com.corp.mcp.service.RuntimeGuardService;
 import com.corp.mcp.service.UserSessionContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,6 +42,8 @@ public class PortalController {
     private ApiProxyService apiProxyService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private CliPlatformService cliPlatformService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RuntimeGuardService runtimeGuardService;
     private final ObjectMapper jsonMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -365,6 +368,12 @@ public class PortalController {
         McpService m = mcpMapper.selectById(code);
         boolean isPrivileged = sessionContext.hasAnyRole(iam,
                 "PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER", "OPS_VERIFIER");
+        if (runtimeGuardService != null && runtimeGuardService.isCircuitBroken(code)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", RuntimeGuardService.ERROR_CONTRACT_BLOCKED,
+                    "message", "运行时内容防护熔断：该 MCP 服务检测到上游契约篡改或工具投毒风险，网关已自动熔断拦截，请在「运行时内容防护」核验复审"
+            ));
+        }
         if (!isPrivileged) {
             if (m == null || !"PUBLISHED".equals(m.getStatus()) || !"LISTED".equals(m.getMarketStatus())) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
@@ -444,6 +453,33 @@ public class PortalController {
             ));
         }
 
+        Map<String, Object> rawResult = new LinkedHashMap<>();
+        rawResult.put("BizCode", "0000");
+        rawResult.put("status", "ok");
+        rawResult.put("toolName", toolName);
+        rawResult.put("echoedArgs", body.getOrDefault("arguments", Map.of()));
+        String rawJson = engine != null ? engine.toJson(rawResult) : String.valueOf(rawResult);
+        Object finalResult = rawResult;
+        List<Map<String, Object>> redactionHits = List.of();
+        if (runtimeGuardService != null) {
+            RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(rawJson, "inspector:" + code + ":" + toolName, true);
+            redactionHits = rr.hits();
+            if (rr.blocked()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", RuntimeGuardService.ERROR_PII_BLOCKED,
+                        "message", rr.redactedText(),
+                        "redactionHits", redactionHits
+                ));
+            }
+            if (rr.totalHits() > 0) {
+                try {
+                    finalResult = jsonMapper.readValue(rr.redactedText(), Map.class);
+                } catch (Exception ignored) {
+                    finalResult = Map.of("redactedText", rr.redactedText());
+                }
+            }
+        }
+
         McpAuditLog log = new McpAuditLog();
         log.setTraceId("tr-" + UUID.randomUUID().toString().substring(0, 12));
         log.setMessageId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
@@ -456,14 +492,15 @@ public class PortalController {
         log.setLatencyMs(64);
         log.setStatus("200 OK");
         log.setReqSummary(engine.toJson(body.get("arguments")));
-        log.setRespSummary("{\"BizCode\":\"0000\",\"status\":\"ok\"}");
+        log.setRespSummary(engine != null ? engine.toJson(finalResult) : "{\"BizCode\":\"0000\",\"status\":\"ok\"}");
         auditMapper.insert(log);
 
         return ResponseEntity.ok(Map.of(
                 "statusCode", 200,
                 "latencyMs", 64,
                 "messageId", log.getMessageId(),
-                "result", Map.of("BizCode", "0000", "status", "ok", "toolName", toolName, "echoedArgs", body.getOrDefault("arguments", Map.of()))
+                "redactionHits", redactionHits,
+                "result", finalResult
         ));
     }
 
@@ -944,6 +981,13 @@ public class PortalController {
                         "error", Map.of("code", -32004, "message", "MCP 服务不存在：" + mcpCode)
                 ));
             }
+            if (runtimeGuardService != null && runtimeGuardService.isCircuitBroken(mcpCode)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "jsonrpc", "2.0", "id", id,
+                        "error", Map.of("code", -32010, "message",
+                                "运行时内容防护熔断（CONTRACT_DRIFT_BLOCKED）：该 MCP 服务检测到上游契约篡改或工具投毒风险，网关已自动熔断拦截，请联系安全管理员在「运行时内容防护」核验复审。")
+                ));
+            }
             List<Map<String, Object>> normalizedTools = normalizeMcpTools(m.getToolsJson());
             return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", Map.of("tools", normalizedTools)));
         }
@@ -953,6 +997,13 @@ public class PortalController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
                         "jsonrpc", "2.0", "id", id,
                         "error", Map.of("code", -32004, "message", "MCP 服务不存在：" + mcpCode)
+                ));
+            }
+            if (runtimeGuardService != null && runtimeGuardService.isCircuitBroken(mcpCode)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "jsonrpc", "2.0", "id", id,
+                        "error", Map.of("code", -32010, "message",
+                                "运行时内容防护熔断（CONTRACT_DRIFT_BLOCKED）：该 MCP 服务检测到上游契约篡改或工具投毒风险，网关已自动熔断拦截。")
                 ));
             }
             Map<String, Object> params = rpc.get("params") instanceof Map<?, ?> pm ? (Map<String, Object>) pm : Map.of();
@@ -986,11 +1037,17 @@ public class PortalController {
                                     : (ssrfBlocked ? "403 SSRF_BLOCKED" : ("HTTP " + up.get("status"))));
                             log.setReqSummary(engine.toJson(args));
                             String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("message", up.getOrDefault("error", ""))));
+                            boolean proxyOk = Boolean.TRUE.equals(up.get("ok"));
+                            if (runtimeGuardService != null) {
+                                RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(respTxt, "mcp:" + mcpCode + ":" + toolName, true);
+                                respTxt = rr.redactedText();
+                                if (rr.blocked()) proxyOk = false;
+                            }
                             log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
                             auditMapper.insert(log);
 
                             Map<String, Object> rpcResult = new LinkedHashMap<>();
-                            rpcResult.put("isError", !Boolean.TRUE.equals(up.get("ok")));
+                            rpcResult.put("isError", !proxyOk);
                             rpcResult.put("content", List.of(Map.of("type", "text", "text", respTxt)));
                             return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", rpcResult));
                         }
@@ -1027,6 +1084,11 @@ public class PortalController {
                 String textOut = cliOk
                         ? String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")))
                         : String.valueOf(cliRes.getOrDefault("message", "CLI 安全护栏已拦截本次调用"));
+                if (runtimeGuardService != null) {
+                    RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(textOut, "mcp:" + mcpCode + ":" + toolName, true);
+                    textOut = rr.redactedText();
+                    if (rr.blocked()) cliOk = false;
+                }
                 Map<String, Object> rpcResult = new LinkedHashMap<>();
                 rpcResult.put("isError", !cliOk);
                 rpcResult.put("content", List.of(Map.of("type", "text", "text", textOut)));
@@ -1043,6 +1105,12 @@ public class PortalController {
             payload.put("arguments", args);
             payload.put("gateway", "IntelliHub MCP Gateway");
             String resultJson = engine != null ? engine.toJson(payload) : String.valueOf(payload);
+            boolean nativeOk = true;
+            if (runtimeGuardService != null) {
+                RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(resultJson, "mcp:" + mcpCode + ":" + toolName, true);
+                resultJson = rr.redactedText();
+                if (rr.blocked()) nativeOk = false;
+            }
 
             if (auditMapper != null) {
                 McpAuditLog log = new McpAuditLog();
@@ -1055,14 +1123,14 @@ public class PortalController {
                 log.setCaller("MCP Client (Streamable HTTP)");
                 log.setAgent("IntelliHub MCP Gateway");
                 log.setLatencyMs(42);
-                log.setStatus("200 OK");
+                log.setStatus(nativeOk ? "200 OK" : "403 RUNTIME_PII_BLOCKED");
                 log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
                 log.setRespSummary(resultJson.length() > 300 ? resultJson.substring(0, 300) : resultJson);
                 auditMapper.insert(log);
             }
 
             Map<String, Object> callResult = new LinkedHashMap<>();
-            callResult.put("isError", false);
+            callResult.put("isError", !nativeOk);
             callResult.put("content", List.of(Map.of("type", "text", "text", resultJson)));
             return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", callResult));
         }

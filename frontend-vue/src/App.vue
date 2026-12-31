@@ -100,7 +100,7 @@ import { t } from "./i18n.js";
 import { getFirstAllowedConsolePath } from "./router.js";
 import LanguageSwitcher from "./components/LanguageSwitcher.vue";
 
-const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12"]);
+const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13"]);
 
 const route = useRoute();
 const router = useRouter();

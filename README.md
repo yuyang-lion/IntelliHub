@@ -21,9 +21,11 @@
 
 ---
 
-**智枢（IntelliHub）**是面向企业的 **MCP（Model Context Protocol）+ 虚拟聚合 MCP（vMCP）+ AI Skill + 企业级 CLI** 统一注册、零信任网关鉴权、出网 SSRF 安全治理、BPMN 2.0 审批编排、全栈审计与双引擎调试平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 **41 表** + bpmn-js），采用单端口（`8080`）与 6 国语言自动探测架构，开箱即用。
+**智枢（IntelliHub）**是面向企业的 **MCP（Model Context Protocol）+ 虚拟聚合 MCP（vMCP）+ AI Skill + 企业级 CLI** 统一注册、零信任网关鉴权、**OWASP MCP 运行时内容防护**、出网 SSRF 安全治理、BPMN 2.0 审批编排、全栈审计与双引擎调试平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 **43 表** + bpmn-js），采用单端口（`8080`）与 6 国语言自动探测架构，开箱即用。
 
-## 核心亮点（v4.4）
+## 核心亮点（v4.5）
+
+- **OWASP MCP 运行时内容与契约防护（v4.5 重磅新增）**：补齐“准入审批 + 出网防火墙 + 运行时内容护栏”最后一块零信任拼图（对标 OWASP MCP Top 10 `MCP-01` 工具投毒 / `MCP-05` 敏感数据外泄）。① **防 Rug-Pull 契约静默篡改熔断**：审批上架自动锁定规范化 Tools SHA-256 指纹基线，实时扫描 `<IMPORTANT>` / `ignore previous instructions` / `exfiltrate` / 凭据外传等多语种 Prompt 注入投毒；命中异常立即熔断单 MCP 网关（`403 CONTRACT_DRIFT_BLOCKED`），并对关联岗位能力包（vMCP）执行 **局部隔离**（仅屏蔽异常 MCP 工具，包内其余正常工具照常可用），配套逐行 Diff 对比、禁止绕过审批直接信任与 BPMN 2.0 安全复审；② **响应体 PII 与密钥实时脱敏中间件**：全网关返回链路默认开启自动掩码脱敏，内置 5 大开箱规则（平台密钥/云 AK/私钥红线强制锁定不可关闭 + 手机号/身份证/银行卡/邮箱）及防 ReDoS 自定义正则，配套零副作用「实时安全检测与脱敏演练台」。
 
 - **虚拟聚合 MCP（岗位能力包 / vMCP）与动态工具发现（v4.4 重磅新增）**：将分散在原生 MCP、存量 API 代理与 CLI 封装中的精选工具按岗位/角色打包为 **1 条统一网关入口**（`/mcp/bundle/{bundleCode}`），支持跨服务工具裁剪、防冲突域前缀与全员热更新；独创 **「标准直接暴露 vs ⚡动态工具发现（Tool Search）」**双模式（动态模式仅向 WorkBuddy / Cursor 暴露 `intellihub_search_tools` + `intellihub_call_tool` **2 个极简元工具**并附聚合域摘要，根治超 80 工具告警、省 65%+ Token）；管控台内置 **「按员工视角预览（Preview as User）」+ 安全策略可视化拓扑**，门户提供员工 1 条配置极简接入与 MCP 详情页防重复挂载提醒，含写/高危工具包强制走 BPMN 2.0 审批（`WF_GLOBAL_BUNDLE_PUBLISH`）。
 
@@ -32,24 +34,24 @@
 - **零信任 MCP 网关 & 分层凭证体系**：原生支持 Streamable HTTP / SSE 与 JSON-RPC 2.0，提供企业应用 API Key（`app_live_*`）+ 个人访问令牌 PAT（`ih_pat_*`）双活策略、24h 密钥平滑轮换，全栈强锁仅 `PUBLISHED && LISTED` 资产可曝光与调用。
 - **企业级 OIDC PKCE 单点登录 & 生产鉴权加固**：完整实现标准 **OIDC Authorization Code + PKCE (S256) + JWKS RS256 验签**、属性映射（`attrMapping`）与首次登录自动开户（`ssoAutoProvision`）；生产模式（`APP_DEMO_MODE=false`）默认阻断模拟登录，落地 **内置超管防误删保护**、**DB 级多副本共享失败锁定（HTTP 423）**、动态会话时长、PBKDF2 密码迁移与多标签页 401 同步回收。
 - **网络与外联安全（SSRF 防护） & 存量 API 零代码封装**：内置 `OutboundUrlGuard` 4 项不可绕过 SSRF 安全底线，同步守护 **存量 API 封装代理** 与 **CLI 外部下载/私服源**；支持「默认安全 / 仅限名单内地址」「直接拦截 / 灰度试跑」、平台域名证书管理及 BPMN 审批网络开通申请单；MCP、Skill 与 CLI 共享统一多版本工作台。
-- **动态 RBAC 权限、全站表格交互 & 6 语言门禁**：数据库驱动动态菜单树（`iam_permission_menu`）并全栈打通 `dataScope` 隔离；全站列表统一分页、列锁定与列宽拖拽；4-Tab 防篡改审计中心（MCP / CLI / 管理操作 Before-After Diff / 安全拦截）；CI 覆盖 **73 项 JUnit 5 单元测试**、**20 套件全链路 E2E** 与全栈 6 语言门禁（`110×6` + `621×5` 全量词典）。
+- **动态 RBAC 权限、全站表格交互 & 6 语言门禁**：数据库驱动动态菜单树（`iam_permission_menu`）并全栈打通 `dataScope` 隔离；全站列表统一分页、列锁定与列宽拖拽；4-Tab 防篡改审计中心（MCP / CLI / 管理操作 Before-After Diff / 安全拦截）；CI 覆盖 **78 项 JUnit 5 单元测试**、**21 套件全链路 E2E** 与全栈 6 语言门禁（`111×6` + `643×5` 全量词典）。
 
 ## 全栈系统架构图
 
-> 💡 **在线动态交互架构图**：支持点击 **32 个真实源码节点**查看路由/表结构、实时关键词筛选，并支持 **8 条核心链路动画演示** → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
+> 💡 **在线动态交互架构图**：支持点击 **33 个真实源码节点**查看路由/表结构、实时关键词筛选，并支持 **9 条核心链路动画演示** → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub 智枢 v4.4 全栈系统架构图" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub 智枢 v4.5 全栈系统架构图" width="100%" />
   </a>
 </p>
 
-## 核心文档与交互资产（v4.4）
+## 核心文档与交互资产（v4.5）
 
 | 文档 / 资产 | 说明 | 入口 |
 | :--- | :--- | :--- |
 | **官方网站（6 国语言）** | GitHub Pages 托管产品官网 | <https://yuyang-lion.github.io/IntelliHub/> |
-| **动态交互架构图** | 32 节点源码/表结构探查 + 8 条核心链路单步动画（41 张 MySQL 表） | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [矢量图](./docs/assets/architecture.svg) |
+| **动态交互架构图** | 33 节点源码/表结构探查 + 9 条核心链路单步动画（43 张 MySQL 表） | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [矢量图](./docs/assets/architecture.svg) |
 | **产品使用手册** | 门户/管控全功能操作、CLI 管理平台、OIDC PKCE 接入与运维排障 | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## 快速启动

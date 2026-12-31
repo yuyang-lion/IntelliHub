@@ -21,22 +21,24 @@
 
 ---
 
-**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools, **virtuelle MCP-Bundles (vMCP)**, **AI-Skills (`SKILL.md`)** und **Enterprise-CLIs**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (**41 Tabellen**) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
+**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, **OWASP-MCP-Laufzeitschutz-**, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools, **virtuelle MCP-Bundles (vMCP)**, **AI-Skills (`SKILL.md`)** und **Enterprise-CLIs**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (**43 Tabellen**) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
 
-## Kernfunktionen (v4.4)
+## Kernfunktionen (v4.5)
+
+- **OWASP MCP Laufzeit-Inhalts- & Vertragsschutz (Neu in v4.5)**: Sperrt bei Freigabe deterministische SHA-256-Tool-Vertrags-Baselines und erkennt mehrsprachige Prompt-Injection-/Rug-Pull-Angriffe; manipulierte MCPs werden sofort gesperrt (`403 CONTRACT_DRIFT_BLOCKED`), während verknüpfte vMCP-Bundles **lokale Isolation pro MCP** anwenden (gesunde Tools laufen weiter), inkl. Zeilen-Diff, BPMN-2.0-Neufreigabe sowie **Echtzeit-PII- & Geheimnis-Schwärzung** (gesperrte Secret-Redline, ReDoS-Schutz & Live-Simulator).
 
 - **Virtuelle MCP-Bundles (vMCP) & Dynamische Tool-Suche (Neu in v4.4)**: Bündelt kuratierte Tools aus nativen MCPs, API-Proxys und CLI-Wrappern unter **1 einheitlichen Endpunkt (`/mcp/bundle/{code}`)** pro Rolle inkl. Zero-Touch-Hot-Reload, **Dynamic Tool Search** (nur 2 Meta-Tools statt >80, 65%+ Token-Ersparnis), **Preview as User** + Sicherheits-Topologie, Duplikat-Warnung und bedingter BPMN-Freigabe.
 
 - **Enterprise CLI-Management-Plattform (Neu in v4.3)**: Einheitliche Governance für interne, kommerzielle und Open-Source-CLIs mit **4-Zustands-Dynamikformular** (Herkunft × Distribution × Ausführungsmodus + echter Binary-Upload & SHA-256), **zwingender BPMN-2.0-Freigabe**, Multi-Version-Switch/Rollback/Recall und **Plattform-Update-Service** (`Bearer ih_pat_*`). Kombiniert lokale `ih`-Zero-Disk-Credential-Injektion mit steckbarer Cloud-Sandbox `CliSandboxExecutor` (`AUTO | SUBPROCESS | DOCKER`, Secret-Maskierung), 4-stufigen Subcommand-Guardrails, **1-Klick CLI→Skill & CLI→MCP (`CLI_WRAPPER` Gateway-Bridge)** sowie `OutboundUrlGuard`-Prüfung.
 - **Konfigurierbare Ziel-Clients (Neu in v4.3)**: Zentrale Pflege von `Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify` und eigenen Clients inkl. Verzeichnis- & Befehls-Templates mit Live-Sync zum Skill- & CLI-Marktplatz.
 - **Zero-Trust MCP-Gateway & OIDC PKCE SSO**: Streamable HTTP / SSE & JSON-RPC 2.0, App-API-Keys (`app_live_*`) + PATs (`ih_pat_*`), Standard-OIDC PKCE (S256) + JWKS RS256, DB-gestützte Sperre (HTTP 423) und Multi-Tab-401-Sync.
-- **SSRF-Egress-Schutz, No-Code API-zu-MCP & 4-Tab-Audit**: `OutboundUrlGuard` (schützt API-Proxys & CLI-Quellen), dynamisches RBAC, globale Tabellen-Pagination/Spalten-Pinning, 4-Tab-Audit (MCP / CLI / Admin-Diff / Sicherheit) und **73 JUnit-5-Tests + 20 E2E + 6-Sprachen-Gate (621×5)**.
+- **SSRF-Egress-Schutz, No-Code API-zu-MCP & 4-Tab-Audit**: `OutboundUrlGuard` (schützt API-Proxys & CLI-Quellen), dynamisches RBAC, globale Tabellen-Pagination/Spalten-Pinning, 4-Tab-Audit (MCP / CLI / Admin-Diff / Sicherheit) und **78 JUnit-5-Tests + 21 E2E + 6-Sprachen-Gate (643×5)**.
 
 ## Schnellstart
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.3 Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.5 Architecture" width="100%" />
   </a>
 </p>
 

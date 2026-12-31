@@ -188,7 +188,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.4.0.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.5.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -211,10 +211,10 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端 73 项 JUnit 5 单元测试（含 vMCP 岗位能力包/动态工具发现/视角预览、CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
+  # 运行后端全量 JUnit 5 单元测试（含 v4.5 运行时防 Rug-Pull 契约熔断与 PII/密钥实时脱敏、vMCP 岗位能力包/动态工具发现/视角预览、CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行 20 套件全栈端到端自动化回归（含 vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
+  # 运行全栈端到端自动化回归（含 v4.5 运行时契约熔断、能力包局部隔离与响应脱敏、vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

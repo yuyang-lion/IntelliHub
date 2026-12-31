@@ -68,7 +68,7 @@
                   <div style="min-width:0">
                     <div style="font-weight:700;font-size:15px;color:#0f172a">{{ c.nameCn }}</div>
                     <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#059669;font-weight:600">
-                      $ {{ c.commandName }} · {{ c.activeVersion || c.version }}
+                      {{ c.commandName }} · {{ c.activeVersion || c.version }}
                     </div>
                   </div>
                 </div>

@@ -769,3 +769,45 @@ CREATE TABLE IF NOT EXISTS `mcp_bundle_tool` (
   INDEX `idx_bundle_tool_code` (`bundle_code`, `enabled`),
   INDEX `idx_bundle_tool_src` (`source_mcp_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 42. MCP 运行时契约基线与防 Rug-Pull 巡检表 (v4.5)
+CREATE TABLE IF NOT EXISTS `mcp_contract_baseline` (
+  `mcp_code` VARCHAR(64) NOT NULL,
+  `mcp_name` VARCHAR(160) DEFAULT '',
+  `locked_version` VARCHAR(32) DEFAULT 'v1.0.0',
+  `baseline_sha256` VARCHAR(128) NOT NULL,
+  `baseline_tools_json` LONGTEXT,
+  `latest_sha256` VARCHAR(128) NOT NULL,
+  `latest_tools_json` LONGTEXT,
+  `drift_status` VARCHAR(32) NOT NULL DEFAULT 'MATCHED',
+  `prompt_injection_hits_json` TEXT,
+  `circuit_broken` TINYINT(1) NOT NULL DEFAULT 0,
+  `reapprove_order_no` VARCHAR(64) DEFAULT '',
+  `last_checked_at` VARCHAR(32) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`mcp_code`),
+  INDEX `idx_contract_drift` (`drift_status`, `circuit_broken`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 43. 运行时响应敏感信息与密钥脱敏规则表 (v4.5)
+CREATE TABLE IF NOT EXISTS `runtime_pii_rule` (
+  `id` VARCHAR(64) NOT NULL,
+  `rule_code` VARCHAR(64) NOT NULL,
+  `rule_name` VARCHAR(160) NOT NULL,
+  `category` VARCHAR(32) NOT NULL DEFAULT 'BUILTIN_PII',
+  `pattern_regex` VARCHAR(512) NOT NULL,
+  `mask_strategy` VARCHAR(32) NOT NULL DEFAULT 'MASK_KEEP_EDGE',
+  `replacement_tag` VARCHAR(80) DEFAULT '[REDACTED]',
+  `sample_before` VARCHAR(255) DEFAULT '',
+  `sample_after` VARCHAR(255) DEFAULT '',
+  `description` VARCHAR(300) DEFAULT '',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `locked` TINYINT(1) NOT NULL DEFAULT 0,
+  `hit_count` BIGINT NOT NULL DEFAULT 0,
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pii_rule_code` (`rule_code`),
+  INDEX `idx_pii_enabled` (`enabled`, `category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
