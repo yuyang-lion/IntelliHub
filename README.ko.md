@@ -21,14 +21,16 @@
 
 ---
 
-**IntelliHub(智枢)**는 기업용 **MCP(Model Context Protocol)**, **AI Skill(`SKILL.md`)**, **엔터프라이즈 CLI**를 통합 등록·승인·배포하는 제로 트러스트 거버넌스 플랫폼입니다. Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0(**39개 테이블**), `bpmn-js` 기반으로 단일 포트(`8080`)에서 즉시 실행할 수 있습니다.
+**IntelliHub(智枢)**는 기업용 **MCP(Model Context Protocol)**, **가상 통합 MCP(vMCP)**, **AI Skill(`SKILL.md`)**, **엔터프라이즈 CLI**를 통합 등록·승인·배포하는 제로 트러스트 거버넌스 플랫폼입니다. Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0(**41개 테이블**), `bpmn-js` 기반으로 단일 포트(`8080`)에서 즉시 실행할 수 있습니다.
 
-## 핵심 기능 (v4.3)
+## 핵심 기능 (v4.4)
+
+- **가상 통합 MCP(직무 번들 / vMCP) 및 동적 도구 검색 (v4.4 신규)**: 네이티브 MCP·API 프록시·CLI 래퍼의 선별 도구를 직무별 **단일 엔드포인트(`/mcp/bundle/{code}`)**로 통합하고, 직접 노출 및 **동적 도구 검색(2개 메타 도구만 노출 · 토큰 65%+ 절감)** 모드를 지원합니다. **직원 관점 미리보기(Preview as User)** + 보안 토폴로지, 포털 1-URL 간편 연동, 중복 마운트 방지 알림 및 조건부 BPMN 승인을 제공합니다.
 
 - **엔터프라이즈 CLI 관리 플랫폼 (v4.3 신규)**: 자체 개발·상용 벤더·오픈소스 CLI를 통합 거버넌스합니다. 4-상태 동적 생성 폼(출처 × 배포 방식 × 실행 모드 + 실제 바이너리 업로드 및 SHA-256 검증), **BPMN 2.0 필수 승인**, 멀티버전 전환/롤백/리콜, 로컬 구버전용 **플랫폼 업데이트 서비스**(`Bearer ih_pat_*`), 로컬 `ih` 제로 디스크 자격 증명 주입 + 플러그형 실제 클라우드 샌드박스 `CliSandboxExecutor`(`AUTO | SUBPROCESS | DOCKER`, 출력 마스킹), **CLI→Skill / CLI→MCP(`CLI_WRAPPER` 실제 게이트웨이 브리지)** 및 `OutboundUrlGuard` 아웃바운드 검증을 지원합니다.
 - **대상 클라이언트 관리 (v4.3 신규)**: `Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify` 및 관리자 정의 클라이언트의 설치 경로·명령 템플릿을 중앙 관리하고 Skill/CLI 광장에 실시간 연동합니다.
 - **제로 트러스트 MCP 게이트웨이 & OIDC PKCE SSO**: Streamable HTTP / SSE · JSON-RPC 2.0, 앱 API Key(`app_live_*`) + 개인 PAT(`ih_pat_*`), 표준 OIDC PKCE (S256) + JWKS RS256, DB 기반 잠금(HTTP 423) 및 멀티 탭 401 동기화.
-- **SSRF 보안 · 노코드 API 래핑 · 4-Tab 감사**: `OutboundUrlGuard` 4대 보안 기준선(API 프록시 및 CLI 배포 소스 동시 보호), 동적 RBAC, 전 테이블 페이징/열 고정, 4-Tab 감사 로그(MCP / CLI / 관리자 Diff / 보안), **67개 단위 테스트 + 19 E2E + 6개 언어 게이트(599×5)** 통과.
+- **SSRF 보안 · 노코드 API 래핑 · 4-Tab 감사**: `OutboundUrlGuard` 4대 보안 기준선(API 프록시 및 CLI 배포 소스 동시 보호), 동적 RBAC, 전 테이블 페이징/열 고정, 4-Tab 감사 로그(MCP / CLI / 관리자 Diff / 보안), **73개 단위 테스트 + 20 E2E + 6개 언어 게이트(621×5)** 통과.
 
 ## 빠른 시작
 

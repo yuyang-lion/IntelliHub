@@ -674,7 +674,83 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_adm18)
     print("PASS: Enterprise CLI Platform (4-state linkage, BPMN gate, PAT updates, SSRF guard, CLI_WRAPPER bridge & real binary upload) verified")
 
-    print("\n=== ALL 19 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    # 20. Virtual Aggregated MCP (vMCP / Role Bundles) + Dynamic Tool Discovery + Preview as User
+    print("\n=== 20. Virtual Aggregated MCP (vMCP / Role Bundles) & Dynamic Tool Search ===")
+    st_adm20, r_adm20 = login_token(account="admin", password=ADMIN_INIT_PWD)
+    assert st_adm20 == 200 and r_adm20.get("sessionToken")
+    tok_adm20 = r_adm20["sessionToken"]
+    st_pat20, r_pat20 = req("GET", "/api/v1/pat", token=tok_adm20)
+    pat20 = r_pat20.get("patToken")
+    assert st_pat20 == 200 and pat20 and pat20.startswith("ih_pat_")
+
+    # 20a. Console list & sources & Preview as User
+    st_bl, r_bl = req("GET", "/api/v1/console/bundles", token=tok_adm20)
+    assert st_bl == 200 and r_bl["kpi"]["publishedCount"] >= 2
+    st_src, r_src = req("GET", "/api/v1/console/bundles/sources", token=tok_adm20)
+    assert st_src == 200 and len(r_src.get("sources", [])) >= 2
+    st_pv, r_pv = req("POST", "/api/v1/console/bundles/vmcp-dev-fullstack/preview",
+                      {"userId": "u_wangqiang", "query": "订单"}, token=tok_adm20)
+    assert st_pv == 200 and r_pv["eligible"] is True and r_pv["clientToolCount"] == 2
+    assert len(r_pv.get("topology", {}).get("backends", [])) >= 2
+
+    # 20b. Portal my bundles + P02 duplicate-mount detection
+    st_pb, r_pb = req("GET", "/api/v1/portal/bundles", token=tok_adm20)
+    assert st_pb == 200 and any(b["bundleCode"] == "vmcp-dev-fullstack" for b in r_pb.get("items", []))
+    st_cov, r_cov = req("GET", "/api/v1/portal/bundles/covered-by/M0060100021", token=tok_adm20)
+    assert st_cov == 200 and r_cov.get("covered") is True
+
+    # 20c. Real Streamable HTTP /mcp/bundle/vmcp-dev-fullstack (initialize -> tools/list -> search -> call -> cropped block)
+    st_bi, r_bi = req("POST", "/mcp/bundle/vmcp-dev-fullstack", {
+        "jsonrpc": "2.0", "id": 2001, "method": "initialize",
+        "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1.0"}},
+    }, token=pat20)
+    assert st_bi == 200 and isinstance(r_bi["result"].get("capabilities"), dict)
+    st_btl, r_btl = req("POST", "/mcp/bundle/vmcp-dev-fullstack", {
+        "jsonrpc": "2.0", "id": 2002, "method": "tools/list", "params": {},
+    }, token=pat20)
+    bt_tools = r_btl["result"]["tools"]
+    assert st_btl == 200 and len(bt_tools) == 2 and bt_tools[0]["name"] == "intellihub_search_tools"
+    assert "综合业务查询办理 MCP" in bt_tools[0]["description"]
+
+    st_bs, r_bs = req("POST", "/mcp/bundle/vmcp-dev-fullstack", {
+        "jsonrpc": "2.0", "id": 2003, "method": "tools/call",
+        "params": {"name": "intellihub_search_tools", "arguments": {"query": "套餐 订单"}},
+    }, token=pat20)
+    assert st_bs == 200 and r_bs["result"]["isError"] is False
+    assert "order__order-business-query" in r_bs["result"]["content"][0]["text"]
+
+    st_bc, r_bc = req("POST", "/mcp/bundle/vmcp-dev-fullstack", {
+        "jsonrpc": "2.0", "id": 2004, "method": "tools/call",
+        "params": {"name": "intellihub_call_tool", "arguments": {"tool_name": "order__order-business-query", "arguments": {"phone": "13800138000"}}},
+    }, token=pat20)
+    assert st_bc == 200 and r_bc["result"]["isError"] is False and "M0060100021" in r_bc["result"]["content"][0]["text"]
+
+    st_bblk, r_bblk = req("POST", "/mcp/bundle/vmcp-dev-fullstack", {
+        "jsonrpc": "2.0", "id": 2005, "method": "tools/call",
+        "params": {"name": "intellihub_call_tool", "arguments": {"tool_name": "order__account-balance-adjust", "arguments": {}}},
+    }, token=pat20)
+    assert st_bblk == 200 and r_bblk["result"]["isError"] is True and "安全裁剪拦截" in r_bblk["result"]["content"][0]["text"]
+
+    # 20d. Create + Direct Publish pure READ_ONLY bundle + Delete cleanup
+    e2e_code = "vmcp-e2e-" + uuid.uuid4().hex[:6]
+    st_cr, r_cr = req("POST", "/api/v1/console/bundles", {
+        "bundleCode": e2e_code, "name": "E2E 只读测试包", "description": "自动化回归测试包",
+        "exposureMode": "DIRECT", "namePrefixEnabled": True,
+        "targetRoleCodes": ["PLATFORM_ADMIN"],
+        "tools": [{"sourceMcpCode": "M0060100021", "originalToolName": "order-business-query", "riskLevel": "READ_ONLY", "toolDescription": "查套餐"}],
+    }, token=tok_adm20)
+    assert st_cr == 200 and r_cr["bundleCode"] == e2e_code
+    try:
+        st_pub, r_pub = req("POST", f"/api/v1/console/bundles/{e2e_code}/publish", {}, token=tok_adm20)
+        assert st_pub == 200 and r_pub["mode"] == "DIRECT_PUBLISH" and r_pub["status"] == "PUBLISHED"
+        st_off, _ = req("POST", f"/api/v1/console/bundles/{e2e_code}/offline", {}, token=tok_adm20)
+        assert st_off == 200
+    finally:
+        req("DELETE", f"/api/v1/console/bundles/{e2e_code}", token=tok_adm20)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm20)
+    print("PASS: Virtual Aggregated MCP (vMCP / Role Bundles), Dynamic Tool Search & Preview as User verified")
+
+    print("\n=== ALL 20 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

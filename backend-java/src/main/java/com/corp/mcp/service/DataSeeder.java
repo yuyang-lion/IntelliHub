@@ -60,6 +60,12 @@ public class DataSeeder implements CommandLineRunner {
     private CliInstallMapper cliInstallMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private McpBundleMapper mcpBundleMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private McpBundleToolMapper mcpBundleToolMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetVersionMapper assetVersionMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -156,6 +162,7 @@ public class DataSeeder implements CommandLineRunner {
         if (sysCategoryMapper != null && sysCategoryMapper.selectCount(null) == 0) seedCategories();
         ensureTargetClientSchemaAndSeed();
         ensureCliPlatformSchemaAndSeed();
+        ensureMcpBundleSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -998,6 +1005,10 @@ public class DataSeeder implements CommandLineRunner {
                 "企业自研、商业厂商与外部开源 CLI 上架及新版本迭代强制审批流，审批通过后自动切流并开放更新服务", "GLOBAL", "ALL", "平台全局 · CLI 发布",
                 "CLI_CREATE_PUBLISH", 1, true, "ACTIVE",
                 "供应链与护栏安全初审 → 平台运维与机构复核 → 原子上架并开放更新服务", BpmnTemplates.CLI_PUBLISH_XML);
+        insertWfIfMissing("WF_GLOBAL_BUNDLE_PUBLISH", "wf_bundle_publish_global", "平台标准岗位能力包（vMCP）发布审批流",
+                "包含写操作或高危工具的岗位能力包（虚拟聚合 MCP）发布审批流，审批通过后全员客户端自动热更新生效", "GLOBAL", "ALL", "平台全局 · 岗位能力包",
+                "BUNDLE_PUBLISH", 1, true, "ACTIVE",
+                "工具裁剪与越权风险审核 → 全员热更新生效", BpmnTemplates.BUNDLE_PUBLISH_XML);
     }
 
     private void insertWfIfMissing(String id, String key, String name, String desc,
@@ -1173,6 +1184,8 @@ public class DataSeeder implements CommandLineRunner {
             insertPermissionMenuIfMissing("C08", "Skill 连接器管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c08", "📦", "#a78bfa", 230, "Skill 技能发布、安全扫描、上下架与版本治理");
             boolean wasC10Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C10") == null);
             boolean wasC11Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C11") == null);
+            boolean wasC12Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C12") == null);
+            insertPermissionMenuIfMissing("C12", "岗位能力包 (vMCP)", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c12", "🎁", "#a78bfa", 215, "将多个 MCP / API 代理 / CLI 封装的精选工具按岗位打包为单一入口，支持工具裁剪与动态工具发现");
             insertPermissionMenuIfMissing("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", "🤖", "#a78bfa", 240, "配置大模型供应商、API Key 与实验场可用模型");
             insertPermissionMenuIfMissing("C10", "接入客户端管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c10", "💻", "#a78bfa", 250, "管理 Skill 与 MCP 支持的目标客户端、安装路径与 CLI 模板");
             insertPermissionMenuIfMissing("C11", "CLI 工具管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c11", "⌨", "#a78bfa", 260, "统一纳管企业自研、商业厂商与外部开源 CLI，支持 BPMN 审批、多版本更新服务与转换 Skill/MCP");
@@ -1214,7 +1227,7 @@ public class DataSeeder implements CommandLineRunner {
                         } catch (Exception ignored) {}
                     }
                 }
-            } else if (wasC10Missing || wasC11Missing) {
+            } else if (wasC10Missing || wasC11Missing || wasC12Missing) {
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
                 if (wasC10Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN")) {
@@ -1225,6 +1238,11 @@ public class DataSeeder implements CommandLineRunner {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "OPS_VERIFIER", "TECH_REVIEWER")) {
                         addPermToRole(om, roleCode, "L01");
                         addPermToRole(om, roleCode, "C11");
+                    }
+                }
+                if (wasC12Missing) {
+                    for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN", "PROVIDER", "TECH_REVIEWER", "SECURITY_AUDITOR")) {
+                        addPermToRole(om, roleCode, "C12");
                     }
                 }
             }
@@ -2109,5 +2127,127 @@ public class DataSeeder implements CommandLineRunner {
         a.setHitlOrderNo(hitlOrder); a.setExitCode(exitCode); a.setLatencyMs(latencyMs);
         a.setOutputSummary(outSummary); a.setCreatedAt(createdAt);
         cliExecAuditMapper.insert(a);
+    }
+
+    private void ensureMcpBundleSchemaAndSeed() {
+        String[] ddls = {
+                """
+                CREATE TABLE IF NOT EXISTS `mcp_bundle` (
+                  `bundle_code` VARCHAR(64) NOT NULL,
+                  `name` VARCHAR(160) NOT NULL,
+                  `description` VARCHAR(500) DEFAULT '',
+                  `exposure_mode` VARCHAR(32) NOT NULL DEFAULT 'DIRECT',
+                  `name_prefix_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                  `target_role_codes_json` TEXT,
+                  `target_org_ids_json` TEXT,
+                  `linked_skill_codes_json` TEXT,
+                  `status` VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+                  `version` VARCHAR(32) NOT NULL DEFAULT 'v1.0.0',
+                  `order_no` VARCHAR(64) DEFAULT '',
+                  `created_by` VARCHAR(80) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `created_at` VARCHAR(32) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  `published_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`bundle_code`),
+                  INDEX `idx_bundle_status` (`status`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `mcp_bundle_tool` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `bundle_code` VARCHAR(64) NOT NULL,
+                  `source_mcp_code` VARCHAR(64) NOT NULL,
+                  `source_mcp_name` VARCHAR(160) DEFAULT '',
+                  `source_type` VARCHAR(24) NOT NULL DEFAULT 'NATIVE',
+                  `domain_prefix` VARCHAR(48) DEFAULT '',
+                  `original_tool_name` VARCHAR(160) NOT NULL,
+                  `exposed_tool_name` VARCHAR(200) NOT NULL,
+                  `tool_description` VARCHAR(500) DEFAULT '',
+                  `input_schema_json` TEXT,
+                  `risk_level` VARCHAR(24) NOT NULL DEFAULT 'READ_ONLY',
+                  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_bundle_tool_code` (`bundle_code`, `enabled`),
+                  INDEX `idx_bundle_tool_src` (`source_mcp_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """
+        };
+        for (String ddl : ddls) {
+            try { jdbcTemplate.execute(ddl); } catch (Exception ignored) {}
+        }
+        if (mcpBundleMapper == null || mcpBundleToolMapper == null) return;
+        Long cnt = mcpBundleMapper.selectCount(null);
+        if (cnt != null && cnt > 0) return;
+
+        // Seed 3 realistic enterprise role bundles (vMCP)
+        insertSeedBundle("vmcp-dev-fullstack", "研发工程师全栈包",
+                "聚合业务订单查询、数据 BI 洞察与合同风控检查，开启「动态工具发现」仅占客户端 2 个元工具位，彻底告别超 80 工具卡顿。",
+                "DYNAMIC_SEARCH", true,
+                "[\"PLATFORM_ADMIN\",\"ORG_ADMIN\",\"PROVIDER\",\"CONSUMER\"]", "[]",
+                "[\"S0060100001\",\"S0060100002\"]", "PUBLISHED", "v1.2.0",
+                "张伟", "张伟", "2026-12-20 10:00", "2026-12-30 14:00", "2026-12-30 14:00");
+        insertSeedBundleTool("bt_dev_1", "vmcp-dev-fullstack", "M0060100021", "综合业务查询办理 MCP", "NATIVE", "order",
+                "order-business-query", "order__order-business-query", "实时查询指定用户已办理的套餐、增值业务及活动状态",
+                "{\"type\":\"object\",\"properties\":{\"phone\":{\"type\":\"string\",\"description\":\"客户手机号\"}}}", "READ_ONLY");
+        insertSeedBundleTool("bt_dev_2", "vmcp-dev-fullstack", "M0060100021", "综合业务查询办理 MCP", "NATIVE", "order",
+                "combo-order-submit", "order__combo-order-submit", "发起标准化业务套餐变更与受理下单，支持幂等流水号校验",
+                "{\"type\":\"object\",\"properties\":{\"phone\":{\"type\":\"string\"},\"planCode\":{\"type\":\"string\"}}}", "WRITE");
+        insertSeedBundleTool("bt_dev_3", "vmcp-dev-fullstack", "M0060100045", "企业数据 BI 洞察 MCP", "NATIVE", "bi",
+                "bi-sql-query", "bi__bi-sql-query", "按只读沙箱执行企业经营分析 SQL 并返回结构化指标结果",
+                "{\"type\":\"object\",\"properties\":{\"metric\":{\"type\":\"string\"},\"period\":{\"type\":\"string\"}}}", "READ_ONLY");
+        insertSeedBundleTool("bt_dev_4", "vmcp-dev-fullstack", "M0060100074", "合同与文本合规审查 MCP", "NATIVE", "legal",
+                "contract-clause-audit", "legal__contract-clause-audit", "对照企业采购与政企合同红线条款自动识别违约金与合规风险",
+                "{\"type\":\"object\",\"properties\":{\"clauseText\":{\"type\":\"string\"}}}", "READ_ONLY");
+
+        insertSeedBundle("vmcp-cs-standard", "政企客服坐席标配包",
+                "专为政企客服与一线支撑定制的轻量只读安全包，彻底屏蔽高危调账命令，直接暴露 2 个高频查询工具。",
+                "DIRECT", true,
+                "[\"PLATFORM_ADMIN\",\"CONSUMER\",\"TECH_REVIEWER\"]", "[]",
+                "[\"S0060100001\"]", "PUBLISHED", "v1.0.0",
+                "李娜", "张伟", "2026-12-22 09:30", "2026-12-29 16:00", "2026-12-29 16:00");
+        insertSeedBundleTool("bt_cs_1", "vmcp-cs-standard", "M0060100021", "综合业务查询办理 MCP", "NATIVE", "order",
+                "order-business-query", "order__order-business-query", "实时查询客户已订购套餐与业务办理状态（只读安全）",
+                "{\"type\":\"object\",\"properties\":{\"phone\":{\"type\":\"string\"}}}", "READ_ONLY");
+        insertSeedBundleTool("bt_cs_2", "vmcp-cs-standard", "M0060100045", "企业数据 BI 洞察 MCP", "NATIVE", "bi",
+                "bi-sql-query", "bi__bi-sql-query", "查询客服坐席 SLA 与区域工单指标看板（只读安全）",
+                "{\"type\":\"object\",\"properties\":{\"region\":{\"type\":\"string\"}}}", "READ_ONLY");
+
+        insertSeedBundle("vmcp-fin-audit", "财务合规审核主管包",
+                "供财务审核与高敏风控主管使用，包含资金调账高危工具（网关运行时强制触发 HITL 人工二次确认与全链路留痕）。",
+                "DIRECT", true,
+                "[\"PLATFORM_ADMIN\",\"TECH_REVIEWER\"]", "[]",
+                "[\"S0060100002\"]", "DRAFT", "v1.0.0",
+                "陈工", "陈工", "2026-12-30 11:00", "2026-12-30 11:00", "");
+        insertSeedBundleTool("bt_fin_1", "vmcp-fin-audit", "M0060100021", "综合业务查询办理 MCP", "NATIVE", "order",
+                "account-balance-adjust", "order__account-balance-adjust", "账户资金调账与退费（高危写操作，网关强制 HITL 二次确认）",
+                "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"string\"},\"amount\":{\"type\":\"number\"}}}", "HIGH_RISK");
+        insertSeedBundleTool("bt_fin_2", "vmcp-fin-audit", "M0060100074", "合同与文本合规审查 MCP", "NATIVE", "legal",
+                "contract-clause-audit", "legal__contract-clause-audit", "政企财务与采购合同合规红线审查",
+                "{\"type\":\"object\",\"properties\":{\"clauseText\":{\"type\":\"string\"}}}", "READ_ONLY");
+    }
+
+    private void insertSeedBundle(String code, String name, String desc, String exposureMode, boolean prefixEnabled,
+                                  String rolesJson, String orgsJson, String skillsJson, String status, String version,
+                                  String cBy, String uBy, String cAt, String uAt, String pAt) {
+        McpBundle b = new McpBundle();
+        b.setBundleCode(code); b.setName(name); b.setDescription(desc);
+        b.setExposureMode(exposureMode); b.setNamePrefixEnabled(prefixEnabled);
+        b.setTargetRoleCodesJson(rolesJson); b.setTargetOrgIdsJson(orgsJson);
+        b.setLinkedSkillCodesJson(skillsJson); b.setStatus(status); b.setVersion(version);
+        b.setOrderNo(""); b.setCreatedBy(cBy); b.setUpdatedBy(uBy);
+        b.setCreatedAt(cAt); b.setUpdatedAt(uAt); b.setPublishedAt(pAt);
+        mcpBundleMapper.insert(b);
+    }
+
+    private void insertSeedBundleTool(String id, String bundleCode, String srcCode, String srcName, String srcType,
+                                      String prefix, String origName, String exposedName, String desc,
+                                      String schemaJson, String risk) {
+        McpBundleTool t = new McpBundleTool();
+        t.setId(id); t.setBundleCode(bundleCode); t.setSourceMcpCode(srcCode); t.setSourceMcpName(srcName);
+        t.setSourceType(srcType); t.setDomainPrefix(prefix); t.setOriginalToolName(origName);
+        t.setExposedToolName(exposedName); t.setToolDescription(desc);
+        t.setInputSchemaJson(schemaJson); t.setRiskLevel(risk); t.setEnabled(true);
+        mcpBundleToolMapper.insert(t);
     }
 }

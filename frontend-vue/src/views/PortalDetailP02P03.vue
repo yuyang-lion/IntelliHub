@@ -35,6 +35,15 @@
       </div>
     </div>
 
+    <div v-if="coveredBundles.length" class="card" style="margin-bottom:16px;padding:12px 16px;background:#eff6ff;border:1px solid #bfdbfe;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div style="font-size:12.5px;color:#1e3a8a">
+        🎁 <strong>防重复挂载提醒：</strong>该 MCP 服务已包含在为你开通的岗位能力包
+        <strong v-for="(cb, idx) in coveredBundles" :key="cb.bundleCode">「{{ cb.name }}」{{ idx < coveredBundles.length - 1 ? '、' : '' }}</strong>
+        中，无需单独重复配置（避免浪费客户端工具位与 Token）。
+      </div>
+      <button class="btn btn-primary btn-sm" @click="router.push('/portal/bundles')">前往岗位能力包一键接入 →</button>
+    </div>
+
     <div class="detail-grid">
       <div>
         <div class="tabs">
@@ -281,6 +290,7 @@ import { api, toast } from "../api.js";
 const route = useRoute();
 const router = useRouter();
 const m = ref(null);
+const coveredBundles = ref([]);
 const tab = ref("detail");
 const reveal = ref(false);
 const configKeyMode = ref("PAT");
@@ -401,11 +411,13 @@ function jumpToInspector(toolName) {
 }
 
 async function load() {
-  const [detail, patRes] = await Promise.all([
+  const [detail, patRes, covRes] = await Promise.all([
     api(`/api/v1/market/mcps/${route.params.code}`),
     api("/api/v1/pat").catch(() => null),
+    api(`/api/v1/portal/bundles/covered-by/${route.params.code}`).catch(() => null),
   ]);
   m.value = detail;
+  coveredBundles.value = covRes?.bundles || [];
   if (patRes?.patMasked) myPatMasked.value = patRes.patMasked;
   if (patRes?.patToken) myPatRaw.value = patRes.patToken;
   if (m.value.tools?.length) {

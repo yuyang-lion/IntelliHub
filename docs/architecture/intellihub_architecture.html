@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IntelliHub 智枢 v4.3 · 全栈动态交互式系统架构图</title>
+  <title>IntelliHub 智枢 v4.4 · 全栈动态交互式系统架构图</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -194,19 +194,19 @@
           <div class="logo">枢</div>
           <div>
             <div class="title-row">
-              <h1>IntelliHub · 智枢 v4.3 全栈动态交互架构图</h1>
+              <h1>IntelliHub · 智枢 v4.4 全栈动态交互架构图</h1>
               <span class="pill">Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 67 Unit + 19 E2E PASS</span>
+              <span class="pill pill-ok">CI · 73 Unit + 20 E2E PASS</span>
             </div>
-            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 7 条动态业务链路实时观察光点流转</p>
+            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 8 条动态业务链路实时观察光点流转</p>
           </div>
         </div>
         <div class="header-right">
           <div class="metrics">
             <div class="metric"><div class="metric-val">5</div><div class="metric-lbl">系统分层</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--cyan)">31</div><div class="metric-lbl">真实节点</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--cyan)">32</div><div class="metric-lbl">真实节点</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">全栈语种</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--success)">39</div><div class="metric-lbl">MySQL 表</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--success)">41</div><div class="metric-lbl">MySQL 表</div></div>
           </div>
           <button id="themeBtn" class="btn" title="切换浅色/深色主题">🌓 主题</button>
           <a href="../index.html" class="btn">← 返回官网</a>
@@ -280,7 +280,7 @@
       { id: "t2", code: "02", name: "前端呈现层 · Vue 3 + Vite 6 + bpmn-js + 6 语言自动探测", accent: "#0891b2" },
       { id: "t3", code: "03", name: "统一接入、审计拦截与零信任安全网关 · Spring Boot (:8080)", accent: "#1677ff" },
       { id: "t4", code: "04", name: "核心业务控制器与领域治理引擎 · Java 17", accent: "#7c3aed" },
-      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 39 张表) & 单端口交付", accent: "#10b981" },
+      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 41 张表) & 单端口交付", accent: "#10b981" },
     ];
 
     const NODES = [
@@ -296,13 +296,13 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "上游 API / 制品源 / LLM", sub: "三方 API · 厂商 CLI 源 · LLM",
         summary: "承载上游 REST/MCP 服务、商业厂商与私服 CLI 下载源（均受 OutboundUrlGuard SSRF 防线保护）以及多供应商大模型（AES-256 加密密钥）。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/ModelConfigController.java", "backend-java/src/main/java/com/corp/mcp/service/ApiProxyService.java"], specs: ["API-to-MCP Proxy", "Verified CLI Mirrors", "OpenAI-Compatible"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "67 单测 · 19 E2E · i18n 门禁",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含 599×5 控件与后端 42×6 properties）、Compose 校验、67 项 Maven 单测与 19 套件 E2E 全链路回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "67 JUnit + 19 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "73 单测 · 20 E2E · i18n 门禁",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含 110×6 + 621×5 与后端 42×6 properties）、Compose 校验、73 项 Maven 单测与 20 套件 E2E 全链路回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "73 JUnit + 20 E2E"] },
 
-      { id: "portal", tier: "t2", icon: "🏪", title: "MCP 广场 (P01–P05)", sub: "应用筛选 · 上架硬锁 · PAT",
-        summary: "提供 MCP 动态分类与归属应用检索、自助试用、正式授权、24h 双活密钥轮换，并在 P05 统一管理个人 PAT、已装 Skill 与已装 CLI 升级提醒。",
-        files: ["frontend-vue/src/views/PortalMarketP01.vue", "frontend-vue/src/views/PortalDetailP02P03.vue", "frontend-vue/src/views/MyServicesP05.vue"], specs: ["P01–P05", "PAT + App Key", "PUBLISHED && LISTED"] },
+      { id: "portal", tier: "t2", icon: "🏪", title: "MCP 广场 & 岗位包", sub: "P01–P05 · B01 1条URL接入",
+        summary: "提供 MCP 动态分类检索、自助试用、24h 双活轮换；新增「岗位能力包」1 条 URL 极简接入页与 P02 防重复挂载提醒，自动随岗位热更新。",
+        files: ["frontend-vue/src/views/PortalMarketP01.vue", "frontend-vue/src/views/PortalBundlesB01.vue", "frontend-vue/src/views/PortalDetailP02P03.vue"], specs: ["P01–P05 + B01", "1-URL Role Bundle", "Dedup Banner"] },
       { id: "skills", tier: "t2", icon: "🧩", title: "Skill 广场 & 客户端", sub: "S01–S02 · 联动 C10 模板",
         summary: "遵循 SKILL.md 目录树规范，支持 AST 安全扫描、真实 DB 安装/收藏统计，并实时读取「接入客户端管理 (C10)」的目录与 CLI/IDE/Git 命令模板。",
         files: ["frontend-vue/src/views/SkillsMarketS01S02.vue", "frontend-vue/src/views/ConsoleC08Skills.vue", "frontend-vue/src/views/ConsoleC10Clients.vue"], specs: ["SKILL.md Tree", "C10 Target Clients", "CLI / IDE / Zip"] },
@@ -315,12 +315,12 @@
       { id: "process", tier: "t2", icon: "📋", title: "流程中心 (P06)", sub: "统一审批 · 4 步网关探测",
         summary: "统一承载 MCP、Skill、CLI 发布与版本升级（WF_GLOBAL_CLI_PUBLISH）及网络开通 BPMN 审批，内置 4 步网关连通性探测、防 SOD-001 转办与委托。",
         files: ["frontend-vue/src/views/ProcessCenterP06.vue", "frontend-vue/src/views/AssetVersionWorkbench.vue"], specs: ["P06 Unified Inbox", "CLI BPMN Gate", "Multi-Version Workbench"] },
-      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C11)", sub: "动态 RBAC · 4-Tab 审计 · C05",
-        summary: "数据库驱动动态菜单（iam_permission_menu）、全站表格分页/列锁定/拖拽、C05 网络外联安全、C06 4-Tab 审计（含 CLI 执行与更新审计）与 I04 3-Tab 登录安全。",
-        files: ["frontend-vue/src/views/ConsoleRolesI03.vue", "frontend-vue/src/views/ConsoleC05.vue", "frontend-vue/src/views/ConsoleC06.vue", "frontend-vue/src/views/IamViews.vue"], specs: ["Dynamic RBAC", "C06 4-Tab Audit", "Table Enhancer"] },
-      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 108×6 + 599×5",
-        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、108 项显式 t() 与 rAF 批处理 599×5 控件翻译引擎（全量覆盖 CLI 与客户端模块）。",
-        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "108×6 + 599×5", "Auto Detect"] },
+      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C12)", sub: "vMCP 编排 · Preview · 动态RBAC",
+        summary: "数据库驱动动态菜单（iam_permission_menu），涵盖岗位能力包 C12（跨服务裁剪 + 按员工视角预览 + 策略拓扑）、C05 外联安全、C06 4-Tab 审计与 I04 登录安全。",
+        files: ["frontend-vue/src/views/ConsoleC12Bundles.vue", "frontend-vue/src/views/ConsoleRolesI03.vue", "frontend-vue/src/views/ConsoleC05.vue", "frontend-vue/src/views/ConsoleC06.vue"], specs: ["C12 vMCP + Preview", "Dynamic RBAC", "C06 4-Tab Audit"] },
+      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 110×6 + 621×5",
+        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、110 项显式 t() 与 rAF 批处理 621×5 控件翻译引擎（全量覆盖 vMCP、CLI 与客户端模块）。",
+        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "110×6 + 621×5", "Auto Detect"] },
 
       { id: "spa", tier: "t3", icon: "🧭", title: "SpaForwardController", sub: "单端口 SPA 路由 · no-store",
         summary: "将前端静态产物内嵌在 Spring Boot static/ 目录，对所有非 API 路由转发至 index.html 并配置禁缓存头，确保单端口 8080 零配置交付。",
@@ -337,13 +337,16 @@
       { id: "i18n_advice", tier: "t3", icon: "🗣️", title: "I18nResponseBodyAdvice", sub: "全控制器 JSON 本地化",
         summary: "全局 @RestControllerAdvice 拦截业务 Controller 返回的 JSON message，按请求 Accept-Language 自动转换为 6 国语言。",
         files: ["backend-java/src/main/java/com/corp/mcp/config/I18nResponseBodyAdvice.java", "backend-java/src/main/java/com/corp/mcp/config/I18nConfig.java"], specs: ["RestControllerAdvice", "6 Locales", "Immutable Map Safe"] },
-      { id: "mcpgw", tier: "t3", icon: "⚡", title: "MCP Streamable HTTP 网关", sub: "原生 · API代理 · CLI_WRAPPER",
-        summary: "标准 MCP JSON-RPC 2.0 接入网关（WorkBuddy capabilities 兼容），支持原生 MCP、API_WRAPPER 真实 HTTP 代理与 CLI_WRAPPER 安全护栏沙箱桥接。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java", "backend-java/src/test/java/com/corp/mcp/McpGatewayProtocolTests.java"], specs: ["POST /mcp/v1/{code}", "API + CLI Bridge", "24h Dual-Key"] },
+      { id: "mcpgw", tier: "t3", icon: "⚡", title: "MCP & vMCP 聚合网关", sub: "/mcp/v1 & /mcp/bundle/{code}",
+        summary: "标准 MCP JSON-RPC 2.0 接入网关，支持单服务原生/API代理/CLI桥接，以及 v4.4 岗位能力包聚合网关 /mcp/bundle/{code}（DIRECT 与 DYNAMIC_SEARCH 动态发现双模式）。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpBundleController.java", "backend-java/src/test/java/com/corp/mcp/McpGatewayProtocolTests.java"], specs: ["/mcp/v1/{code}", "/mcp/bundle/{code}", "Tool Search Meta-Tools"] },
 
-      { id: "controllers", tier: "t4", icon: "📦", title: "11 大 REST Controllers", sub: "IAM · C01–C11 · P06 · Clients",
-        summary: "完整覆盖门户、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、网络外联（C05）、审计（C06）、工作流（C07）、模型（C09）、版本工作台与 IAM。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/CliPlatformController.java", "backend-java/src/main/java/com/corp/mcp/controller/TargetClientController.java", "backend-java/src/main/java/com/corp/mcp/controller/ConsoleController.java", "backend-java/src/main/java/com/corp/mcp/controller/ProcessCenterController.java"], specs: ["11 Controllers", "RBAC + dataScope", "Diff & Export"] },
+      { id: "controllers", tier: "t4", icon: "📦", title: "12 大 REST Controllers", sub: "IAM · C01–C12 · P06 · Clients",
+        summary: "完整覆盖门户、岗位能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、网络外联（C05）、审计（C06）、工作流（C07）、模型（C09）、版本工作台与 IAM。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/McpBundleController.java", "backend-java/src/main/java/com/corp/mcp/controller/CliPlatformController.java", "backend-java/src/main/java/com/corp/mcp/controller/TargetClientController.java", "backend-java/src/main/java/com/corp/mcp/controller/ConsoleController.java"], specs: ["12 Controllers", "RBAC + dataScope", "Diff & Export"] },
+      { id: "vmcp_svc", tier: "t4", icon: "🎁", title: "McpBundleService (vMCP)", sub: "跨服务裁剪 · 动态发现 · 视角预览",
+        summary: "v4.4 核心虚拟聚合 MCP 引擎：跨原生 MCP / API 代理 / CLI 封装精选工具、防冲突域前缀、DYNAMIC_SEARCH 动态摘要与检索、按员工视角预览及透明分发至对应底层执行器。",
+        files: ["backend-java/src/main/java/com/corp/mcp/service/McpBundleService.java", "backend-java/src/test/java/com/corp/mcp/McpBundleServiceTests.java"], specs: ["DIRECT / DYNAMIC_SEARCH", "Preview as User", "6 Unit Tests"] },
       { id: "cli_svc", tier: "t4", icon: "🛠️", title: "CliPlatformService", sub: "更新服务 · 零落盘 · 双向转换",
         summary: "CLI 领域核心引擎：强制 BPMN 2.0 放行、SemVer 更新检测与召回 426 阻断、真实二进制上传与 SHA-256 签名下载、4 级护栏防注入、ih 零落盘票据及一键转 Skill / CLI_WRAPPER MCP。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/CliPlatformService.java", "backend-java/src/test/java/com/corp/mcp/CliPlatformTests.java"], specs: ["PAT Update Service", "Real Artifact SHA-256", "MCP_BRIDGE Audit"] },
@@ -363,9 +366,9 @@
       { id: "db_iam", tier: "t5", icon: "🗄", title: "IAM 身份域 (11 表)", sub: "组织 · 权限菜单 · OIDC · 会话",
         summary: "持久化组织架构、应用目录、4A 用户（含失败锁定与内置超管标记）、动态权限菜单（iam_permission_menu）、RBAC/SoD、OIDC State 与会话。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/service/IamMemoryStore.java"], specs: ["iam_permission_menu", "iam_oidc_state", "iam_user", "iam_session"] },
-      { id: "db_mcp", tier: "t5", icon: "🗄", title: "MCP & 版本/网络域 (10 表)", sub: "服务 · API源 · 多版本 · 外联",
-        summary: "存储 MCP 服务目录、订阅与双活密钥、工单、调用日志、三方 API 数据源、统一多版本资产表（asset_version）、网络外联白名单与域名证书。",
-        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/AssetVersion.java"], specs: ["mcp_service", "asset_version", "api_data_source", "net_egress_rule"] },
+      { id: "db_mcp", tier: "t5", icon: "🗄", title: "MCP & vMCP/网络域 (12 表)", sub: "mcp_bundle · 多版本 · API · 外联",
+        summary: "存储 MCP 服务目录、订阅与双活密钥、工单、调用日志、三方 API 数据源、统一多版本资产表、网络外联白名单、域名证书及 v4.4 岗位能力包（mcp_bundle / mcp_bundle_tool）。",
+        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/McpBundle.java", "backend-java/src/main/java/com/corp/mcp/entity/McpBundleTool.java"], specs: ["mcp_bundle", "mcp_bundle_tool", "asset_version", "net_egress_rule"] },
       { id: "db_cli", tier: "t5", icon: "🗄", title: "CLI & 客户端域 (6 表)", sub: "cli_asset · 护栏 · 凭据 · 审计",
         summary: "新增第 34–39 张核心治理表：接入客户端配置（sys_target_client）、CLI 主表、子命令护栏、零落盘凭据、CLI 执行/更新审计及本机安装台账。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/CliAsset.java"], specs: ["sys_target_client", "cli_asset", "cli_command_policy", "cli_exec_audit"] },
@@ -375,12 +378,20 @@
       { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/审计/通知域 (8 表)", sub: "BPMN · sys_audit_log · 通知",
         summary: "存储 BPMN 2.0 流程定义与实例、流转轨迹、审批委托、抄送、动态分类、站内通知以及全栈系统操作与安全审计日志表 sys_audit_log。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/SysAuditLog.java"], specs: ["sys_audit_log", "wf_process_def", "wf_process_instance", "sys_notification"] },
-      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.3.1.jar",
-        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.3.1 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
-        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.3.1", "Docker Compose", "39 MySQL Tables"] },
+      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.4.0.jar",
+        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.4.0 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
+        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.4.0", "Docker Compose", "41 MySQL Tables"] },
     ];
 
     const FLOWS = [
+      { id: "vmcp_flow", label: "🎁 vMCP 岗位包 · 动态发现 (NEW)", color: "#7c3aed", steps: [
+        { from: "console", to: "vmcp_svc", text: "1. 管理员在 C12 混排勾选原生 MCP / API 代理 / CLI 封装工具，开启「⚡动态工具发现」并通过「按员工视角预览」核验" },
+        { from: "vmcp_svc", to: "bpmn", text: "2. 纯只读包支持管理员直发，含写操作/高危工具包强制走 WF_GLOBAL_BUNDLE_PUBLISH BPMN 2.0 审批并全员热更新" },
+        { from: "browser", to: "portal", text: "3. 普通员工在门户「岗位能力包」复制 1 条聚合 URL（P02 自动提示防重复挂载），一键同步至 WorkBuddy / Cursor" },
+        { from: "ide", to: "mcpgw", text: "4. 客户端携个人 PAT 向 /mcp/bundle/{code} 发起 tools/list，动态模式仅返回 2 个元工具（附聚合系统域摘要，告别超 80 工具告警）" },
+        { from: "mcpgw", to: "vmcp_svc", text: "5. Agent 先调 intellihub_search_tools 按需拉取 Schema，再经 intellihub_call_tool 校验裁剪白名单与高危 HITL 透明分发" },
+        { from: "vmcp_svc", to: "db_mcp", text: "6. 底层路由至原生 MCP / API 代理 / CliSandboxExecutor 执行，并记录含 bundleCode 的全链路审计日志" },
+      ] },
       { id: "cli_flow", label: "🖥️ CLI 治理 · 真实沙箱 · MCP 桥接 (NEW)", color: "#059669", steps: [
         { from: "cli_ui", to: "egress_guard", text: "1. 管理员通过「+ 新建 CLI」4 态动态表单提交配置，OutboundUrlGuard 实时拦截 SSRF 违规下载/私服源" },
         { from: "controllers", to: "bpmn", text: "2. 强制走 WF_GLOBAL_CLI_PUBLISH 两级 BPMN 2.0 审批（SOD-001 防自审），未审批版本严格 403 阻断" },
@@ -423,18 +434,18 @@
         { from: "controllers", to: "i18n_advice", text: "4. I18nResponseBodyAdvice 拦截全量 Controller 返回的 JSON message 字段" },
         { from: "i18n_advice", to: "crypto", text: "5. I18nService 结合 APP_DEFAULT_LOCALE=auto 与 42×6 properties 输出译文" },
       ] },
-      { id: "ci", label: "🚀 单端口 CI/CD (67+19)", color: "#10b981", steps: [
-        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 108×6 / 599×5、官网 53×6 及后端 42×6 全栈对齐" },
-        { from: "ci", to: "cli_exec", text: "2. Maven 执行 67 项 JUnit 5 单测（含 CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/桥接、C10、OIDC PKCE、SSRF、RBAC/SoD）" },
-        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.3.1.jar" },
-        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（39 张表），19 套件 E2E 全链路回归验收" },
+      { id: "ci", label: "🚀 单端口 CI/CD (73+20)", color: "#10b981", steps: [
+        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 110×6 / 621×5、官网 53×6 及后端 42×6 全栈对齐" },
+        { from: "ci", to: "vmcp_svc", text: "2. Maven 执行 73 项 JUnit 5 单测（含 vMCP 聚合/动态发现/视角预览、CliSandboxExecutor、CLI 治理、C10、OIDC PKCE、SSRF、RBAC/SoD）" },
+        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.4.0.jar" },
+        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（41 张表），20 套件 E2E 全链路回归验收" },
       ] },
     ];
 
-    let activeFlowId = "cli_flow";
+    let activeFlowId = "vmcp_flow";
     let stepIndex = 0;
     let isPlaying = true;
-    let selectedNodeId = "cli_exec";
+    let selectedNodeId = "vmcp_svc";
     let searchQuery = "";
     let timer = null;
 
@@ -604,8 +615,8 @@
       if (!activeFlowId) {
         cards.forEach((c) => c.classList.remove("node-active", "node-in-flow", "node-dim"));
         document.getElementById("stepBadge").textContent = "总览模式";
-        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.3 全部 5 层架构与 31 个核心组件；点击任意节点查看详情，或选择上方 7 条链路播放动画。";
-        document.getElementById("stepCounter").textContent = "31 Nodes · 39 Tables";
+        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.4 全部 5 层架构与 32 个核心组件；点击任意节点查看详情，或选择上方 8 条链路播放动画。";
+        document.getElementById("stepCounter").textContent = "32 Nodes · 41 Tables";
         timelineBox.style.display = "none";
         drawEdges();
         return;

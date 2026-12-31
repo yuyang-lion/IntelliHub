@@ -278,11 +278,47 @@ public final class BpmnTemplates {
             </bpmn:definitions>
             """;
 
+    public static final String BUNDLE_PUBLISH_XML = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                              xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                              xmlns:mcp="http://corp.internal/schema/mcp-bpmn"
+                              id="Defs_BundlePublish_Std" targetNamespace="http://corp.internal/bpmn">
+              <bpmn:process id="wf_bundle_publish_global" name="平台标准岗位能力包（vMCP）发布审批流" isExecutable="true">
+                <bpmn:startEvent id="StartEvent_BDL" name="提交岗位能力包发布">
+                  <bpmn:outgoing>Flow_BDL_1</bpmn:outgoing>
+                </bpmn:startEvent>
+                <bpmn:userTask id="Task_BdlSecReview" name="工具裁剪与越权风险审核"
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  <bpmn:incoming>Flow_BDL_1</bpmn:incoming>
+                  <bpmn:outgoing>Flow_BDL_2</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:endEvent id="EndEvent_BDL" name="审批通过并全员热更新生效">
+                  <bpmn:incoming>Flow_BDL_2</bpmn:incoming>
+                </bpmn:endEvent>
+                <bpmn:sequenceFlow id="Flow_BDL_1" sourceRef="StartEvent_BDL" targetRef="Task_BdlSecReview"/>
+                <bpmn:sequenceFlow id="Flow_BDL_2" sourceRef="Task_BdlSecReview" targetRef="EndEvent_BDL"/>
+              </bpmn:process>
+              <bpmndi:BPMNDiagram id="Diag_BDL_1">
+                <bpmndi:BPMNPlane id="Plane_BDL_1" bpmnElement="wf_bundle_publish_global">
+                  <bpmndi:BPMNShape id="S_BDL_Start" bpmnElement="StartEvent_BDL"><dc:Bounds x="80" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_BDL_Sec" bpmnElement="Task_BdlSecReview"><dc:Bounds x="190" y="140" width="160" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_BDL_End" bpmnElement="EndEvent_BDL"><dc:Bounds x="430" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNEdge id="E_BDL_1" bpmnElement="Flow_BDL_1"><di:waypoint x="116" y="180"/><di:waypoint x="190" y="180"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_BDL_2" bpmnElement="Flow_BDL_2"><di:waypoint x="350" y="180"/><di:waypoint x="430" y="180"/></bpmndi:BPMNEdge>
+                </bpmndi:BPMNPlane>
+              </bpmndi:BPMNDiagram>
+            </bpmn:definitions>
+            """;
+
     public static String byTemplate(String tpl) {
         if ("HIGHRISK".equalsIgnoreCase(tpl)) return HIGHRISK_XML;
         if ("LITE".equalsIgnoreCase(tpl)) return LITE_XML;
         if ("NET_POLICY".equalsIgnoreCase(tpl)) return NET_POLICY_XML;
         if ("CLI_PUBLISH".equalsIgnoreCase(tpl)) return CLI_PUBLISH_XML;
+        if ("BUNDLE_PUBLISH".equalsIgnoreCase(tpl)) return BUNDLE_PUBLISH_XML;
         return STANDARD_XML;
     }
 }

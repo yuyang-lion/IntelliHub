@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v4.3）
+# 智枢 IntelliHub 产品使用手册（v4.4）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP、AI Skill 与 CLI 统一管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -13,7 +13,8 @@
    - [2.1 MCP 能力广场与在线调测（P01–P03）](#21-mcp-能力广场与在线调测p01p03)
    - [2.2 Skill 技能广场与一键安装（S01–S02）](#22-skill-技能广场与一键安装s01s02)
    - [2.3 CLI 广场、双模接入与老版本自升级（L01–L02 · v4.3 新增）](#23-cli-广场双模接入与老版本自升级l01l02--v43-新增)
-   - [2.4 AI 双引擎实验场与高危 HITL（P04）](#23-ai-双引擎实验场与高危-hitlp04)
+   - [2.4 岗位能力包（虚拟聚合 MCP / vMCP · v4.4 新增）](#24-岗位能力包虚拟聚合-mcp--vmcp--v44-新增)
+   - [2.5 AI 双引擎实验场与高危 HITL（P04）](#23-ai-双引擎实验场与高危-hitlp04)
    - [2.4 我的服务与 24 小时双活密钥轮换（P05）](#24-我的服务与-24-小时双活密钥轮换p05)
    - [2.5 统一流程中心与站内通知（P06）](#25-统一流程中心与站内通知p06)
 3. [管控运营侧操作指南（面向提供者/审核员/管理员）](#3-管控运营侧操作指南面向提供者审核员管理员)
@@ -75,6 +76,11 @@
 1. **发现已审批 CLI**：点击顶部 **「CLI 广场」**，支持按业务分类、来源类型（企业自研 / 商业厂商 / 开源生态）与执行模式（双模 / 仅本地受控 `ih` / 仅云端沙箱）组合检索，**仅展示已通过 BPMN 2.0 审批上架的 CLI**。
 2. **查看子命令护栏与双模接入**：点击卡片进入详情页，可查看 4 级子命令风险清单（只读 / 写操作 / 高危需 HITL / 红线禁止）、零落盘凭据环境变量、一键安装配套 Skill 至目标客户端，以及云端安全沙箱在线试跑。
 3. **本地老版本一键更新**：本机仅需配置个人 PAT（`export IH_PAT=ih_pat_***`），即可通过 `ih cli upgrade <cmd>` 或运行平台生成的自更新脚本拉取最新已审批版本（带 `X-IntelliHub-SHA256` 校验与失败自动回滚）；同时可在 **「我的服务与凭证」** 中直观查看本机已装版本与平台最新版本的对比提醒。
+
+### 2.4 岗位能力包（虚拟聚合 MCP / vMCP · v4.4 新增）
+1. **1 条配置接入全岗位能力**：点击顶部 **「岗位能力包」**，查看系统已按你的岗位角色自动分配的聚合能力包（如「研发工程师全栈包」「政企客服坐席标配包」），无需再逐个 MCP 复制多段配置。
+2. **告别「超 80 工具」客户端告警**：当能力包开启 **「动态工具发现（Tool Search）」** 时，WorkBuddy / Cursor 等客户端仅占用 `intellihub_search_tools` 与 `intellihub_call_tool` **2 个极简元工具位**，大模型干活时按需动态拉取对应业务域工具 Schema，更快更省 Token。
+3. **一次配置永久热更新**：选择目标客户端（WorkBuddy / Cursor / Claude Code / Antigravity），复制 1 条 `/mcp/bundle/{bundleCode}` 配置即可使用；后续管理员在能力包内新增或替换底层 MCP/API/CLI，员工本机无需修改配置自动生效。
 
 ### 2.4 AI 双引擎实验场与高危 HITL（P04）
 1. 点击顶部 **「AI 实验场」**。
@@ -139,6 +145,7 @@
 - **Skill 连接器管理**：维护 `SKILL.md` 资产包、接入 BPMN 发布审批、SemVer 多版本迭代与真实安装/收藏统计。
 - **模型管理**：配置多供应商大模型（OpenAI 兼容 / DeepSeek / 通义千问等），API Key 经后端 **AES-256 加密落库**，支持一键探测模型列表与连通性测试。
 - **接入客户端管理（v4.3 新增）**：集中维护内置（Cursor / WorkBuddy / Claude Code / Antigravity / Dify）及自定义目标客户端的全局/项目安装目录与 CLI 命令模板，保存后即时同步至 Skill 广场与 CLI 详情页。
+- **岗位能力包（vMCP · v4.4 新增）**：进入管控台 **「岗位能力包 (vMCP)」**，将原生 MCP、存量 API 代理封装与 CLI 封装的精选工具按角色/组织打包为统一入口 `/mcp/bundle/{bundleCode}`；支持工具白名单裁剪、同名自动加前缀、在「标准直接暴露」与「⚡动态工具发现（Tool Search）」间切换、点击 **「按员工视角预览（Preview as User）」** 模拟任意员工在客户端看到的真实工具与安全拓扑，含写操作/高危工具的能力包发布自动触发 BPMN 2.0 审批（`WF_GLOBAL_BUNDLE_PUBLISH`）。
 - **CLI 工具管理（v4.3 新增）**：点击 **「+ 新建 CLI」** 弹出 4 态动态联动表单（随来源类型、分发方式、执行模式自动切换专属配置并支持真实制品包上传与外联白名单实时检测）；新建与版本迭代强制走 `WF_GLOBAL_CLI_PUBLISH` BPMN 2.0 审批流；支持 `--help` 自动解析子命令护栏、AES-256 零落盘凭据托管、可插拔真实云端沙箱 `CliSandboxExecutor`（支持通过 `APP_CLI_SANDBOX_MODE=AUTO|SUBPROCESS|DOCKER|SIMULATED` 切换，严禁 `sh -c`、超时强杀并自动对输出中的凭据明文脱敏 `******`）、一键生成配套 Skill 及一键封装为 `CLI_WRAPPER` MCP 服务（真实接入 MCP 网关、在线调测与 AI 实验场）。
 
 ---
@@ -181,7 +188,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.3.1.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.4.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -204,10 +211,10 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端 67 项 JUnit 5 单元测试（含 CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
+  # 运行后端 73 项 JUnit 5 单元测试（含 vMCP 岗位能力包/动态工具发现/视角预览、CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行 19 套件全栈端到端自动化回归（含 C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
+  # 运行 20 套件全栈端到端自动化回归（含 vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

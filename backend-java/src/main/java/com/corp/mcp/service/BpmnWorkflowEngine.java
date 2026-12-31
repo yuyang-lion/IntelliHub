@@ -39,6 +39,8 @@ public class BpmnWorkflowEngine {
     @Autowired(required = false)
     private CliAssetMapper cliAssetMapper;
     @Autowired(required = false)
+    private McpBundleMapper mcpBundleMapper;
+    @Autowired(required = false)
     private SysAuditLogService sysAuditLogService;
 
     @Autowired
@@ -445,6 +447,50 @@ public class BpmnWorkflowEngine {
 
     public static final String STANDARD_NET_POLICY_BPMN_XML = BpmnTemplates.NET_POLICY_XML;
     public static final String STANDARD_CLI_PUBLISH_BPMN_XML = BpmnTemplates.CLI_PUBLISH_XML;
+    public static final String STANDARD_BUNDLE_PUBLISH_BPMN_XML = BpmnTemplates.BUNDLE_PUBLISH_XML;
+
+    public Map<String, Object> startBundleWorkflowForOrder(McpBundle bundle, McpOrder order, String actorId, String actorName) {
+        if (bundle == null || order == null) return null;
+        WfProcessDef wf = null;
+        try {
+            Map<String, Object> match = matchWorkflow(order.getOrgCode(), "bundle", actorId, "BUNDLE_PUBLISH");
+            Object cand = match.get("workflow");
+            if (cand instanceof WfProcessDef def && "BUNDLE_PUBLISH".equals(def.getTriggerEvent())) {
+                wf = def;
+            }
+        } catch (Exception ignored) {}
+        String xml = (wf != null && wf.getBpmnXml() != null && !wf.getBpmnXml().isBlank())
+                ? wf.getBpmnXml() : STANDARD_BUNDLE_PUBLISH_BPMN_XML;
+        BpmnGraph graph = parseXml(xml);
+        BpmnNode start = graph.nodes.values().stream().filter(n -> "StartEvent".equals(n.type)).findFirst().orElse(null);
+
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        ctx.put("orderType", order.getOrderType());
+        ctx.put("bundleCode", bundle.getBundleCode());
+        ctx.put("bundleName", bundle.getName());
+        ctx.put("exposureMode", bundle.getExposureMode());
+
+        WfProcessInstance inst = new WfProcessInstance();
+        inst.setInstanceId("WFI" + System.nanoTime() % 100000000);
+        inst.setOrderNo(order.getOrderNo());
+        inst.setMcpCode(bundle.getBundleCode());
+        inst.setProcessDefId(wf != null ? wf.getId() : "WF_GLOBAL_BUNDLE_PUBLISH");
+        inst.setProcessName(wf != null ? wf.getName() : "平台标准岗位能力包（vMCP）发布审批流");
+        inst.setProcessVersion(wf != null && wf.getVersion() != null ? wf.getVersion() : 1);
+        inst.setBpmnXmlSnapshot(xml);
+        inst.setCurrentNodeIds("[]");
+        inst.setCompletedNodeIds("[]");
+        inst.setRejectedNodeIds("[]");
+        inst.setContextJson(toJson(ctx));
+        inst.setStatus("RUNNING");
+        inst.setStartedAt(LocalDateTime.now());
+        instanceMapper.insert(inst);
+
+        if (start != null) {
+            advanceFromNodes(List.of(start.id), graph, inst, order, null, ctx);
+        }
+        return getTrace(order.getOrderNo());
+    }
 
     public Map<String, Object> startCliWorkflowForOrder(CliAsset cli, McpOrder order, String actorId, String actorName) {
         if (cli == null || order == null) return null;
@@ -701,6 +747,12 @@ public class BpmnWorkflowEngine {
                     cli.setMarketStatus("UNLISTED");
                     cliAssetMapper.updateById(cli);
                 }
+            } else if ("BUNDLE_PUBLISH".equals(order.getOrderType()) && mcpBundleMapper != null) {
+                McpBundle bdl = mcpBundleMapper.selectById(order.getMcpCode());
+                if (bdl != null) {
+                    bdl.setStatus("DRAFT");
+                    mcpBundleMapper.updateById(bdl);
+                }
             } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType())
                     || "SKILL_VERSION_PUBLISH".equals(order.getOrderType())
                     || "CLI_VERSION_PUBLISH".equals(order.getOrderType()))
@@ -762,6 +814,16 @@ public class BpmnWorkflowEngine {
                     if (assetVersionService != null) {
                         assetVersionService.markInitialCliPublished(cli, actorName);
                     }
+                }
+            } else if ("BUNDLE_PUBLISH".equals(order.getOrderType()) && mcpBundleMapper != null) {
+                McpBundle bdl = mcpBundleMapper.selectById(order.getMcpCode());
+                if (bdl != null) {
+                    String pubNow = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+                    bdl.setStatus("PUBLISHED");
+                    bdl.setPublishedAt(pubNow);
+                    bdl.setUpdatedAt(pubNow);
+                    bdl.setUpdatedBy(actorName);
+                    mcpBundleMapper.updateById(bdl);
                 }
             } else if (("MCP_VERSION_PUBLISH".equals(order.getOrderType())
                     || "SKILL_VERSION_PUBLISH".equals(order.getOrderType())

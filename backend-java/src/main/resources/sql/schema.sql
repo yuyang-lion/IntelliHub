@@ -728,3 +728,44 @@ CREATE TABLE IF NOT EXISTS `cli_install` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_cli_install_user_cli` (`user_id`, `cli_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 40. 岗位能力包主表（虚拟聚合 MCP / vMCP）
+CREATE TABLE IF NOT EXISTS `mcp_bundle` (
+  `bundle_code` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `description` VARCHAR(500) DEFAULT '',
+  `exposure_mode` VARCHAR(32) NOT NULL DEFAULT 'DIRECT',
+  `name_prefix_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `target_role_codes_json` TEXT,
+  `target_org_ids_json` TEXT,
+  `linked_skill_codes_json` TEXT,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+  `version` VARCHAR(32) NOT NULL DEFAULT 'v1.0.0',
+  `order_no` VARCHAR(64) DEFAULT '',
+  `created_by` VARCHAR(80) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `created_at` VARCHAR(32) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  `published_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`bundle_code`),
+  INDEX `idx_bundle_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 41. 岗位能力包精选工具映射表
+CREATE TABLE IF NOT EXISTS `mcp_bundle_tool` (
+  `id` VARCHAR(64) NOT NULL,
+  `bundle_code` VARCHAR(64) NOT NULL,
+  `source_mcp_code` VARCHAR(64) NOT NULL,
+  `source_mcp_name` VARCHAR(160) DEFAULT '',
+  `source_type` VARCHAR(24) NOT NULL DEFAULT 'NATIVE',
+  `domain_prefix` VARCHAR(48) DEFAULT '',
+  `original_tool_name` VARCHAR(160) NOT NULL,
+  `exposed_tool_name` VARCHAR(200) NOT NULL,
+  `tool_description` VARCHAR(500) DEFAULT '',
+  `input_schema_json` TEXT,
+  `risk_level` VARCHAR(24) NOT NULL DEFAULT 'READ_ONLY',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  INDEX `idx_bundle_tool_code` (`bundle_code`, `enabled`),
+  INDEX `idx_bundle_tool_src` (`source_mcp_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

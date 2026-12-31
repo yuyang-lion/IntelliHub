@@ -13,6 +13,7 @@
           <button class="nav-link" :class="{ active: route.path.startsWith('/portal/mcp') }" @click="router.push('/portal/mcp')">{{ t('navMcp') }}</button>
           <button class="nav-link" :class="{ 'active-violet': route.path.startsWith('/portal/skills') }" @click="router.push('/portal/skills')">{{ t('navSkill') }}</button>
           <button class="nav-link" :class="{ 'active-emerald': route.path.startsWith('/portal/cli') }" @click="router.push('/portal/cli')">{{ t('navCli') }}</button>
+          <button class="nav-link" :class="{ active: route.path.startsWith('/portal/bundles') }" @click="router.push('/portal/bundles')">{{ t('navBundles') }}</button>
           <button class="nav-link" :class="{ active: route.path === '/portal/playground' }" @click="router.push('/portal/playground')">{{ t('navPlayground') }}</button>
           <button class="nav-link" :class="{ active: route.path === '/portal/mine' }" @click="router.push('/portal/mine')">{{ t('navMine') }}</button>
           <button class="nav-link" :class="{ active: route.path.startsWith('/portal/process-center') }" @click="router.push('/portal/process-center')" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">
@@ -99,7 +100,7 @@ import { t } from "./i18n.js";
 import { getFirstAllowedConsolePath } from "./router.js";
 import LanguageSwitcher from "./components/LanguageSwitcher.vue";
 
-const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09", "C10", "C11"]);
+const CONSOLE_PERM_SET = new Set(["I01", "I02", "I03", "I04", "C01", "C02", "C03", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12"]);
 
 const route = useRoute();
 const router = useRouter();
