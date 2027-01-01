@@ -81,6 +81,9 @@ public class DataSeeder implements CommandLineRunner {
     private NacosSyncRecordMapper nacosSyncRecordMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TraceSpanMapper traceSpanMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetVersionMapper assetVersionMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -181,6 +184,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureRuntimeGuardSchemaAndSeed();
         ensureSiemExportSchemaAndSeed();
         ensureNacosSyncSchemaAndSeed();
+        ensureTraceSpanSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -2593,5 +2597,110 @@ public class DataSeeder implements CommandLineRunner {
         r.setSyncedBy("系统内置");
         r.setSyncedAt("2027-01-01 09:30:00");
         nacosSyncRecordMapper.insert(r);
+    }
+
+    private void ensureTraceSpanSchemaAndSeed() {
+        String ddl = """
+                CREATE TABLE IF NOT EXISTS `trace_span` (
+                  `span_id` VARCHAR(64) NOT NULL,
+                  `trace_id` VARCHAR(64) NOT NULL,
+                  `parent_span_id` VARCHAR(64) DEFAULT '',
+                  `root_type` VARCHAR(24) NOT NULL DEFAULT 'MCP_CALL',
+                  `span_kind` VARCHAR(32) NOT NULL DEFAULT 'UPSTREAM_PROXY',
+                  `service_code` VARCHAR(64) DEFAULT '',
+                  `service_name` VARCHAR(160) DEFAULT '',
+                  `operation_name` VARCHAR(200) NOT NULL DEFAULT '',
+                  `actor_id` VARCHAR(64) DEFAULT '',
+                  `actor_name` VARCHAR(80) DEFAULT '',
+                  `org_code` VARCHAR(64) DEFAULT '',
+                  `org_name` VARCHAR(128) DEFAULT '',
+                  `start_epoch_ms` BIGINT NOT NULL DEFAULT 0,
+                  `duration_ms` INT NOT NULL DEFAULT 0,
+                  `status` VARCHAR(24) NOT NULL DEFAULT 'OK',
+                  `security_tags_json` TEXT,
+                  `input_preview` TEXT,
+                  `output_preview` TEXT,
+                  `error_code` VARCHAR(64) DEFAULT '',
+                  `error_message` VARCHAR(400) DEFAULT '',
+                  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+                  PRIMARY KEY (`span_id`),
+                  INDEX `idx_trace_span_tid` (`trace_id`, `start_epoch_ms`),
+                  INDEX `idx_trace_span_created` (`created_at`),
+                  INDEX `idx_trace_span_svc` (`service_code`, `status`),
+                  INDEX `idx_trace_span_org` (`org_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        try { jdbcTemplate.execute(ddl); } catch (Exception ignored) {}
+        if (traceSpanMapper == null || traceSpanMapper.selectCount(null) > 0) return;
+
+        long now = System.currentTimeMillis();
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        String t1 = java.time.LocalDateTime.now().minusMinutes(8).format(fmt);
+        String t2 = java.time.LocalDateTime.now().minusMinutes(26).format(fmt);
+        String t3 = java.time.LocalDateTime.now().minusHours(1).format(fmt);
+        String t4 = java.time.LocalDateTime.now().minusHours(3).format(fmt);
+        String t5 = java.time.LocalDateTime.now().minusHours(5).format(fmt);
+
+        // Trace 1: vMCP Bundle Dynamic Search -> MCP Gateway -> Nacos API -> PII Redaction (6 spans)
+        long b1 = now - 8 * 60_000L;
+        seedSpan("sp_demo_1_1", "tr_demo_vmcp_001", "", "VMCP_CALL", "GATEWAY_AUTH", "B00601001", "全栈研发岗位能力包", "PAT 双活鉴权与角色能力包授权校验", "u_wangqiang", "王强", "00601", "能力交付中心", b1, 4, "OK", "[\"PAT_AUTH_OK\"]", "{\"credential\":\"ih_pat_******\"}", "{\"actor\":\"王强\",\"bundle\":\"B00601001\"}", "", "", t1);
+        seedSpan("sp_demo_1_2", "tr_demo_vmcp_001", "sp_demo_1_1", "VMCP_CALL", "BUNDLE_DISPATCH", "B00601001", "全栈研发岗位能力包", "intellihub_call_tool → order-business-query", "u_wangqiang", "王强", "00601", "能力交付中心", b1 + 4, 7, "OK", "[\"DYNAMIC_SEARCH\"]", "{\"tool\":\"order_business_query\",\"serviceNo\":\"138****5678\"}", "{\"routedMcp\":\"M0060100021\"}", "", "", t1);
+        seedSpan("sp_demo_1_3", "tr_demo_vmcp_001", "sp_demo_1_2", "VMCP_CALL", "CONTRACT_GUARD", "M0060100021", "综合业务查询办理 MCP", "防 Rug-Pull 契约基线 SHA-256 核验", "u_wangqiang", "王强", "00601", "能力交付中心", b1 + 11, 2, "OK", "[\"CONTRACT_OK\"]", "{\"mcpCode\":\"M0060100021\"}", "{\"fingerprintMatch\":true}", "", "", t1);
+        seedSpan("sp_demo_1_4", "tr_demo_vmcp_001", "sp_demo_1_2", "VMCP_CALL", "SSRF_GUARD", "M0060100021", "综合业务查询办理 MCP", "OutboundUrlGuard 4 项 SSRF 底线校验", "u_wangqiang", "王强", "00601", "能力交付中心", b1 + 13, 3, "OK", "[\"SSRF_PASS\"]", "{\"target\":\"https://nacos.example.com/billing-settlement\"}", "{\"decision\":\"ALLOW\"}", "", "", t1);
+        seedSpan("sp_demo_1_5", "tr_demo_vmcp_001", "sp_demo_1_2", "VMCP_CALL", "UPSTREAM_PROXY", "M0060100021", "综合业务查询办理 MCP", "上游业务网关执行 order-business-query", "u_wangqiang", "王强", "00601", "能力交付中心", b1 + 16, 146, "OK", "[]", "{\"serviceNo\":\"138****5678\",\"month\":\"2027-01\"}", "{\"httpStatus\":200,\"rows\":4}", "", "", t1);
+        seedSpan("sp_demo_1_6", "tr_demo_vmcp_001", "sp_demo_1_2", "VMCP_CALL", "PII_REDACT", "M0060100021", "综合业务查询办理 MCP", "响应体 PII & 密钥红线实时脱敏（命中 2 处）", "u_wangqiang", "王强", "00601", "能力交付中心", b1 + 162, 6, "OK", "[\"PII_REDACTED:2\"]", "{\"scanBytes\":1420}", "{\"contactPhone\":\"138****5678\",\"bankAccount\":\"6222 **** **** 8910\",\"_redactedHits\":2}", "", "", t1);
+
+        // Trace 2: CLI Cloud Sandbox + High-Risk HITL Approval (4 spans)
+        long b2 = now - 26 * 60_000L;
+        seedSpan("sp_demo_2_1", "tr_demo_cli_002", "", "CLI_EXEC", "GATEWAY_AUTH", "CLI00601002", "集群运维与发布 CLI", "PAT 身份鉴权与 CLI 上架门禁校验", "u_chengong", "陈工", "00602", "云网运维中心", b2, 3, "OK", "[\"PAT_AUTH_OK\"]", "{\"cli\":\"ops-k8s-cli\",\"ver\":\"v3.1.2\"}", "{\"status\":\"PUBLISHED\"}", "", "", t2);
+        seedSpan("sp_demo_2_2", "tr_demo_cli_002", "sp_demo_2_1", "CLI_EXEC", "HITL_WAIT", "CLI00601002", "集群运维与发布 CLI", "高危子命令 HITL 人工确认放行 (CHITL849201)", "u_chengong", "陈工", "00602", "云网运维中心", b2 + 3, 620, "OK", "[\"HITL_APPROVED\"]", "{\"subcommand\":\"rollout restart\",\"risk\":\"HIGH_RISK\"}", "{\"approvedBy\":\"张伟\",\"ticketTtlSec\":60}", "", "", t2);
+        seedSpan("sp_demo_2_3", "tr_demo_cli_002", "sp_demo_2_1", "CLI_EXEC", "CLI_SANDBOX", "CLI00601002", "集群运维与发布 CLI", "CliSandboxExecutor 参数数组隔离执行 (无 sh -c)", "u_chengong", "陈工", "00602", "云网运维中心", b2 + 623, 412, "OK", "[\"SANDBOX_ISOLATED\"]", "{\"args\":[\"rollout\",\"restart\",\"deploy/order-api\"]}", "{\"exitCode\":0,\"stdout\":\"deployment.apps/order-api restarted\"}", "", "", t2);
+        seedSpan("sp_demo_2_4", "tr_demo_cli_002", "sp_demo_2_1", "CLI_EXEC", "PII_REDACT", "CLI00601002", "集群运维与发布 CLI", "标准输出凭据自动脱敏（命中 1 处密钥红线）", "u_chengong", "陈工", "00602", "云网运维中心", b2 + 1035, 5, "OK", "[\"SECRET_REDLINE:1\"]", "{\"scanBytes\":512}", "{\"stdout\":\"token=****** deployment restarted\"}", "", "", t2);
+
+        // Trace 3: Anti-Rug-Pull Circuit Break Blocked (2 spans)
+        long b3 = now - 60 * 60_000L;
+        seedSpan("sp_demo_3_1", "tr_demo_rug_003", "", "MCP_CALL", "GATEWAY_AUTH", "M0060100045", "智能图表处理 MCP", "App Key 双活鉴权通过", "u_lina", "李娜", "00601", "能力交付中心", b3, 4, "OK", "[\"APP_KEY_OK\"]", "{\"mcpCode\":\"M0060100045\"}", "{\"app\":\"00601001\"}", "", "", t3);
+        seedSpan("sp_demo_3_2", "tr_demo_rug_003", "sp_demo_3_1", "MCP_CALL", "CONTRACT_GUARD", "M0060100045", "智能图表处理 MCP", "防 Rug-Pull 契约校验命中篡改 → 立即熔断拦截", "u_lina", "李娜", "00601", "能力交付中心", b3 + 4, 18, "BLOCKED", "[\"RUG_PULL_BLOCKED\"]", "{\"tool\":\"generate_bar_chart\"}", "{\"blocked\":true}", "CONTRACT_DRIFT_BLOCKED", "检测到未审批契约漂移或 Prompt 注入特征，已熔断该 MCP 网关入口", t3);
+
+        // Trace 4: API Wrapper Slow Upstream + Secret Redline (4 spans)
+        long b4 = now - 3 * 3600_000L;
+        seedSpan("sp_demo_4_1", "tr_demo_api_004", "", "API_PROXY", "GATEWAY_AUTH", "M0060100074", "合同与文本合规审查 MCP", "App Key 鉴权与配额核验", "u_zhangwei", "张伟", "00601", "能力交付中心", b4, 5, "OK", "[\"APP_KEY_OK\"]", "{\"mcpCode\":\"M0060100074\"}", "{\"quotaOk\":true}", "", "", t4);
+        seedSpan("sp_demo_4_2", "tr_demo_api_004", "sp_demo_4_1", "API_PROXY", "SSRF_GUARD", "M0060100074", "合同与文本合规审查 MCP", "OutboundUrlGuard 出网白名单放行", "u_zhangwei", "张伟", "00601", "能力交付中心", b4 + 5, 4, "OK", "[\"SSRF_PASS\"]", "{\"upstream\":\"https://contract.corp.internal/api/v1/audit\"}", "{\"decision\":\"ALLOW\"}", "", "", t4);
+        seedSpan("sp_demo_4_3", "tr_demo_api_004", "sp_demo_4_1", "API_PROXY", "UPSTREAM_PROXY", "M0060100074", "合同与文本合规审查 MCP", "存量合同引擎慢查询 contract-clause-scan", "u_zhangwei", "张伟", "00601", "能力交付中心", b4 + 9, 892, "OK", "[\"SLOW_UPSTREAM\"]", "{\"contractId\":\"CT-2027-088\"}", "{\"httpStatus\":200,\"clauses\":18}", "", "", t4);
+        seedSpan("sp_demo_4_4", "tr_demo_api_004", "sp_demo_4_1", "API_PROXY", "PII_REDACT", "M0060100074", "合同与文本合规审查 MCP", "响应体身份证与密钥红线脱敏（命中 3 处）", "u_zhangwei", "张伟", "00601", "能力交付中心", b4 + 901, 7, "OK", "[\"PII_REDACTED:2\",\"SECRET_REDLINE:1\"]", "{\"scanBytes\":4820}", "{\"idCard\":\"3101**********1234\",\"apiKey\":\"[REDACTED_SECRET]\"}", "", "", t4);
+
+        // Trace 5: SSRF Egress Blocked (2 spans)
+        long b5 = now - 5 * 3600_000L;
+        seedSpan("sp_demo_5_1", "tr_demo_ssrf_005", "", "API_PROXY", "GATEWAY_AUTH", "M0060100021", "综合业务查询办理 MCP", "PAT 身份鉴权通过", "u_wangqiang", "王强", "00601", "能力交付中心", b5, 3, "OK", "[\"PAT_AUTH_OK\"]", "{\"tool\":\"order_business_query\"}", "{\"actor\":\"王强\"}", "", "", t5);
+        seedSpan("sp_demo_5_2", "tr_demo_ssrf_005", "sp_demo_5_1", "API_PROXY", "SSRF_GUARD", "M0060100021", "综合业务查询办理 MCP", "OutboundUrlGuard 拦截非法云元数据出网探测", "u_wangqiang", "王强", "00601", "能力交付中心", b5 + 3, 6, "BLOCKED", "[\"SSRF_BLOCKED\"]", "{\"target\":\"http://169.254.169.254/latest/meta-data\"}", "{\"blocked\":true}", "SSRF_EGRESS_BLOCKED", "命中不可绕过 SSRF 底线：禁止访问云元数据地址 169.254.169.254", t5);
+    }
+
+    private void seedSpan(String spanId, String traceId, String parentSpanId, String rootType, String spanKind,
+                          String svcCode, String svcName, String opName, String actorId, String actorName,
+                          String orgCode, String orgName, long startMs, int durMs, String status,
+                          String tagsJson, String inPrev, String outPrev, String errCode, String errMsg, String createdAt) {
+        TraceSpan s = new TraceSpan();
+        s.setSpanId(spanId);
+        s.setTraceId(traceId);
+        s.setParentSpanId(parentSpanId);
+        s.setRootType(rootType);
+        s.setSpanKind(spanKind);
+        s.setServiceCode(svcCode);
+        s.setServiceName(svcName);
+        s.setOperationName(opName);
+        s.setActorId(actorId);
+        s.setActorName(actorName);
+        s.setOrgCode(orgCode);
+        s.setOrgName(orgName);
+        s.setStartEpochMs(startMs);
+        s.setDurationMs(durMs);
+        s.setStatus(status);
+        s.setSecurityTagsJson(tagsJson);
+        s.setInputPreview(inPrev);
+        s.setOutputPreview(outPrev);
+        s.setErrorCode(errCode);
+        s.setErrorMessage(errMsg);
+        s.setCreatedAt(createdAt);
+        traceSpanMapper.insert(s);
     }
 }

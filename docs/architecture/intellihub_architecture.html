@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IntelliHub 智枢 v4.7 · 全栈动态交互式系统架构图</title>
+  <title>IntelliHub 智枢 v4.8 · 全栈动态交互式系统架构图</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -130,6 +130,7 @@
     .cols-9 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .cols-10 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .cols-11 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cols-12 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
     .node-card {
       text-align: left; font-family: inherit; border-radius: 11px; background: var(--card);
@@ -198,19 +199,19 @@
           <div class="logo">枢</div>
           <div>
             <div class="title-row">
-              <h1>IntelliHub · 智枢 v4.7 全栈动态交互架构图</h1>
+              <h1>IntelliHub · 智枢 v4.8 全栈动态交互架构图</h1>
               <span class="pill">Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 89 Unit + 23 E2E PASS</span>
+              <span class="pill pill-ok">CI · 93 Unit + 24 E2E PASS</span>
             </div>
-            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 11 条动态业务链路实时观察光点流转</p>
+            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 12 条动态业务链路实时观察光点流转</p>
           </div>
         </div>
         <div class="header-right">
           <div class="metrics">
             <div class="metric"><div class="metric-val">5</div><div class="metric-lbl">系统分层</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--cyan)">35</div><div class="metric-lbl">真实节点</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--cyan)">36</div><div class="metric-lbl">真实节点</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">全栈语种</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--success)">46</div><div class="metric-lbl">MySQL 表</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--success)">47</div><div class="metric-lbl">MySQL 表</div></div>
           </div>
           <button id="themeBtn" class="btn" title="切换浅色/深色主题">🌓 主题</button>
           <a href="../index.html" class="btn">← 返回官网</a>
@@ -284,7 +285,7 @@
       { id: "t2", code: "02", name: "前端呈现层 · Vue 3 + Vite 6 + bpmn-js + 6 语言自动探测", accent: "#0891b2" },
       { id: "t3", code: "03", name: "统一接入、审计拦截与零信任安全网关 · Spring Boot (:8080)", accent: "#1677ff" },
       { id: "t4", code: "04", name: "核心业务控制器与领域治理引擎 · Java 17", accent: "#7c3aed" },
-      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 46 张表) & 单端口交付", accent: "#10b981" },
+      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 47 张表) & 单端口交付", accent: "#10b981" },
     ];
 
     const NODES = [
@@ -300,9 +301,9 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "Nacos / SIEM / API / LLM", sub: "Nacos · Splunk/OTLP · REST",
         summary: "承载企业 Nacos 注册中心 & AI Registry（Spring Cloud / Dubbo / OpenAPI）、SIEM 平台（Webhook / Splunk HEC / OTLP / Syslog）、上游 REST/MCP 服务、商业与私服 CLI 下载源（全链路受 OutboundUrlGuard SSRF 防线保护）以及多供应商大模型。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/NacosSyncService.java", "backend-java/src/main/java/com/corp/mcp/service/SiemExportService.java", "backend-java/src/main/java/com/corp/mcp/service/ApiProxyService.java"], specs: ["Nacos AI Registry", "SIEM 4 Protocols", "API-to-MCP Proxy"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "89 单测 · 23 E2E · i18n 门禁",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含 111×6 + 672×5 与后端 42×6 properties）、Compose 校验、89 项 Maven 单测与 23 套件 E2E 全链路回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "89 JUnit + 23 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "93 单测 · 24 E2E · i18n 门禁",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含 111×6 + 682×5 与后端 42×6 properties）、Compose 校验、93 项 Maven 单测与 24 套件 E2E 全链路回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "93 JUnit + 24 E2E"] },
 
       { id: "portal", tier: "t2", icon: "🏪", title: "MCP 广场 & 体检卡", sub: "P01–P05 · B01 · Registry ↗",
         summary: "提供 MCP 广场精简健康度角标与 100% 真实 7 日趋势、Registry API ↗ 一键复制、详情页可展开透明 0→100 体检报告卡（AssetHealthReportCard），以及岗位能力包 1 条 URL 热更新接入。",
@@ -319,12 +320,12 @@
       { id: "process", tier: "t2", icon: "📋", title: "流程中心 (P06)", sub: "统一审批 · 4 步网关探测",
         summary: "统一承载 MCP、Skill、CLI 发布与版本升级（WF_GLOBAL_CLI_PUBLISH）及网络开通 BPMN 审批，内置 4 步网关连通性探测、防 SOD-001 转办与委托。",
         files: ["frontend-vue/src/views/ProcessCenterP06.vue", "frontend-vue/src/views/AssetVersionWorkbench.vue"], specs: ["P06 Unified Inbox", "CLI BPMN Gate", "Multi-Version Workbench"] },
-      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C13)", sub: "Nacos 双向 · SIEM · 防护 · vMCP",
-        summary: "数据库驱动动态菜单（iam_permission_menu），涵盖 v4.7 C03 Nacos 服务/OpenAPI 双向同步工作台（NacosSyncWorkbench）、v4.6 审计中心 Tab 5 SIEM 实时外推、v4.5 运行时内容防护 C13、岗位能力包 C12、外联安全 C05 与登录安全 I04。",
-        files: ["frontend-vue/src/components/NacosSyncWorkbench.vue", "frontend-vue/src/views/ConsoleC03.vue", "frontend-vue/src/views/ConsoleC06.vue", "frontend-vue/src/views/ConsoleC13RuntimeGuard.vue"], specs: ["C03 Nacos Bi-Sync", "C06 SIEM Export", "C13 Runtime Guard"] },
-      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 111×6 + 672×5",
-        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、111 项显式 t() 与 rAF 批处理 672×5 控件翻译引擎（全量覆盖 Nacos 双向同步、SIEM、三维体检报告、MCP 安全拓扑、CLI 异步 HITL、运行时防护与 vMCP）。",
-        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "111×6 + 672×5", "Auto Detect"] },
+      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C13)", sub: "Trace 6-Tab · Nacos · SIEM · 防护",
+        summary: "数据库驱动动态菜单（iam_permission_menu），涵盖 v4.8 审计中心 Tab 6 全链路 Trace 瀑布流与风险/耗时画像（TraceWorkbench）、v4.7 C03 Nacos 双向同步、v4.6 SIEM 外推、v4.5 运行时防护 C13 与岗位能力包 C12。",
+        files: ["frontend-vue/src/components/TraceWorkbench.vue", "frontend-vue/src/views/ConsoleC06.vue", "frontend-vue/src/components/NacosSyncWorkbench.vue", "frontend-vue/src/views/ConsoleC13RuntimeGuard.vue"], specs: ["C06 Trace Waterfall", "C03 Nacos Bi-Sync", "C13 Runtime Guard"] },
+      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 111×6 + 682×5",
+        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、111 项显式 t() 与 rAF 批处理 682×5 控件翻译引擎（全量覆盖全链路 Trace、Nacos 双向同步、SIEM、三维体检报告、MCP 安全拓扑、CLI 异步 HITL、运行时防护与 vMCP）。",
+        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "111×6 + 682×5", "Auto Detect"] },
 
       { id: "spa", tier: "t3", icon: "🧭", title: "SpaForwardController", sub: "单端口 SPA 路由 · no-store",
         summary: "将前端静态产物内嵌在 Spring Boot static/ 目录，对所有非 API 路由转发至 index.html 并配置禁缓存头，确保单端口 8080 零配置交付。",
@@ -345,9 +346,12 @@
         summary: "标准 MCP JSON-RPC 2.0 接入网关，支持单服务、vMCP 岗位能力包及官方 MCP Registry API（GET /v1/servers）；全链路串联 RuntimeGuardService 实现防 Rug-Pull 熔断、局部隔离与响应 PII/密钥脱敏。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpBundleController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpRegistryController.java"], specs: ["/mcp/v1/{code}", "/mcp/bundle/{code}", "GET /v1/servers"] },
 
-      { id: "controllers", tier: "t4", icon: "📦", title: "16 大 REST Controllers", sub: "Nacos · IAM · C01–C13 · Registry",
-        summary: "完整覆盖 Nacos 双向同步、门户、SIEM 外推、官方 Registry API、运行时防护（C13）、岗位能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、外联安全（C05）、审计（C06）、工作流（C07）与 IAM。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/NacosSyncController.java", "backend-java/src/main/java/com/corp/mcp/controller/SiemExportController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpRegistryController.java", "backend-java/src/main/java/com/corp/mcp/controller/RuntimeGuardController.java"], specs: ["16 Controllers", "RBAC + dataScope", "Diff & Export"] },
+      { id: "controllers", tier: "t4", icon: "📦", title: "17 大 REST Controllers", sub: "Trace · Nacos · IAM · C01–C13",
+        summary: "完整覆盖全链路 Trace、Nacos 双向同步、门户、SIEM 外推、官方 Registry API、运行时防护（C13）、岗位能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、外联安全（C05）、审计（C06）、工作流（C07）与 IAM。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/TraceController.java", "backend-java/src/main/java/com/corp/mcp/controller/NacosSyncController.java", "backend-java/src/main/java/com/corp/mcp/controller/SiemExportController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpRegistryController.java"], specs: ["17 Controllers", "RBAC + dataScope", "Diff & Export"] },
+      { id: "trace_svc", tier: "t4", icon: "🔍", title: "TraceService", sub: "瀑布流 · 脱敏 Span · 风险画像",
+        summary: "v4.8 全链路调用追踪与性能/风险画像引擎：自动采集 vMCP / MCP / API 代理 / CLI 沙箱 / 契约校验 / SSRF / PII 脱敏毫秒级 Span，写盘前强制抹除密钥与 PII，计算甘特瀑布流瓶颈、慢调用 P95/P99 排行及部门风险热力分布。",
+        files: ["backend-java/src/main/java/com/corp/mcp/service/TraceService.java", "backend-java/src/main/java/com/corp/mcp/controller/TraceController.java", "backend-java/src/test/java/com/corp/mcp/service/TraceServiceTests.java"], specs: ["Gantt Waterfall", "Pre-Write Secret Scrub", "P95/P99 & Risk Profile"] },
       { id: "nacos_svc", tier: "t4", icon: "⇄", title: "NacosSyncService", sub: "Spring Cloud/Dubbo ↔ AI Registry",
         summary: "v4.7 Nacos 服务 / OpenAPI 双向同步引擎：AES-256 加密托管集群凭据 + OutboundUrlGuard SSRF 阻断；正向拉取 Spring Cloud / Dubbo 与 OpenAPI 一键生成 NACOS_SYNC 数据源与 API_WRAPPER 受控 MCP 并强制走 BPMN 审批；反向仅放行 PUBLISHED & LISTED 非熔断 MCP / Skill 推送至 Nacos AI Registry。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/NacosSyncService.java", "backend-java/src/main/java/com/corp/mcp/controller/NacosSyncController.java", "backend-java/src/test/java/com/corp/mcp/service/NacosSyncServiceTests.java"], specs: ["Pull → MCP BPMN", "nacos-ai-registry/v1", "SSRF + AES-256"] },
@@ -391,16 +395,24 @@
       { id: "db_skill", tier: "t5", icon: "🗄", title: "Skill & 模型域 (4 表)", sub: "技能资产 · 安装 · 加密 LLM",
         summary: "存储 SKILL.md 目录资产、真实 DB 收藏与安装统计，以及 AES-256-GCM 密文保存的多供应商大模型配置。",
         files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["skill_asset", "skill_install", "skill_star", "llm_model_config"] },
-      { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/审计/SIEM 域 (9 表)", sub: "siem_export_sink · BPMN · audit",
-        summary: "存储 BPMN 2.0 流程定义与实例、流转轨迹、审批委托、抄送、动态分类、站内通知、全栈审计日志 sys_audit_log 以及 v4.6 SIEM 外推目标表 siem_export_sink（#44）。",
-        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/SiemExportSink.java", "backend-java/src/main/java/com/corp/mcp/entity/SysAuditLog.java"], specs: ["siem_export_sink", "sys_audit_log", "wf_process_def", "sys_notification"] },
-      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.7.0.jar",
-        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.7.0 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
-        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.7.0", "Docker Compose", "46 MySQL Tables"] },
+      { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/审计/Trace/SIEM (10 表)", sub: "trace_span · siem_sink · BPMN",
+        summary: "存储 BPMN 2.0 流程定义与实例、流转轨迹、审批委托、抄送、动态分类、站内通知、全栈审计日志 sys_audit_log、SIEM 外推目标表 siem_export_sink（#44）以及 v4.8 全链路分布式追踪表 trace_span（#47）。",
+        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/TraceSpan.java", "backend-java/src/main/java/com/corp/mcp/entity/SiemExportSink.java"], specs: ["trace_span (#47)", "siem_export_sink", "sys_audit_log", "wf_process_def"] },
+      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.8.0.jar",
+        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.8.0 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
+        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.8.0", "Docker Compose", "47 MySQL Tables"] },
     ];
 
     const FLOWS = [
-      { id: "v47_nacos_flow", label: "⇄ Nacos 服务 / OpenAPI 双向同步 (v4.7 NEW)", color: "#2563eb", steps: [
+      { id: "v48_trace_flow", label: "🔍 全链路 Trace 瀑布流 & 风险画像 (v4.8 NEW)", color: "#0284c7", steps: [
+        { from: "ide", to: "mcpgw", text: "1. AI 客户端 / 终端发起 vMCP 能力包、单 MCP、API 代理或 CLI 云端沙箱请求，网关自动分配全链路统一 TraceID" },
+        { from: "mcpgw", to: "runtime_guard", text: "2. 串联执行 PAT 鉴权、vMCP 路由、防 Rug-Pull 契约校验、OutboundUrlGuard SSRF 防护与响应 PII/密钥脱敏" },
+        { from: "mcpgw", to: "trace_svc", text: "3. TraceService 自动采集各阶段毫秒级 Span，写盘前强制抹除 Bearer/ih_pat_*/sk-*/AKIA* 与 PII（明文永不落盘）" },
+        { from: "trace_svc", to: "db_wf", text: "4. 持久化至 MySQL #47 trace_span，与 mcp_audit_log / cli_exec_audit 共用 TraceID 实现跨页签一键穿透" },
+        { from: "console", to: "trace_svc", text: "5. 管理员在审计中心 Tab 6 查看彩色阶段微图与甘特瀑布流弹窗（自动标记耗时瓶颈、脱敏出参证据与直达关联资产整改）" },
+        { from: "trace_svc", to: "console", text: "6. 性能与安全风险画像实时聚合网关治理 P99、上游慢调用 P95/P99 Top 排行与高频安全拦截部门分布（受 dataScope 隔离）" },
+      ] },
+      { id: "v47_nacos_flow", label: "⇄ Nacos 服务 / OpenAPI 双向同步 (v4.7)", color: "#2563eb", steps: [
         { from: "console", to: "nacos_svc", text: "1. 管理员在存量 API 封装引擎点击「⇄ Nacos 双向同步」，新增集群地址、命名空间与鉴权凭据（AES-256-GCM 密文落库）" },
         { from: "nacos_svc", to: "egress_guard", text: "2. 集群保存、就绪探测、拉取与推送均强制经 OutboundUrlGuard 校验 SSRF 4 底线，严防回环与云元数据探测" },
         { from: "nacos_svc", to: "upstream", text: "3. 正向拉取 Nacos Spring Cloud / Dubbo 实例与 OpenAPI 文档，自动提取接口方法与风险分级（READ_ONLY / WRITE / HIGH_RISK）" },
@@ -473,18 +485,18 @@
         { from: "controllers", to: "i18n_advice", text: "4. I18nResponseBodyAdvice 拦截全量 Controller 返回的 JSON message 字段" },
         { from: "i18n_advice", to: "crypto", text: "5. I18nService 结合 APP_DEFAULT_LOCALE=auto 与 42×6 properties 输出译文" },
       ] },
-      { id: "ci", label: "🚀 单端口 CI/CD (89+23)", color: "#10b981", steps: [
-        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 111×6 / 672×5、官网 53×6 及后端 42×6 全栈对齐" },
-        { from: "ci", to: "nacos_svc", text: "2. Maven 执行 89 项 JUnit 5 单测（含 v4.7 Nacos 双向同步 SSRF/AES-256/反向安全门禁、v4.6 SIEM/三维健康度/Registry、v4.5 防投毒脱敏、vMCP、CLI 沙箱、OIDC PKCE、SSRF、RBAC/SoD）" },
-        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.7.0.jar" },
-        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（46 张表），23 套件 E2E 全链路回归验收" },
+      { id: "ci", label: "🚀 单端口 CI/CD (93+24)", color: "#10b981", steps: [
+        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 111×6 / 682×5、官网 53×6 及后端 42×6 全栈对齐" },
+        { from: "ci", to: "trace_svc", text: "2. Maven 执行 93 项 JUnit 5 单测（含 v4.8 Trace 瀑布流脱敏/瓶颈/画像/dataScope、v4.7 Nacos 双向同步、v4.6 SIEM/健康度/Registry、v4.5 防投毒脱敏、vMCP、CLI 沙箱、OIDC PKCE、SSRF、RBAC/SoD）" },
+        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.8.0.jar" },
+        { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（47 张表），24 套件 E2E 全链路回归验收" },
       ] },
     ];
 
-    let activeFlowId = "v47_nacos_flow";
+    let activeFlowId = "v48_trace_flow";
     let stepIndex = 0;
     let isPlaying = true;
-    let selectedNodeId = "nacos_svc";
+    let selectedNodeId = "trace_svc";
     let searchQuery = "";
     let timer = null;
 
@@ -654,8 +666,8 @@
       if (!activeFlowId) {
         cards.forEach((c) => c.classList.remove("node-active", "node-in-flow", "node-dim"));
         document.getElementById("stepBadge").textContent = "总览模式";
-        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.7 全部 5 层架构与 35 个核心组件；点击任意节点查看详情，或选择上方 11 条链路播放动画。";
-        document.getElementById("stepCounter").textContent = "35 Nodes · 46 Tables";
+        document.getElementById("stepDesc").textContent = "当前展示 IntelliHub v4.8 全部 5 层架构与 36 个核心组件；点击任意节点查看详情，或选择上方 12 条链路播放动画。";
+        document.getElementById("stepCounter").textContent = "36 Nodes · 47 Tables";
         timelineBox.style.display = "none";
         drawEdges();
         return;

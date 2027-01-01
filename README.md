@@ -21,9 +21,11 @@
 
 ---
 
-**智枢（IntelliHub）**是面向企业的 **MCP（Model Context Protocol）+ 虚拟聚合 MCP（vMCP）+ AI Skill + 企业级 CLI** 统一注册、零信任网关鉴权、**Nacos 服务 / OpenAPI 双向同步**、**OWASP MCP 运行时内容防护**、**SIEM 实时外推与透明三维健康度治理**、出网 SSRF 安全防护、BPMN 2.0 审批编排与双引擎调试平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 **46 表** + bpmn-js），采用单端口（`8080`）与 6 国语言自动探测架构，开箱即用。
+**智枢（IntelliHub）**是面向企业的 **MCP（Model Context Protocol）+ 虚拟聚合 MCP（vMCP）+ AI Skill + 企业级 CLI** 统一注册、零信任网关鉴权、**全链路调用追踪 Trace 瀑布流**、**Nacos 服务 / OpenAPI 双向同步**、**OWASP MCP 运行时内容防护**、**SIEM 实时外推与透明三维健康度治理**、出网 SSRF 安全防护、BPMN 2.0 审批编排与双引擎调试平台（Vue 3 + Spring Boot 3 + MyBatis-Plus + MySQL 8.0 **47 表** + bpmn-js），采用单端口（`8080`）与 6 国语言自动探测架构，开箱即用。
 
-## 核心亮点（v4.7）
+## 核心亮点（v4.8）
+
+- **全链路调用追踪 Trace 瀑布流与风险/耗时画像（v4.8 重磅新增）**：补齐企业级可观测与安全溯源最后一块拼图（表 `#47 trace_span`）。① **全链路自动埋点与强制脱敏**：在 vMCP 能力包分发、MCP 网关鉴权、防 Rug-Pull 契约校验、SSRF 出网护栏、上游 API 代理、CLI 云端沙箱与响应 PII/密钥脱敏全路径自动采集毫秒级 Span，写盘前强制抹除 `Bearer`/`ih_pat_*`/`sk-*`/`AKIA*` 及敏感 PII（明文永不落盘）；② **审计中心 6-Tab 瀑布流与一键穿透**：新增「全链路 Trace 瀑布流」Tab，列表内置彩色阶段耗时微图，支持从 MCP 调用日志点击 `Trace ID` 一键穿透打开甘特瀑布流弹窗，逐节点查看脱敏入参/出参、耗时瓶颈、安全命中证据与直达关联资产整改；③ **性能瓶颈与安全风险画像**：实时聚合网关纯治理 P99 延迟、慢调用工具 P95/P99 Top 排行、高频 PII/红线/SSRF/熔断风险服务与部门风险分布。
 
 - **Nacos 服务 / OpenAPI 双向同步（v4.7 重磅新增）**：原生深度集成于「存量 API 零代码封装引擎」，打通企业存量微服务注册中心与 AI 能力治理闭环。① **集群纳管与安全底线**：支持配置多套 Nacos 集群地址、命名空间、分组及 `NONE` / `USER_PASS` / `ACCESS_TOKEN` 鉴权（凭据 AES-256-GCM 密文落库永不回显），所有 Nacos 端点强制经 `OutboundUrlGuard` 拦截 SSRF；② **正向拉取与一键封装受控 MCP**：自动拉取存量 Spring Cloud / Dubbo 微服务实例与 OpenAPI 文档，解析接口方法与风险等级，一键生成 `NACOS_SYNC` 数据源、`legacy_api` 映射、`API_WRAPPER` 受控 MCP 并强制进入 BPMN 2.0 发布审批（`MNC*`）；③ **反向同步至 Nacos AI Registry**：仅放行已审批上架（`PUBLISHED & LISTED`）且未触发防 Rug-Pull 熔断的 MCP / Skill，支持标准 `nacos-ai-registry/v1` JSON 在线预览与单条/批量推送至 `/nacos/v1/cs/configs`，全程留痕审计。
 
@@ -38,24 +40,24 @@
 - **零信任 MCP 网关 & 分层凭证体系**：原生支持 Streamable HTTP / SSE 与 JSON-RPC 2.0，提供企业应用 API Key（`app_live_*`）+ 个人访问令牌 PAT（`ih_pat_*`）双活策略、24h 密钥平滑轮换，全栈强锁仅 `PUBLISHED && LISTED` 资产可曝光与调用。
 - **企业级 OIDC PKCE 单点登录 & 生产鉴权加固**：完整实现标准 **OIDC Authorization Code + PKCE (S256) + JWKS RS256 验签**、属性映射（`attrMapping`）与首次登录自动开户（`ssoAutoProvision`）；生产模式（`APP_DEMO_MODE=false`）默认阻断模拟登录，落地 **内置超管防误删保护**、**DB 级多副本共享失败锁定（HTTP 423）**、动态会话时长、PBKDF2 密码迁移与多标签页 401 同步回收。
 - **网络与外联安全（SSRF 防护） & 存量 API 零代码封装**：内置 `OutboundUrlGuard` 4 项不可绕过 SSRF 安全底线，同步守护 **存量 API 封装代理** 与 **CLI 外部下载/私服源**；支持「默认安全 / 仅限名单内地址」「直接拦截 / 灰度试跑」、平台域名证书管理及 BPMN 审批网络开通申请单；MCP、Skill 与 CLI 共享统一多版本工作台。
-- **动态 RBAC 权限、全站表格交互 & 6 语言门禁**：数据库驱动动态菜单树（`iam_permission_menu`）并全栈打通 `dataScope` 隔离；全站列表统一分页、列锁定与列宽拖拽；5-Tab 防篡改审计中心（MCP / CLI / 管理操作 Before-After Diff / 安全拦截 / SIEM 实时外推）；CI 覆盖 **89 项 JUnit 5 单元测试**、**23 套件全链路 E2E** 与全栈 6 语言门禁（`111×6` + `672×5` 全量词典）。
+- **动态 RBAC 权限、全站表格交互 & 6 语言门禁**：数据库驱动动态菜单树（`iam_permission_menu`）并全栈打通 `dataScope` 隔离；全站列表统一分页、列锁定与列宽拖拽；6-Tab 防篡改审计中心（MCP / CLI / 管理操作 Before-After Diff / 安全拦截 / SIEM 实时外推 / 全链路 Trace 瀑布流）；CI 覆盖 **93 项 JUnit 5 单元测试**、**24 套件全链路 E2E** 与全栈 6 语言门禁（`111×6` + `682×5` 全量词典）。
 
 ## 全栈系统架构图
 
-> 💡 **在线动态交互架构图**：支持点击 **35 个真实源码节点**查看路由/表结构、实时关键词筛选，并支持 **11 条核心链路动画演示** → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
+> 💡 **在线动态交互架构图**：支持点击 **36 个真实源码节点**查看路由/表结构、实时关键词筛选，并支持 **12 条核心链路动画演示** → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub 智枢 v4.7 全栈系统架构图" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub 智枢 v4.8 全栈系统架构图" width="100%" />
   </a>
 </p>
 
-## 核心文档与交互资产（v4.7）
+## 核心文档与交互资产（v4.8）
 
 | 文档 / 资产 | 说明 | 入口 |
 | :--- | :--- | :--- |
 | **官方网站（6 国语言）** | GitHub Pages 托管产品官网 | <https://yuyang-lion.github.io/IntelliHub/> |
-| **动态交互架构图** | 35 节点源码/表结构探查 + 11 条核心链路单步动画（46 张 MySQL 表） | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [矢量图](./docs/assets/architecture.svg) |
+| **动态交互架构图** | 36 节点源码/表结构探查 + 12 条核心链路单步动画（47 张 MySQL 表） | [在线体验](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [矢量图](./docs/assets/architecture.svg) |
 | **产品使用手册** | 门户/管控全功能操作、CLI 管理平台、OIDC PKCE 接入与运维排障 | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
 
 ## 快速启动

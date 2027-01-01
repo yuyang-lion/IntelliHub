@@ -52,6 +52,9 @@ public class McpBundleService {
     @Autowired(required = false)
     private RuntimeGuardService runtimeGuardService;
 
+    @Autowired(required = false)
+    private TraceService traceService;
+
     public McpBundleService(McpBundleMapper bundleMapper,
                             McpBundleToolMapper bundleToolMapper,
                             McpServiceMapper mcpMapper,
@@ -1032,6 +1035,17 @@ public class McpBundleService {
         log.setReqSummary(toJson(args));
         log.setRespSummary(respTxt != null && respTxt.length() > 300 ? respTxt.substring(0, 300) : safe(respTxt));
         auditMapper.insert(log);
+        if (traceService != null) {
+            boolean isErr = status != null && !status.startsWith("200");
+            boolean redacted = respTxt != null && (respTxt.contains("[REDACTED") || respTxt.contains("****"));
+            traceService.recordBundleCallTrace(log.getTraceId(), bundle.getBundleCode(), bundle.getName(),
+                    tool.getExposedToolName(), tool.getSourceMcpCode(), tool.getSourceMcpName(),
+                    "DYNAMIC_SEARCH".equalsIgnoreCase(bundle.getExposureMode()),
+                    "u_vmcp", log.getCaller(), "00601", "能力交付中心",
+                    System.currentTimeMillis() - Math.max(10, latencyMs), Math.max(10, latencyMs),
+                    false, redacted ? 1 : 0, respTxt != null && respTxt.contains("[REDACTED_SECRET]"),
+                    log.getReqSummary(), safe(respTxt), isErr ? status : "", "");
+        }
     }
 
     // ==================== HELPERS ====================

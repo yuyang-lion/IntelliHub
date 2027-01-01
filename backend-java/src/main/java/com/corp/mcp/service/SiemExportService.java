@@ -21,7 +21,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Real-time SIEM / SOC Audit Log Exporter (v4.7.0).
+ * Real-time SIEM / SOC Audit Log Exporter (v4.8.0).
  * - Supports WEBHOOK_JSON, SPLUNK_HEC, OTLP_HTTP, and SYSLOG_HTTP with AES-256 token encryption
  *   and mandatory OutboundUrlGuard SSRF protection.
  * - Hardened for production: 30s TTL sink cache (invalidated on writes), bounded ThreadPoolExecutor
@@ -196,7 +196,7 @@ public class SiemExportService {
         sample.setTargetType("SIEM_SINK");
         sample.setTargetId(sink.getId());
         sample.setTargetName(sink.getName());
-        sample.setSummary("IntelliHub v4.7.0 SIEM 实时日志外推连通性自检事件");
+        sample.setSummary("IntelliHub v4.8.0 SIEM 实时日志外推连通性自检事件");
         sample.setRiskLevel("HIGH");
         sample.setResult("SUCCESS");
         sample.setClientIp("127.0.0.1");
@@ -345,7 +345,7 @@ public class SiemExportService {
             return Map.of("resourceLogs", List.of(Map.of(
                     "resource", Map.of("attributes", List.of(
                             otlpAttr("service.name", "intellihub"),
-                            otlpAttr("service.version", "4.7.0")
+                            otlpAttr("service.version", "4.8.0")
                     )),
                     "scopeLogs", List.of(Map.of(
                             "scope", Map.of("name", "com.corp.mcp.audit"),
@@ -367,7 +367,7 @@ public class SiemExportService {
         // Default WEBHOOK_JSON
         Map<String, Object> wh = new LinkedHashMap<>();
         wh.put("platform", "IntelliHub");
-        wh.put("version", "4.7.0");
+        wh.put("version", "4.8.0");
         wh.put("event", event);
         return wh;
     }
@@ -409,7 +409,7 @@ public class SiemExportService {
                         .uri(URI.create(sink.getEndpointUrl()))
                         .timeout(Duration.ofSeconds(3))
                         .header("Content-Type", "application/json")
-                        .header("User-Agent", "IntelliHub-SIEM-Exporter/4.7.0")
+                        .header("User-Agent", "IntelliHub-SIEM-Exporter/4.8.0")
                         .POST(HttpRequest.BodyPublishers.ofString(bodyStr));
 
                 if (sink.getAuthTokenEnc() != null && !sink.getAuthTokenEnc().isBlank()) {

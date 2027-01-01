@@ -11,6 +11,7 @@ import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.RuntimeGuardService;
 import com.corp.mcp.service.SiemExportService;
+import com.corp.mcp.service.TraceService;
 import com.corp.mcp.service.UserSessionContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,6 +51,8 @@ public class PortalController {
     private AssetHealthService assetHealthService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SiemExportService siemExportService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TraceService traceService;
     private final ObjectMapper jsonMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -1102,13 +1105,25 @@ public class PortalController {
                             log.setReqSummary(engine.toJson(args));
                             String respTxt = String.valueOf(up.getOrDefault("body", up.getOrDefault("message", up.getOrDefault("error", ""))));
                             boolean proxyOk = Boolean.TRUE.equals(up.get("ok"));
+                            int piiHits = 0;
+                            boolean secHit = false;
                             if (runtimeGuardService != null) {
                                 RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(respTxt, "mcp:" + mcpCode + ":" + toolName, true);
                                 respTxt = rr.redactedText();
+                                piiHits = rr.totalHits();
+                                secHit = rr.secretHit();
                                 if (rr.blocked()) proxyOk = false;
                             }
                             log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
                             persistMcpAudit(log);
+                            if (traceService != null) {
+                                traceService.recordMcpGatewayTrace(log.getTraceId(), mcpCode, m.getNameCn(), toolName,
+                                        m.getSourceType(), "u_gateway", log.getCaller(), "00601", m.getOrgName(),
+                                        System.currentTimeMillis() - Math.max(10, log.getLatencyMs()), log.getLatencyMs(),
+                                        false, ssrfBlocked, piiHits, secHit, log.getReqSummary(), respTxt,
+                                        ssrfBlocked ? "SSRF_EGRESS_BLOCKED" : (!proxyOk ? "UPSTREAM_ERROR" : ""),
+                                        ssrfBlocked ? "出网 SSRF 防火墙拦截" : "");
+                            }
 
                             Map<String, Object> rpcResult = new LinkedHashMap<>();
                             rpcResult.put("isError", !proxyOk);
@@ -1170,9 +1185,13 @@ public class PortalController {
             payload.put("gateway", "IntelliHub MCP Gateway");
             String resultJson = engine != null ? engine.toJson(payload) : String.valueOf(payload);
             boolean nativeOk = true;
+            int nativePiiHits = 0;
+            boolean nativeSecHit = false;
             if (runtimeGuardService != null) {
                 RuntimeGuardService.RedactionResult rr = runtimeGuardService.redactResponseText(resultJson, "mcp:" + mcpCode + ":" + toolName, true);
                 resultJson = rr.redactedText();
+                nativePiiHits = rr.totalHits();
+                nativeSecHit = rr.secretHit();
                 if (rr.blocked()) nativeOk = false;
             }
 
@@ -1191,6 +1210,12 @@ public class PortalController {
                 log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
                 log.setRespSummary(resultJson.length() > 300 ? resultJson.substring(0, 300) : resultJson);
                 persistMcpAudit(log);
+                if (traceService != null) {
+                    traceService.recordMcpGatewayTrace(log.getTraceId(), mcpCode, m.getNameCn(), toolName,
+                            m.getSourceType(), "u_gateway", log.getCaller(), "00601", m.getOrgName(),
+                            System.currentTimeMillis() - 42, 42, false, false, nativePiiHits, nativeSecHit,
+                            log.getReqSummary(), resultJson, nativeOk ? "" : "RUNTIME_PII_BLOCKED", "");
+                }
             }
 
             Map<String, Object> callResult = new LinkedHashMap<>();

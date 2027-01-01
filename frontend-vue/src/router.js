@@ -13,6 +13,7 @@ const router = createRouter({
     { path: "/login", component: LoginA01, meta: { public: true } },
     { path: "/portal/mcp", component: PortalMarketP01 },
     { path: "/portal/mcp/:code", component: () => import("./views/PortalDetailP02P03.vue") },
+    { path: "/portal/detail/:code", redirect: (to) => `/portal/mcp/${to.params.code}` },
     { path: "/portal/skills", component: SkillsMarketS01S02 },
     { path: "/portal/cli", component: () => import("./views/CliMarketL01L02.vue") },
     { path: "/portal/bundles", component: () => import("./views/PortalBundlesB01.vue") },

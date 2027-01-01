@@ -882,3 +882,33 @@ CREATE TABLE IF NOT EXISTS `nacos_sync_record` (
   INDEX `idx_nacos_rec_reg_dir` (`registry_id`, `direction`),
   INDEX `idx_nacos_rec_asset` (`linked_asset_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 47. 全链路分布式调用追踪 Span 表（v4.8：vMCP / MCP / API 代理 / CLI 沙箱 / 契约校验 / SSRF / PII 脱敏）
+CREATE TABLE IF NOT EXISTS `trace_span` (
+  `span_id` VARCHAR(64) NOT NULL,
+  `trace_id` VARCHAR(64) NOT NULL,
+  `parent_span_id` VARCHAR(64) DEFAULT '',
+  `root_type` VARCHAR(24) NOT NULL DEFAULT 'MCP_CALL',
+  `span_kind` VARCHAR(32) NOT NULL DEFAULT 'UPSTREAM_PROXY',
+  `service_code` VARCHAR(64) DEFAULT '',
+  `service_name` VARCHAR(160) DEFAULT '',
+  `operation_name` VARCHAR(200) NOT NULL DEFAULT '',
+  `actor_id` VARCHAR(64) DEFAULT '',
+  `actor_name` VARCHAR(80) DEFAULT '',
+  `org_code` VARCHAR(64) DEFAULT '',
+  `org_name` VARCHAR(128) DEFAULT '',
+  `start_epoch_ms` BIGINT NOT NULL DEFAULT 0,
+  `duration_ms` INT NOT NULL DEFAULT 0,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'OK',
+  `security_tags_json` TEXT,
+  `input_preview` TEXT,
+  `output_preview` TEXT,
+  `error_code` VARCHAR(64) DEFAULT '',
+  `error_message` VARCHAR(400) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`span_id`),
+  INDEX `idx_trace_span_tid` (`trace_id`, `start_epoch_ms`),
+  INDEX `idx_trace_span_created` (`created_at`),
+  INDEX `idx_trace_span_svc` (`service_code`, `status`),
+  INDEX `idx_trace_span_org` (`org_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

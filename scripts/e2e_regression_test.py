@@ -1086,7 +1086,55 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_adm23)
     print("PASS: Nacos Service / OpenAPI Bidirectional Sync (SSRF Guard, Pull->MCP BPMN & Reverse AI Registry Push) verified")
 
-    print("\n=== ALL 23 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    # 24. v4.8 Distributed Full-Chain Trace Waterfall & Risk/Latency Analytics
+    print("\n[24/24] Testing v4.8 Distributed Full-Chain Trace Waterfall & Risk/Latency Analytics...")
+    st_t_adm, r_t_adm = login_account("admin", [ADMIN_INIT_PWD, INIT_PWD])
+    assert st_t_adm == 200
+    tok_adm24 = r_t_adm["sessionToken"]
+    st_t_wq, r_t_wq = login_account("wangqiang")
+    assert st_t_wq == 200
+    tok_wq24 = r_t_wq["sessionToken"]
+
+    # 24a. Consumer MUST get 403 on Trace Explorer & Analytics
+    st_t403, _ = req("GET", "/api/v1/console/traces", token=tok_wq24)
+    assert st_t403 == 403, f"Consumer must get 403 on /console/traces, got {st_t403}"
+    st_ta403, _ = req("GET", "/api/v1/console/traces/analytics", token=tok_wq24)
+    assert st_ta403 == 403, f"Consumer must get 403 on /console/traces/analytics, got {st_ta403}"
+
+    # 24b. Seeded demo traces & securityOnly filter
+    st_tl, r_tl = req("GET", "/api/v1/console/traces?hours=168&page=1&pageSize=20", token=tok_adm24)
+    assert st_tl == 200 and r_tl.get("total", 0) >= 5 and isinstance(r_tl.get("kpi"), dict)
+    st_ts, r_ts = req("GET", "/api/v1/console/traces?securityOnly=true&hours=168", token=tok_adm24)
+    assert st_ts == 200 and r_ts.get("total", 0) >= 4
+
+    # 24c. Fire a REAL MCP gateway tools/call with a mock secret to verify live span capture & redaction
+    st_pat24, r_pat24 = req("GET", "/api/v1/pat", token=tok_adm24)
+    pat24 = r_pat24.get("patToken")
+    assert st_pat24 == 200 and pat24 and pat24.startswith("ih_pat_")
+    st_call, r_call = req("POST", "/mcp/v1/M0060100021", {
+        "jsonrpc": "2.0", "id": 2401, "method": "tools/call",
+        "params": {"name": "order-business-query", "arguments": {"serviceNo": "13800138000", "apiKey": "sk-live-trace-e2e-secret-9999"}}
+    }, token=pat24)
+    assert st_call == 200 and "result" in r_call, f"Expected 200 MCP call, got {st_call}: {r_call}"
+
+    st_tl2, r_tl2 = req("GET", "/api/v1/console/traces?q=order-business-query&hours=24", token=tok_adm24)
+    assert st_tl2 == 200 and len(r_tl2.get("items", [])) >= 1
+    live_tid = r_tl2["items"][0]["traceId"]
+
+    st_td, r_td = req("GET", f"/api/v1/console/traces/{live_tid}", token=tok_adm24)
+    assert st_td == 200 and len(r_td.get("spans", [])) >= 4
+    assert "sk-live-trace-e2e-secret-9999" not in json.dumps(r_td), "Plaintext secret MUST be redacted in trace spans!"
+
+    # 24d. Analytics endpoint returns slowTools, riskServices, orgRiskBreakdown
+    st_an, r_an = req("GET", "/api/v1/console/traces/analytics?hours=168", token=tok_adm24)
+    assert st_an == 200 and len(r_an.get("slowTools", [])) >= 1 and len(r_an.get("riskServices", [])) >= 1
+    assert len(r_an.get("orgRiskBreakdown", [])) >= 1
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm24)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_wq24)
+    print("PASS: v4.8 Distributed Full-Chain Trace Waterfall, Secret Redaction & Risk/Latency Analytics verified")
+
+    print("\n=== ALL 24 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

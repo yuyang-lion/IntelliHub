@@ -67,7 +67,11 @@
           <tbody>
             <tr v-for="l in mcpPager.pagedItems.value" :key="l.id || l.messageId">
               <td style="white-space:nowrap">{{ l.time }}</td>
-              <td><code>{{ l.traceId }}</code></td>
+              <td>
+                <a href="javascript:void(0)" style="color:#1d4ed8;text-decoration:none;font-weight:600" title="点击穿透至全链路 Trace 瀑布流" @click="drillToTrace(l.traceId)">
+                  <code>{{ l.traceId }}</code>
+                </a>
+              </td>
               <td><strong>{{ l.mcpName }}</strong><div style="font-size:11px;color:#6b7280"><code>{{ l.toolName }}</code></div></td>
               <td>{{ l.caller }}<div style="font-size:11px;color:#9ca3af">{{ l.agent }}</div></td>
               <td>{{ l.latencyMs }}ms</td>
@@ -218,6 +222,11 @@
         </table>
         <PaginationBar v-model:page="cliAuditPager.page.value" v-model:page-size="cliAuditPager.pageSize.value" :total="cliAuditPager.total.value" :page-sizes="cliAuditPager.pageSizes" />
       </div>
+    </template>
+
+    <!-- Tab 6: 全链路 Trace 瀑布流与风险/耗时画像 (v4.8) -->
+    <template v-else-if="activeTab === 'TRACE'">
+      <TraceWorkbench ref="traceWorkbenchRef" />
     </template>
 
     <!-- Tab 5: SIEM 实时日志外推 (v4.6) -->
@@ -425,9 +434,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, nextTick, onMounted } from "vue";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import PaginationBar from "../components/PaginationBar.vue";
+import TraceWorkbench from "../components/TraceWorkbench.vue";
 import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
@@ -437,9 +447,11 @@ const tabs = [
   { key: "SECURITY", label: "登录、安全拦截与系统异常" },
   { key: "CLI", label: "CLI 执行与更新审计" },
   { key: "SIEM", label: "SIEM 实时日志外推" },
+  { key: "TRACE", label: "全链路 Trace 瀑布流" },
 ];
 
 const activeTab = ref("MCP");
+const traceWorkbenchRef = ref(null);
 const kpi = ref({});
 const mcpItems = ref([]);
 const mcpQuery = ref("");
@@ -620,7 +632,15 @@ function switchTab(k) {
   if (k === "MCP") loadMcp();
   else if (k === "CLI") loadCliAudits();
   else if (k === "SIEM") loadSiemSinks();
+  else if (k === "TRACE") nextTick(() => traceWorkbenchRef.value?.loadTraces?.(1));
   else loadSys();
+}
+
+async function drillToTrace(traceId) {
+  if (!traceId) return;
+  activeTab.value = "TRACE";
+  await nextTick();
+  traceWorkbenchRef.value?.openTraceById?.(traceId);
 }
 
 function downloadFile(content, filename, mime) {

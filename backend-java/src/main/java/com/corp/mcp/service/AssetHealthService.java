@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
- * Transparent 3-Dimensional Asset Health & Trust Checkup Engine (v4.7.0).
+ * Transparent 3-Dimensional Asset Health & Trust Checkup Engine (v4.8.0).
  * - Additive 0 -> 100 scoring per dimension (Security 40% / Reliability 35% / Maintenance 25%),
  *   with every single point itemized in `checks` (zero opaque base score).
  * - Security guardrail blocks (CLI BLOCKED / HITL / SSRF) count as security wins, NEVER penalizing stability.

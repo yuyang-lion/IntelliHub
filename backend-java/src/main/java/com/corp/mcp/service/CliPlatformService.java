@@ -68,6 +68,9 @@ public class CliPlatformService {
     @Autowired(required = false)
     private NotificationService notificationService;
 
+    @Autowired(required = false)
+    private TraceService traceService;
+
     public void setHitlDependencies(McpOrderMapper orderMapper, BpmnWorkflowEngine workflowEngine, NotificationService notificationService) {
         this.orderMapper = orderMapper;
         this.workflowEngine = workflowEngine;
@@ -1194,6 +1197,18 @@ PYEOF
         a.setOutputSummary(outputSummary != null && outputSummary.length() > 950 ? outputSummary.substring(0, 950) : (outputSummary != null ? outputSummary : ""));
         a.setCreatedAt(LocalDateTime.now().format(DT_SEC));
         execAuditMapper.insert(a);
+        if (traceService != null && cli != null) {
+            boolean isHitl = "HITL_REQUIRED".equalsIgnoreCase(decision) || exitCode == 202;
+            boolean isBlocked = "BLOCKED".equalsIgnoreCase(decision) || "FORCE_UPGRADE_REQUIRED".equalsIgnoreCase(decision) || exitCode == 403 || exitCode == 426;
+            boolean outRed = outputSummary != null && (outputSummary.contains("******") || outputSummary.contains("[REDACTED"));
+            String st = isHitl ? "HITL_PENDING" : (isBlocked ? "BLOCKED" : (exitCode == 0 ? "OK" : "ERROR"));
+            traceService.recordCliExecTrace(a.getTraceId(), cli.getCliCode(), cli.getNameCn(), subcommand,
+                    decision, userId, userName, "00601", cli.getOrgName(),
+                    System.currentTimeMillis() - Math.max(5, latencyMs), Math.max(5, latencyMs),
+                    st, isHitl, outRed, maskedArgs, outputSummary,
+                    isBlocked ? decision : (exitCode != 0 && !isHitl ? "CLI_EXIT_" + exitCode : ""),
+                    isBlocked || isHitl ? outputSummary : "");
+        }
     }
 
     // ===================== --help Subcommand Auto-Parser =====================
