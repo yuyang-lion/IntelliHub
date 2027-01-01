@@ -4,13 +4,14 @@
 
 # IntelliHub · 智枢
 
-**Enterprise MCP, Skill & CLI Governance Platform**
+**Enterprise MCP, AI Skill & CLI Governance Platform**
 
 [简体中文](./README.md) | **English** | [Русский](./README.ru.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md)
 
-[Website](https://yuyang-lion.github.io/IntelliHub/) · [Interactive Architecture](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [User Manual](./docs/intellihub_user_manual.md)
+[Website](https://yuyang-lion.github.io/IntelliHub/) · [Interactive Architecture](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [User Manual](./docs/intellihub_user_manual.md) · [Releases](https://github.com/yuyang-lion/IntelliHub/releases)
 
 [![CI](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/IntelliHub/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yuyang-lion/IntelliHub?color=2563eb)](https://github.com/yuyang-lion/IntelliHub/releases)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Vite_6-42b883.svg)](./frontend-vue)
 [![Spring Boot 3](https://img.shields.io/badge/Backend-Spring_Boot_3_+_Java_17-6db33f.svg)](./backend-java)
@@ -21,44 +22,73 @@
 
 ---
 
-**IntelliHub (智枢)** is an enterprise-grade unified governance, zero-trust gateway, **distributed Trace waterfall observability**, **Nacos Service / OpenAPI bidirectional sync**, **OWASP MCP runtime content guard**, **SIEM real-time observability**, SSRF egress firewall, and distribution platform for **MCP (Model Context Protocol)** tools, **Virtual Aggregated MCPs (vMCP)**, **AI Skills (`SKILL.md`)**, and **Enterprise CLIs**. Built with Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (**47 tables**), and `bpmn-js`, it ships as a single-port (`8080`) production architecture out of the box.
+**IntelliHub (智枢)** is a production-ready **enterprise AI capability governance and zero-trust gateway platform**. It unifies **MCP (Model Context Protocol) servers, Virtual Aggregated MCPs (Role Bundles / vMCP), AI Skills (`SKILL.md`), and Enterprise CLIs** into a single lifecycle covering registration, approval, zero-trust invocation, runtime content defense, and full-chain observability.
 
-## Key Capabilities (v4.8)
+Built with **Vue 3, Spring Boot 3, Java 17, MyBatis-Plus, MySQL 8.0, and `bpmn-js`**, it ships as a **single-port (`8080`)** deployment with automatic 6-language detection out of the box.
 
-- **Distributed Full-Chain Trace Waterfall & Risk/Latency Analytics (New in v4.8)**: Completes end-to-end observability across every AI tool execution (MySQL table `#47 trace_span`). ① **Automatic Span Capture & Pre-Write Secret Redaction**: Instruments vMCP dispatch, MCP gateway auth, Anti-Rug-Pull contract verification, SSRF guard, upstream API proxy, CLI cloud sandbox, and PII/Secret redaction with millisecond spans; scrubs `Bearer`, `ih_pat_*`, `sk-*`, `AKIA*`, and PII before DB write. ② **Audit Center Tab 6 Waterfall & 1-Click Drill-Down**: Features inline color-coded stage micro-bars, 1-click drill-down from any `TraceID` into a Gantt waterfall modal with bottleneck detection, sanitized input/output inspector, and direct jump to linked assets. ③ **Latency & Security Risk Analytics**: Aggregates governance P99 overhead, Top slowest tools (P95/P99), high-frequency PII/Redline/SSRF/Rug-Pull risk services, and per-department breakdown (enforcing `dataScope` isolation).
+> 📌 For version-by-version release notes and changelogs, see **[GitHub Releases](https://github.com/yuyang-lion/IntelliHub/releases)**.
 
-- **Nacos Service / OpenAPI Bidirectional Sync (New in v4.7)**: Natively integrated into the Zero-Code API-to-MCP Engine to bridge enterprise microservice registries with AI capability governance. ① **Secure Cluster Management**: Manage multiple Nacos clusters, namespaces, groups, and `NONE` / `USER_PASS` / `ACCESS_TOKEN` auth (AES-256-GCM encrypted at rest, never leaked) with mandatory `OutboundUrlGuard` SSRF enforcement. ② **Forward Pull → Controlled MCP**: Automatically pull Spring Cloud / Dubbo microservice instances and OpenAPI docs, classify method risk levels, and 1-click wrap into `NACOS_SYNC` data sources, `legacy_api` mappings, and `API_WRAPPER` MCPs routed through BPMN 2.0 `PUBLISH_VERIFY` approval (`MNC*`). ③ **Reverse Sync → Nacos AI Registry**: Strictly allows only `PUBLISHED & LISTED` and non-circuit-broken MCPs / Skills, providing live `nacos-ai-registry/v1` JSON preview and single/batch push to `/nacos/v1/cs/configs` with full audit trails.
+---
 
-- **SIEM Real-Time Export + Transparent 3D Asset Health + Official MCP Registry API (v4.6 / v4.6.1 Hardened)**: Closes the enterprise observability, security, and ecosystem loop. ① **Production SIEM Streaming (Audit Tab 5)**: Streams over `WEBHOOK_JSON`, `SPLUNK_HEC`, `OTLP_HTTP`, and `SYSLOG_HTTP` with AES-256 tokens, `OutboundUrlGuard` SSRF checks, **30s sink cache, 256-slot bounded async queue, exponential backoff retry, and optional `MCP_CALL` streaming**. ② **Batched 0→100 3D Health & Single-MCP Security Policy Topology**: Uses **single-SQL 7-day `GROUP BY` + 30s cache** (zero N+1) to expose itemized `checks` & 100% real 7d trends across MCP/Skill/CLI checkup cards, plus a **4-stage visual Security Policy Topology** on every MCP detail page. ③ **Hardened MCP Registry API (`/v1/servers`)**: Strictly sanitized `healthSummary` (zero internal `orgName` or employee names), optional `APP_REGISTRY_REQUIRE_AUTH=true` Bearer auth, 30s snapshot cache, and **real member-aggregated vMCP bundle scoring**. ④ **Local `ih` Async `HIGH_RISK` HITL Loop**: Suspends high-risk local CLI calls into Process Center (`CLI_HITL`), polls every 2s, and issues a one-time 60s zero-disk credential ticket (`409` anti-replay).
+## Platform Capabilities
 
-- **OWASP MCP Runtime Content & Contract Protection (New in v4.5)**: Completes the zero-trust triad (Admission BPMN + Egress SSRF + Runtime Guard) aligned with OWASP MCP Top 10 (`MCP-01` Tool Poisoning / Rug-Pull & `MCP-05` Sensitive Data Leakage). ① **Anti-Rug-Pull Circuit Breaker & vMCP Local Isolation**: Locks deterministic SHA-256 tool-contract baselines upon approval and scans for multi-language prompt injection / exfiltration signatures; compromised MCPs are immediately circuit-broken (`403 CONTRACT_DRIFT_BLOCKED`) while linked vMCP Role Bundles apply **local per-MCP isolation** (hiding only the poisoned source's tools so healthy tools keep running), backed by side-by-side Diff inspection, refusal of direct trust on poisoned contracts, and BPMN 2.0 re-approval. ② **Real-Time Response PII & Secret Redaction Middleware**: Masks sensitive fields (mobile, ID card, bank card, email) and enforces a **locked Secret Redline** (`sk-*`, `AKIA*`, `ih_pat_*`, PEM keys — non-disableable even in Observe mode) plus ReDoS-safe custom regex rules and a zero-side-effect **Live Guard Simulator**.
+### 1. Unified AI Capability Center & Marketplaces
+- **MCP Plaza & Standard Gateway**: Govern Remote (Streamable HTTP / SSE) and Local (STDIO) MCP servers over JSON-RPC 2.0 with an interactive Tool Inspector, self-service trials, formal authorization workflows, and 1-click IDE config snippets.
+- **Virtual Aggregated MCP (Role Bundles / vMCP)**: Bundle curated tools from Native MCPs, API-to-MCP proxies, and CLI wrappers into **one unified endpoint** (`/mcp/bundle/{code}`) per role with conflict-safe domain prefixes, Preview as User, and zero-touch hot reload. Toggle between **Direct Exposure** and **Dynamic Tool Search** (exposing only 2 meta-tools, cutting context token usage by 65%+ and eliminating 80-tool client warnings).
+- **AI Skill Plaza & Target Client Manager**: Standard `SKILL.md` progressive-disclosure file tree, prompt-injection & script AST scanning, real DB install/star metrics, and customizable target client templates (`Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify`, or custom IDEs).
+- **Enterprise CLI Management Platform**: Govern internal, commercial vendor, and open-source CLIs with binary artifact upload & SHA-256 verification, version switching/rollback/recall, and a PAT-authenticated self-update service. Supports dual-mode execution—local `ih` zero-disk credential injection with async `HIGH_RISK` HITL polling + pluggable cloud sandbox `CliSandboxExecutor` (`SUBPROCESS` / `DOCKER`, zero `sh -c`, timeout kill, output masking)—plus 4-level subcommand guardrails and 1-click CLI → Skill / MCP wrapping.
 
-- **Virtual Aggregated MCP (vMCP / Role Bundles) & Dynamic Tool Discovery (New in v4.4)**: Bundle curated tools from Native MCPs, API-to-MCP proxies, and CLI wrappers into **1 unified Streamable HTTP endpoint** (`/mcp/bundle/{bundleCode}`) per role with conflict-safe domain prefixes and zero-touch hot reload. Toggle between **Direct Exposure** and **Dynamic Tool Search** (exposing only 2 meta-tools — `intellihub_search_tools` with live domain capability summary + `intellihub_call_tool` — eliminating 80-tool client warnings & cutting token usage by 65%+). Includes **Preview as User** + visual policy topology, 1-config employee onboarding, duplicate-mount hints on MCP detail pages, and conditional BPMN 2.0 approval (`WF_GLOBAL_BUNDLE_PUBLISH`).
+### 2. Zero-Code Legacy Integration & Ecosystem Interop
+- **Zero-Code API-to-MCP Engine**: Import OpenAPI specs, register manual endpoints, or sync gateways with AES-256-GCM encrypted upstream credentials to expose legacy REST APIs as governed `API_WRAPPER` MCPs.
+- **Nacos Service / OpenAPI Bidirectional Sync**: Connect multiple Nacos clusters and namespaces to pull Spring Cloud / Dubbo microservices and OpenAPI docs into BPMN-approved MCPs, and optionally reverse-push approved, healthy MCPs and Skills to Nacos AI Registry (`nacos-ai-registry/v1`).
+- **Official MCP Registry API**: Expose a read-only `mcp-registry/v0.1`-compatible discovery API (`GET /v1/servers` & `/v1/servers/{namespace}/{name}`) with sanitized `healthSummary`, optional Bearer auth, 30s snapshot caching, and automatic hiding of circuit-broken servers.
+- **Unified Multi-Version Workbench**: Manage active, draft, and archived versions across MCPs, Skills, and CLIs with atomic switch on approval and 1-click rollback.
 
-- **Enterprise CLI Management Platform (New in v4.3)**: Govern **Internal + Commercial Vendor + Open Source** CLIs with a **4-state dynamic creation form** (`Source Origin × Distribution × Execution Mode` + real binary artifact upload & SHA-256 verification), **mandatory BPMN 2.0 release approval** (`WF_GLOBAL_CLI_PUBLISH`), unified multi-version atomic switch/rollback/recall, and a **Platform CLI Update Service** (local old CLIs authenticate via `Bearer ih_pat_*` to check/download SHA-256 verified updates on macOS/Linux Bash 3.2+). Combines **local `ih` zero-disk credential injection** + **pluggable real cloud sandbox `CliSandboxExecutor` (`AUTO | SUBPROCESS | DOCKER`, no `sh -c`, timeout kill, stdout secret redaction)**, 4-level subcommand guardrails, **1-click CLI → Skill** and **CLI → MCP (`CLI_WRAPPER` real gateway/inspector/playground bridge)**, plus `OutboundUrlGuard` egress validation and dedicated CLI audit trails.
-- **Customizable Target Client Management (New in v4.3)**: Manage built-in (`Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify`) and custom AI IDEs / desktop agents with global/project install paths and CLI templates synced live to Skill Plaza & CLI Detail; includes full Streamable HTTP `capabilities` handshake compatibility for WorkBuddy and modern MCP clients.
-- **Zero-Trust MCP Gateway & Layered Credentials**: Streamable HTTP / SSE & JSON-RPC 2.0 with enterprise App API Keys (`app_live_*`), Personal Access Tokens (`ih_pat_*`), **24h dual-active key rotation**, and strict `PUBLISHED && LISTED` enforcement.
-- **Enterprise OIDC PKCE SSO & Hardened Production Auth**: Standards-compliant **OIDC Authorization Code + PKCE (S256) + JWKS RS256** with `attrMapping` & `ssoAutoProvision`; production mode (`APP_DEMO_MODE=false`) blocks simulated logins, protects built-in super-admin, enforces **DB-backed lockout (HTTP 423)**, dynamic `sessionTtlHours`, PBKDF2 migration, and cross-tab 401 sync.
-- **Network & Outbound Egress Security (SSRF) + Zero-Code API-to-MCP**: Built-in `OutboundUrlGuard` with 4 non-bypassable SSRF baselines guarding both API proxy upstreams and CLI external download/mirror URLs; unified `asset_version` workbench across MCPs, Skills & CLIs.
-- **Dynamic RBAC, 6-Tab Audit & 6-Language Gate**: DB-driven permission menus (`iam_permission_menu`) enforced across router, filter & `dataScope`; unified pagination + column pinning/resizing across all tables; 6-Tab append-only audit center (MCP / CLI / Admin Diff / Security / SIEM Export / Distributed Trace Waterfall); backed by **93 JUnit 5 unit tests + 24 E2E suites + 6-language gate (`111×6` + `682×5` UI dictionary)**.
+### 3. Zero-Trust Security & OWASP Runtime Defense
+- **Layered Credentials & Hard Publishing Lock**: Enterprise App API Keys (`app_live_*`) and Personal Access Tokens (`ih_pat_*`) with 24h dual-active rotation; strict `PUBLISHED && LISTED` enforcement across all portals and gateways.
+- **Anti-Rug-Pull Contract Circuit Breaker**: Locks deterministic SHA-256 tool-contract baselines upon approval and detects multi-language prompt-injection or silent tool tampering; immediately circuit-breaks compromised MCPs (`403 CONTRACT_DRIFT_BLOCKED`) while applying **local per-MCP isolation** inside vMCP bundles so healthy tools continue running uninterrupted.
+- **Real-Time Response PII & Secret Redaction**: Masks sensitive PII (mobile, ID card, bank card, email, and ReDoS-safe custom regex) and enforces a **locked Secret Redline** (`sk-*`, `AKIA*`, `ih_pat_*`, PEM keys) across all gateway responses, paired with a zero-side-effect Live Guard Simulator.
+- **Outbound SSRF Firewall & Network Governance**: `OutboundUrlGuard` enforces 4 non-bypassable SSRF baselines (blocking loopback, cloud metadata, high-risk ports, and 3xx redirects) across API proxies, Nacos registries, CLI artifact mirrors, OIDC discovery, and SIEM sinks, alongside HTTPS certificate management and network access approval orders.
 
-## Full-Stack System Architecture
+### 4. Enterprise IAM, SSO & BPMN 2.0 Workflow Orchestration
+- **Organization Directory & Dynamic RBAC / SoD**: Multi-level organization tree, account lifecycle (instant JWT revocation on offboarding), DB-driven permission menus (`iam_permission_menu`), runtime `dataScope` isolation, dual-pane org-tree member picker, and configurable Separation of Duties (SoD) rules.
+- **OIDC PKCE SSO & Hardened Session Control**: Standards-compliant OIDC Authorization Code + PKCE (S256) + JWKS RS256 verification, attribute mapping, and JIT auto-provisioning; supports enforce-SSO with emergency admin channel, PBKDF2-SHA256 passwords, DB-backed lockout (HTTP 423), dynamic session TTL, force-kick, and cross-tab 401 sync.
+- **Visual BPMN 2.0 Designer & Unified Process Center**: Embedded `bpmn-js` workflow designer with 2-layer routing (`Category > Org > Global`) governing MCP, Skill, CLI, vMCP, subscription, HITL, and network approvals; supports transfer, delegation, CC, 4-step gateway probe, and in-app notifications.
 
-> 💡 **Live Interactive Architecture**: Explore **36 real source nodes**, instant keyword filtering, and **12 animated core business flows** → **[Open Interactive Diagram](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
+### 5. Full-Chain Observability, Health Ratings & SIEM Audit
+- **6-Tab Append-Only Audit Center**: Covers MCP calls, CLI executions & updates, Admin Before/After JSON Diff, Security & Login alerts, SIEM streaming, and Distributed Traces with recursive secret masking and CSV/JSON export.
+- **Distributed Trace Waterfalls & Risk/Latency Profiles**: Automatically captures millisecond spans across vMCP, MCP gateway, contract guard, SSRF firewall, API/CLI upstream, and PII redaction with pre-write secret scrubbing; provides 1-click Gantt waterfall drill-down, bottleneck detection, P95/P99 slow-tool rankings, and department risk breakdowns.
+- **Transparent 3D Asset Health & Policy Topology**: Itemized 0→100 scoring across Security, Stability, and Maintenance with 100% real 7-day DB trends (guardrail blocks never penalize stability) and a 4-stage visual Security Policy Topology on every MCP detail page.
+- **Real-Time SIEM Export**: Streams audit events over `WEBHOOK_JSON`, `SPLUNK_HEC`, `OTLP_HTTP`, and `SYSLOG_HTTP` with AES-256 encrypted tokens, bounded async queues, exponential backoff retry, and connectivity diagnostics.
+
+### 6. Dual-Engine AI Playground, i18n & Single-Port Delivery
+- **AI Playground**: Mount multiple Skills and Remote MCPs simultaneously against encrypted multi-provider LLMs with mandatory HITL confirmation for high-risk tools.
+- **Full-Stack 6-Language Support & Enterprise UX**: Automatic locale detection across English, Chinese, Russian, Japanese, Korean, and German (frontend + backend); unified table pagination, column pinning, and drag-resizing; backed by automated unit tests, full-stack E2E regression suites, and CI i18n gates.
+
+---
+
+## System Architecture
+
+> 💡 **Live Interactive Architecture**: Inspect real source nodes, routing contracts, table schemas, and animated business flows → **[Open Interactive Diagram](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.8 Full-Stack Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub Full-Stack System Architecture" width="100%" />
   </a>
 </p>
 
-## Documentation & Interactive Assets (v4.8)
+---
 
-| Asset | Description | Link |
+## Documentation & Resources
+
+| Resource | Description | Link |
 | :--- | :--- | :--- |
 | **Official Website (6 Languages)** | GitHub Pages product homepage | <https://yuyang-lion.github.io/IntelliHub/> |
-| **Interactive Architecture** | 36 clickable nodes + 12 animated flows (47 MySQL tables) | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
-| **Product User Manual** | Portal/Console guides, CLI Platform, OIDC PKCE SSO & troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
+| **Interactive Architecture** | Clickable source nodes + animated core flows | [Live Demo](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html) · [SVG](./docs/assets/architecture.svg) |
+| **Product User Manual** | Portal/Console guides, IDE/CLI setup & ops troubleshooting | [docs/intellihub_user_manual.md](./docs/intellihub_user_manual.md) |
+| **Release Notes** | Full version-by-version changelog & release history | [GitHub Releases](https://github.com/yuyang-lion/IntelliHub/releases) |
+
+---
 
 ## Quick Start
 
@@ -81,7 +111,7 @@ cp .env.example .env
 ## MCP Streamable HTTP Gateway Example
 ```bash
 curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
-  -H "Authorization: Bearer mcp_live_7e3a91c4b2f08d61a9e2c118" \
+  -H "Authorization: Bearer ih_pat_your_personal_access_token" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
