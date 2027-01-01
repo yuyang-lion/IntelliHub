@@ -21,9 +21,11 @@
 
 ---
 
-**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, **OWASP-MCP-Laufzeitschutz-**, **SIEM-Echtzeit-Observability-**, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools, **virtuelle MCP-Bundles (vMCP)**, **AI-Skills (`SKILL.md`)** und **Enterprise-CLIs**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (**44 Tabellen**) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
+**IntelliHub (智枢)** ist eine unternehmensweite Governance-, Zero-Trust-Gateway-, **Nacos-Service-/OpenAPI-Bidirektional-Sync-**, **OWASP-MCP-Laufzeitschutz-**, **SIEM-Echtzeit-Observability-**, SSRF-Egress- und Verteilungsplattform für **MCP (Model Context Protocol)**-Tools, **virtuelle MCP-Bundles (vMCP)**, **AI-Skills (`SKILL.md`)** und **Enterprise-CLIs**. Entwickelt mit Vue 3, Spring Boot 3, MyBatis-Plus, MySQL 8.0 (**46 Tabellen**) und `bpmn-js`, einsatzbereit als Single-Port-Architektur (`8080`).
 
-## Kernfunktionen (v4.6)
+## Kernfunktionen (v4.7)
+
+- **Nacos-Service- / OpenAPI-Bidirektional-Sync (Neu in v4.7)**: Nativ in die No-Code-API-zu-MCP-Engine integriert. Verwaltet Nacos-Cluster, Namespaces und Auth-Tokens (AES-256-verschlüsselt + `OutboundUrlGuard`-SSRF-Prüfung), zieht Spring-Cloud-/Dubbo-Microservices samt OpenAPI-Dokumenten und erzeugt per 1-Klick kontrollierte `API_WRAPPER`-MCPs inkl. BPMN-2.0-Freigabe (`MNC*`). Umgekehrt lassen sich freigegebene (`PUBLISHED & LISTED`, nicht gesperrte) MCPs & Skills im Standardformat `nacos-ai-registry/v1` mit Live-JSON-Vorschau zurück in die Nacos AI Registry pushen.
 
 - **SIEM-Echtzeit-Export + Transparente 3D-Asset-Gesundheit + Offizielle MCP Registry API (Neu in v4.6)**: ① **SIEM-Export (Audit-Tab 5)**: Asynchrones Streaming über `WEBHOOK_JSON`, `SPLUNK_HEC`, `OTLP_HTTP` und `SYSLOG_HTTP` mit AES-256-Token-Verschlüsselung, `OutboundUrlGuard`-SSRF-Prüfung und Test-Diagnose; ② **Transparente 0→100 3D-Gesundheitsbewertung & Prüfbericht**: Vollständig aufgeschlüsselte `checks` (Sicherheit/Stabilität/Wartung; Guardrail-Blocks senken die Stabilität nicht) sowie **100 % echte 7-Tage-DB-Trends** als kompakte Marktplatz-Badges und aufklappbare Prüfberichte für MCP, Skill und CLI; ③ **Offizielle MCP Registry API**: `GET /v1/servers` & `/v1/servers/{namespace}/{name}` (`mcp-registry/v0.1`) mit automatischer Ausblendung gesperrter MCPs.
 
@@ -34,13 +36,13 @@
 - **Enterprise CLI-Management-Plattform (Neu in v4.3)**: Einheitliche Governance für interne, kommerzielle und Open-Source-CLIs mit **4-Zustands-Dynamikformular** (Herkunft × Distribution × Ausführungsmodus + echter Binary-Upload & SHA-256), **zwingender BPMN-2.0-Freigabe**, Multi-Version-Switch/Rollback/Recall und **Plattform-Update-Service** (`Bearer ih_pat_*`). Kombiniert lokale `ih`-Zero-Disk-Credential-Injektion mit steckbarer Cloud-Sandbox `CliSandboxExecutor` (`AUTO | SUBPROCESS | DOCKER`, Secret-Maskierung), 4-stufigen Subcommand-Guardrails, **1-Klick CLI→Skill & CLI→MCP (`CLI_WRAPPER` Gateway-Bridge)** sowie `OutboundUrlGuard`-Prüfung.
 - **Konfigurierbare Ziel-Clients (Neu in v4.3)**: Zentrale Pflege von `Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify` und eigenen Clients inkl. Verzeichnis- & Befehls-Templates mit Live-Sync zum Skill- & CLI-Marktplatz.
 - **Zero-Trust MCP-Gateway & OIDC PKCE SSO**: Streamable HTTP / SSE & JSON-RPC 2.0, App-API-Keys (`app_live_*`) + PATs (`ih_pat_*`), Standard-OIDC PKCE (S256) + JWKS RS256, DB-gestützte Sperre (HTTP 423) und Multi-Tab-401-Sync.
-- **SSRF-Egress-Schutz, No-Code API-zu-MCP & 5-Tab-Audit**: `OutboundUrlGuard` (schützt API-Proxys, CLI-Quellen & SIEM-Ziele), dynamisches RBAC, globale Tabellen-Pagination/Spalten-Pinning, 5-Tab-Audit (MCP / CLI / Admin-Diff / Sicherheit / SIEM mit begrenzter Queue & Retry), MCP-Detail-Richtlinien-Topologie & asynchrones `ih`-HITL-Polling sowie **86 JUnit-5-Tests + 22 E2E + 6-Sprachen-Gate (664×5)**.
+- **SSRF-Egress-Schutz, No-Code API-zu-MCP & 5-Tab-Audit**: `OutboundUrlGuard` (schützt API-Proxys, CLI-Quellen, SIEM-Ziele & Nacos-Server), dynamisches RBAC, globale Tabellen-Pagination/Spalten-Pinning, 5-Tab-Audit (MCP / CLI / Admin-Diff / Sicherheit / SIEM mit begrenzter Queue & Retry), MCP-Detail-Richtlinien-Topologie & asynchrones `ih`-HITL-Polling sowie **89 JUnit-5-Tests + 23 E2E + 6-Sprachen-Gate (672×5)**.
 
 ## Schnellstart
 
 <p align="center">
   <a href="https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html" target="_blank">
-    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.6 Architecture" width="100%" />
+    <img src="./docs/assets/architecture.svg" alt="IntelliHub v4.7 Architecture" width="100%" />
   </a>
 </p>
 

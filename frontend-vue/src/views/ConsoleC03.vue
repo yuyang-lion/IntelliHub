@@ -10,6 +10,7 @@
           </div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-outline" @click="viewMode = 'nacos'">⇄ Nacos 双向同步</button>
           <button class="btn btn-outline" @click="openSourcesView">⚙ 三方 API 数据源管理 ({{ sources.length }})</button>
           <button class="btn btn-primary" @click="openCreateWizard">+ 新建 API 封装</button>
         </div>
@@ -111,6 +112,17 @@
           <PaginationBar v-model:page="wrappersPager.page.value" v-model:page-size="wrappersPager.pageSize.value" :total="wrappersPager.total.value" :page-sizes="wrappersPager.pageSizes" />
         </div>
       </div>
+    </template>
+
+    <!-- ===================== 视图 1.5：Nacos 服务 / OpenAPI 双向同步 ===================== -->
+    <template v-else-if="viewMode === 'nacos'">
+      <NacosSyncWorkbench
+        :apps="apps"
+        :categories="categories"
+        @back="viewMode = 'list'; loadAll()"
+        @changed="loadAll"
+        @wrapped="(code) => router.push(`/portal/mcp/${code}`)"
+      />
     </template>
 
     <!-- ===================== 视图 2：三方 API 数据源管理（三合一） ===================== -->
@@ -547,6 +559,7 @@ import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import PaginationBar from "../components/PaginationBar.vue";
+import NacosSyncWorkbench from "../components/NacosSyncWorkbench.vue";
 import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 

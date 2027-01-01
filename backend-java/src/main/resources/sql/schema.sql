@@ -833,3 +833,52 @@ CREATE TABLE IF NOT EXISTS `siem_export_sink` (
   PRIMARY KEY (`id`),
   INDEX `idx_siem_enabled` (`enabled`, `sink_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 45. Nacos 注册中心连接配置表 (v4.7)
+CREATE TABLE IF NOT EXISTS `nacos_registry_config` (
+  `id` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `server_addr` VARCHAR(320) NOT NULL,
+  `namespace_id` VARCHAR(120) NOT NULL DEFAULT 'public',
+  `group_name` VARCHAR(120) NOT NULL DEFAULT 'DEFAULT_GROUP',
+  `auth_mode` VARCHAR(32) NOT NULL DEFAULT 'NONE',
+  `username` VARCHAR(120) DEFAULT '',
+  `secret_enc` TEXT,
+  `openapi_path` VARCHAR(160) NOT NULL DEFAULT '/v3/api-docs',
+  `ai_registry_group` VARCHAR(120) NOT NULL DEFAULT 'INTELLIHUB_AI_REGISTRY',
+  `auto_reverse_sync` TINYINT(1) NOT NULL DEFAULT 0,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `last_sync_at` VARCHAR(32) DEFAULT '',
+  `last_status` VARCHAR(32) DEFAULT 'IDLE',
+  `last_summary` VARCHAR(400) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_nacos_enabled` (`enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 46. Nacos 双向同步目录与推送记录表 (v4.7)
+CREATE TABLE IF NOT EXISTS `nacos_sync_record` (
+  `id` VARCHAR(64) NOT NULL,
+  `registry_id` VARCHAR(64) NOT NULL,
+  `direction` VARCHAR(24) NOT NULL DEFAULT 'PULL_SERVICE',
+  `nacos_service_name` VARCHAR(200) NOT NULL,
+  `protocol` VARCHAR(32) NOT NULL DEFAULT 'SPRING_CLOUD',
+  `instance_count` INT NOT NULL DEFAULT 0,
+  `healthy_instances` INT NOT NULL DEFAULT 0,
+  `base_url` VARCHAR(320) DEFAULT '',
+  `openapi_endpoint` VARCHAR(360) DEFAULT '',
+  `api_count` INT NOT NULL DEFAULT 0,
+  `discovered_apis_json` LONGTEXT,
+  `linked_source_id` VARCHAR(64) DEFAULT '',
+  `linked_asset_code` VARCHAR(64) DEFAULT '',
+  `payload_preview_json` LONGTEXT,
+  `sync_status` VARCHAR(32) NOT NULL DEFAULT 'DISCOVERED',
+  `message` VARCHAR(400) DEFAULT '',
+  `synced_by` VARCHAR(80) DEFAULT '',
+  `synced_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_nacos_rec_reg_dir` (`registry_id`, `direction`),
+  INDEX `idx_nacos_rec_asset` (`linked_asset_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

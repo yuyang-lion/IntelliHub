@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v4.6.1）
+# 智枢 IntelliHub 产品使用手册（v4.7.0）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP、AI Skill 与 CLI 统一管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -128,7 +128,12 @@
 ### 3.2 应用凭证、MCP 管理、存量 API 零代码封装与多版本工作台
 - **机构与应用管理**：登记企业应用、查看应用↔MCP 双向关联、签发/轮换应用主 API Key（`app_live_*`）并支持按应用覆盖双活轮换策略。
 - **MCP 服务管理**：注册 `REMOTE`（Streamable HTTP / SSE）或 `LOCAL`（STDIO）服务，支持动态分类维护、全链路 6 项审计元数据（版本/创建/更新/发布人及时间），提交后自动触发 BPMN 2.0 审批流。
-- **存量 API 零代码封装引擎**：支持 **OpenAPI 导入 / 手工录入 / 网关同步** 三合一数据源与 4 态认证凭据（`NONE`/`BEARER`/`API_KEY`/`BASIC`）AES-256 加密托管，强制走 BPMN 审批后由 `/mcp/v1/{mcpCode}` 执行真实 HTTP 代理转发（受外联 SSRF 防护策略保护）。
+- **存量 API 零代码封装引擎 & Nacos 服务 / OpenAPI 双向同步（v4.7 新增）**：
+  - 支持 **OpenAPI 导入 / 手工录入 / 网关同步 / Nacos 注册中心双向同步** 四合一接入，认证凭据（`NONE`/`BEARER`/`API_KEY`/`BASIC`/`USER_PASS`/`ACCESS_TOKEN`）全部经 AES-256-GCM 加密托管，强制走 BPMN 审批后由 `/mcp/v1/{mcpCode}` 执行真实 HTTP 代理转发（受外联 SSRF 防护策略保护）。
+  - 点击顶部右侧 **「⇄ Nacos 双向同步」** 进入专属工作台：
+    1. **多集群配置**：维护 Nacos 地址、命名空间、分组、OpenAPI 路径与 AI Registry 目标分组，保存与探测强制经 `OutboundUrlGuard` 拦截 SSRF 风险地址；
+    2. **正向拉取与一键封装 MCP**：自动发现存量 Spring Cloud / Dubbo 微服务与 OpenAPI 文档，支持在线预览提取出的接口方法与风险分级，一键生成 `NACOS_SYNC` 数据源与受控 `API_WRAPPER` MCP，并自动进入 BPMN 2.0 发布审批单（`MNC*`）；
+    3. **反向同步至 Nacos AI Registry**：仅展示并放行已审批上架（`PUBLISHED & LISTED`）且未熔断的 MCP / Skill，支持在线预览 `nacos-ai-registry/v1` JSON 并单条/批量推送至 `/nacos/v1/cs/configs`，全链路写入同步记录与审计中心。
 - **统一多版本工作台**：MCP 与 Skill 均支持「运行中 / 在研 / 历史归档」多版本演进、BPMN 审批原子切换与历史版本一键回切。
 
 ### 3.3 网络与外联安全（SSRF 防护、证书与网络开通）及全链路审计
@@ -188,7 +193,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.6.1.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.7.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -211,10 +216,10 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端全量 JUnit 5 单元测试（86 项：含 v4.6.1 Registry 脱敏鉴权/vMCP 聚合/批聚合 SQL/SIEM 队列重试/ih 异步 HITL、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
+  # 运行后端全量 JUnit 5 单元测试（89 项：含 v4.7 Nacos 双向同步 SSRF/AES-256/反向安全门禁、v4.6.1 Registry 脱敏鉴权/vMCP 聚合/批聚合 SQL/SIEM 队列重试/ih 异步 HITL、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行全栈端到端自动化回归（22 套件：含 v4.6 SIEM 外推/三维健康度/标准 /v1/servers Registry API、v4.5 运行时契约熔断/能力包局部隔离/响应脱敏、vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
+  # 运行全栈端到端自动化回归（23 套件：含 v4.7 Nacos 双向同步 SSRF 拦截/服务发现/一键封装 BPMN/AI Registry 反向推送、v4.6 SIEM 外推/三维健康度/标准 /v1/servers Registry API、v4.5 运行时契约熔断/能力包局部隔离/响应脱敏、vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

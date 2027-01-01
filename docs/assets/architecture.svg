@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="IntelliHub v4.6 Full-Stack Architecture">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="IntelliHub v4.7 Full-Stack Architecture">
   <defs>
     <!-- Background & Ambient Glows -->
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -78,8 +78,8 @@
   <g class="f-sans">
     <rect x="32" y="24" width="42" height="42" rx="11" fill="url(#logoGrad)" />
     <text x="53" y="52" text-anchor="middle" font-size="21" font-weight="800" fill="#FFFFFF">枢</text>
-    <text x="88" y="42" font-size="20" font-weight="800" fill="#F8FAFC">IntelliHub · 智枢 v4.6</text>
-    <text x="88" y="61" font-size="12" fill="#94A3B8">Enterprise MCP, vMCP, Runtime Guard, SIEM Export, 3D Health &amp; Registry API · Full-Stack Architecture</text>
+    <text x="88" y="42" font-size="20" font-weight="800" fill="#F8FAFC">IntelliHub · 智枢 v4.7</text>
+    <text x="88" y="61" font-size="12" fill="#94A3B8">Enterprise MCP, Nacos Bi-Sync, vMCP, Runtime Guard, SIEM Export, 3D Health &amp; Registry API · Full-Stack Architecture</text>
 
     <!-- Right Status Pills -->
     <g transform="translate(658, 30)">
@@ -89,15 +89,15 @@
 
       <rect x="148" y="0" width="136" height="28" rx="14" fill="#0F172A" stroke="#4C1D95" stroke-width="1" />
       <circle cx="162" cy="14" r="4" fill="#A78BFA" />
-      <text x="173" y="18" class="f-mono" font-size="11" fill="#DDD6FE">86 Unit + 22 E2E</text>
+      <text x="173" y="18" class="f-mono" font-size="11" fill="#DDD6FE">89 Unit + 23 E2E</text>
 
       <rect x="294" y="0" width="152" height="28" rx="14" fill="#0F172A" stroke="#0F766E" stroke-width="1" />
       <circle cx="308" cy="14" r="4" fill="#2DD4BF" />
-      <text x="319" y="18" class="f-mono" font-size="11" fill="#CCFBF1">SIEM · 3D Health · /v1</text>
+      <text x="319" y="18" class="f-mono" font-size="11" fill="#CCFBF1">Nacos · SIEM · /v1</text>
 
       <rect x="456" y="0" width="134" height="28" rx="14" fill="#0F172A" stroke="#065F46" stroke-width="1" />
       <circle cx="470" cy="14" r="4" fill="#34D399" />
-      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 44 Tables</text>
+      <text x="481" y="18" class="f-mono" font-size="11" fill="#A7F3D0">MySQL · 46 Tables</text>
     </g>
   </g>
   <line x1="32" y1="82" x2="1248" y2="82" stroke="#1E293B" stroke-width="1" />
@@ -124,12 +124,12 @@
       <text x="494" y="41" class="node-s">PKCE S256 · JWKS RS256 · 423 锁定</text>
 
       <rect x="720" y="0" width="226" height="54" rx="10" fill="url(#cardFill)" stroke="#233863" />
-      <text x="734" y="23" class="node-t">☁️ SIEM / API / 制品源 / LLM</text>
-      <text x="734" y="41" class="node-s">Splunk/OTLP/Webhook · REST · LLM</text>
+      <text x="734" y="23" class="node-t">☁️ Nacos / SIEM / API / LLM</text>
+      <text x="734" y="41" class="node-s">Nacos AI Registry · Splunk/OTLP</text>
 
       <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#1E4D40" />
       <text x="974" y="23" class="node-t">🧪 GitHub Actions CI</text>
-      <text x="974" y="41" class="node-s">Vite · 86 单测 · 22 E2E · 664×5 i18n</text>
+      <text x="974" y="41" class="node-s">Vite · 89 单测 · 23 E2E · 672×5 i18n</text>
     </g>
   </g>
 
@@ -178,8 +178,8 @@
       <text x="812" y="41" class="node-s">BPMN 2.0 · 4 步探测 · 回滚</text>
 
       <rect x="1000" y="0" width="188" height="54" rx="10" fill="url(#cardFill)" stroke="#991B1B" />
-      <text x="1012" y="23" class="node-t">🛡️ 管控台 · SIEM · 6语言</text>
-      <text x="1012" y="41" class="node-s">C13 防护 · C06 5-Tab · 664×5</text>
+      <text x="1012" y="23" class="node-t">🛡️ 管控 · Nacos · SIEM</text>
+      <text x="1012" y="41" class="node-s">C03 双向 · C13 · 5-Tab · 672×5</text>
     </g>
   </g>
 
@@ -208,7 +208,7 @@
 
       <rect x="300" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#3B82F6" />
       <text x="314" y="24" class="node-t">🧱 OutboundUrlGuard</text>
-      <text x="314" y="42" class="node-s">4 底线 SSRF · API / CLI / SIEM 共用</text>
+      <text x="314" y="42" class="node-s">4 底线 SSRF · Nacos/API/CLI/SIEM 共用</text>
 
       <rect x="600" y="0" width="286" height="56" rx="10" fill="url(#gwCardFill)" stroke="#6366F1" />
       <text x="614" y="24" class="node-t">🌐 Registry API &amp; I18n</text>
@@ -256,8 +256,8 @@
       <text x="734" y="41" class="node-s">MCP/Skill/CLI/网络 · 多版本原子切换</text>
 
       <rect x="960" y="0" width="228" height="54" rx="10" fill="url(#cardFill)" stroke="#0F766E" />
-      <text x="974" y="23" class="node-t">📡 SIEM · 健康度 · Audit</text>
-      <text x="974" y="41" class="node-s">4 协议外推 · 0→100 体检 · AES-256</text>
+      <text x="974" y="23" class="node-t">⇄ Nacos · SIEM · 健康度</text>
+      <text x="974" y="41" class="node-s">微服务双向同步 · 4 协议外推 · 0→100</text>
     </g>
   </g>
 
@@ -277,7 +277,7 @@
     <rect x="0" y="0" width="1216" height="114" rx="14" fill="#091C1E" fill-opacity="0.78" stroke="#065F46" stroke-width="1" />
     <rect x="14" y="12" width="28" height="20" rx="5" fill="#10B981" />
     <text x="28" y="26" text-anchor="middle" class="f-mono" font-size="11" font-weight="800" fill="#FFFFFF">05</text>
-    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 44 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
+    <text x="52" y="26" class="tier-lbl">持久化存储 (MYSQL 8.0 · 46 张表) 与单端口交付 · STORAGE &amp; DEPLOYMENT</text>
 
     <!-- 5 Cards (width=226, gap=14) -->
     <g transform="translate(14, 42)">
@@ -286,8 +286,8 @@
       <text x="14" y="42" class="node-s">permission_menu · oidc_state · user</text>
 
       <rect x="240" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#991B1B" />
-      <text x="254" y="23" class="node-t">🗄 MCP/vMCP/防护 (14 表)</text>
-      <text x="254" y="42" class="node-s">contract_baseline · pii_rule · bundle</text>
+      <text x="254" y="23" class="node-t">🗄 MCP/Nacos/防护 (16 表)</text>
+      <text x="254" y="42" class="node-s">nacos_sync · baseline · pii · bundle</text>
 
       <rect x="480" y="0" width="226" height="56" rx="10" fill="url(#cardFill)" stroke="#0F766E" />
       <text x="494" y="23" class="node-t">🗄 CLI &amp; 客户端域 (6 表)</text>
@@ -299,7 +299,7 @@
 
       <rect x="960" y="0" width="228" height="56" rx="10" fill="url(#cardFill)" stroke="#155E75" />
       <text x="974" y="23" class="node-t">📦 单端口 Fat JAR &amp; Docker</text>
-      <text x="974" y="42" class="node-s">intellihub-backend-4.6.1.jar · Compose</text>
+      <text x="974" y="42" class="node-s">intellihub-backend-4.7.0.jar · Compose</text>
     </g>
   </g>
 

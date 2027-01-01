@@ -1008,7 +1008,85 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_adm22)
     print("PASS: v4.6 SIEM Real-Time Export, 3D Health Ratings & Official MCP Registry API (/v1/servers) verified")
 
-    print("\n=== ALL 22 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    # 23. Nacos Service / OpenAPI Bidirectional Sync (SSRF Guard + Pull & 1-Click Wrap BPMN + Reverse AI Registry Push)
+    print("\n[23/23] Testing Nacos Service / OpenAPI Bidirectional Sync...")
+    st_adm23, r_adm23 = login_token(account="admin", password=ADMIN_INIT_PWD)
+    assert st_adm23 == 200 and r_adm23.get("sessionToken")
+    tok_adm23 = r_adm23["sessionToken"]
+
+    # 23a. Overview & seeded registry
+    st_no, r_no = req("GET", "/api/v1/console/nacos/registries", token=tok_adm23)
+    assert st_no == 200 and len(r_no.get("registries", [])) >= 1 and len(r_no.get("eligibleAssets", [])) >= 4
+
+    # 23b. SSRF guard on loopback & metadata Nacos endpoints
+    st_nss1, _ = req("POST", "/api/v1/console/nacos/registries", {
+        "name": "Evil Local Nacos", "serverAddr": "http://127.0.0.1:8848"
+    }, token=tok_adm23)
+    assert st_nss1 == 403, f"Expected 403 SSRF block on loopback Nacos, got {st_nss1}"
+    st_nss2, _ = req("POST", "/api/v1/console/nacos/registries", {
+        "name": "Evil Meta Nacos", "serverAddr": "http://169.254.169.254:8848"
+    }, token=tok_adm23)
+    assert st_nss2 == 403, f"Expected 403 SSRF block on cloud metadata Nacos, got {st_nss2}"
+
+    # 23c. Create temp registry -> discover -> 1-click wrap MCP (SUBMIT into BPMN) -> preview & reverse push -> cleanup
+    st_nc, r_nc = req("POST", "/api/v1/console/nacos/registries", {
+        "name": "E2E Nacos Cluster",
+        "serverAddr": "https://nacos-e2e.example.com:8848",
+        "namespaceId": "e2e-ns",
+        "groupName": "DEFAULT_GROUP",
+        "authMode": "ACCESS_TOKEN",
+        "secret": "nacos-e2e-secret-token",
+        "openapiPath": "/v3/api-docs",
+        "aiRegistryGroup": "INTELLIHUB_AI_REGISTRY"
+    }, token=tok_adm23)
+    assert st_nc == 201 and r_nc.get("hasSecret") is True and "nacos-e2e-secret-token" not in str(r_nc)
+    nacos_id = r_nc["id"]
+    created_mcp_code = None
+    created_src_id = None
+    try:
+        st_nd, r_nd = req("POST", f"/api/v1/console/nacos/registries/{nacos_id}/discover", {"allowCatalogFallback": True}, token=tok_adm23)
+        assert st_nd == 200 and r_nd.get("discoveredCount", 0) >= 3
+        first_rec = r_nd["items"][0]
+
+        # 1-Click wrap discovered Spring Cloud microservice into controlled API_WRAPPER MCP + BPMN order
+        st_nw, r_nw = req("POST", f"/api/v1/console/nacos/registries/{nacos_id}/wrap-mcp", {
+            "recordId": first_rec["id"], "action": "SUBMIT", "appCode": "00601001", "categoryId": "business"
+        }, token=tok_adm23)
+        assert st_nw == 201 and r_nw.get("status") == "PUBLISHING" and str(r_nw.get("orderNo", "")).startswith("MNC")
+        created_mcp_code = r_nw["mcpCode"]
+        created_src_id = r_nw["sourceId"]
+
+        # Dynamically pick a PUBLISHED & LISTED Skill so test is resilient to local DB state
+        st_skl, r_skl = req("GET", "/api/v1/console/skills", token=tok_adm23)
+        sk_items = r_skl if isinstance(r_skl, list) else r_skl.get("items", [])
+        listed_sk = next((x["skillCode"] for x in sk_items if x.get("status") == "PUBLISHED" and x.get("marketStatus") == "LISTED"), "S0060100002")
+
+        # Preview Nacos AI Registry JSON for published MCP & Skill
+        st_pm, r_pm = req("GET", "/api/v1/console/nacos/preview/MCP/M0060100021?group=INTELLIHUB_AI_REGISTRY&namespaceId=e2e-ns", token=tok_adm23)
+        assert st_pm == 200 and r_pm.get("specVersion") == "nacos-ai-registry/v1" and r_pm.get("kind") == "MCPServer"
+        st_ps, r_ps = req("GET", f"/api/v1/console/nacos/preview/SKILL/{listed_sk}?group=INTELLIHUB_AI_REGISTRY&namespaceId=e2e-ns", token=tok_adm23)
+        assert st_ps == 200 and r_ps.get("kind") == "AISkill", f"Expected AISkill preview for {listed_sk}, got {st_ps}: {r_ps}"
+
+        # Draft/publishing MCP MUST be rejected from reverse push preview (403)
+        st_pblk, _ = req("GET", f"/api/v1/console/nacos/preview/MCP/{created_mcp_code}", token=tok_adm23)
+        assert st_pblk == 403, f"Unpublished MCP must be blocked from Nacos reverse push, got {st_pblk}"
+
+        # Reverse push approved MCP & Skill to Nacos AI Registry
+        st_push, r_push = req("POST", f"/api/v1/console/nacos/registries/{nacos_id}/push-ai-registry", {
+            "assetType": "ALL", "assetCodes": ["M0060100021", listed_sk]
+        }, token=tok_adm23)
+        assert st_push == 200 and r_push.get("pushedCount") == 2, f"Expected 2 pushed assets, got {st_push}: {r_push}"
+    finally:
+        req("DELETE", f"/api/v1/console/nacos/registries/{nacos_id}", token=tok_adm23)
+        if created_src_id:
+            req("DELETE", f"/api/v1/console/api-sources/{created_src_id}", token=tok_adm23)
+        if created_mcp_code:
+            req("DELETE", f"/api/v1/console/mcps/{created_mcp_code}", token=tok_adm23)
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm23)
+    print("PASS: Nacos Service / OpenAPI Bidirectional Sync (SSRF Guard, Pull->MCP BPMN & Reverse AI Registry Push) verified")
+
+    print("\n=== ALL 23 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

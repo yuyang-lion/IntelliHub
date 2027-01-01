@@ -75,6 +75,12 @@ public class DataSeeder implements CommandLineRunner {
     private SiemExportSinkMapper siemExportSinkMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NacosRegistryConfigMapper nacosRegistryConfigMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NacosSyncRecordMapper nacosSyncRecordMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetVersionMapper assetVersionMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -174,6 +180,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureMcpBundleSchemaAndSeed();
         ensureRuntimeGuardSchemaAndSeed();
         ensureSiemExportSchemaAndSeed();
+        ensureNacosSyncSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -2473,5 +2480,118 @@ public class DataSeeder implements CommandLineRunner {
         s2.setUpdatedBy("系统内置");
         s2.setUpdatedAt("2026-12-31 12:00:00");
         siemExportSinkMapper.insert(s2);
+    }
+
+    private void ensureNacosSyncSchemaAndSeed() {
+        String ddlReg = """
+                CREATE TABLE IF NOT EXISTS `nacos_registry_config` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `name` VARCHAR(160) NOT NULL,
+                  `server_addr` VARCHAR(320) NOT NULL,
+                  `namespace_id` VARCHAR(120) NOT NULL DEFAULT 'public',
+                  `group_name` VARCHAR(120) NOT NULL DEFAULT 'DEFAULT_GROUP',
+                  `auth_mode` VARCHAR(32) NOT NULL DEFAULT 'NONE',
+                  `username` VARCHAR(120) DEFAULT '',
+                  `secret_enc` TEXT,
+                  `openapi_path` VARCHAR(160) NOT NULL DEFAULT '/v3/api-docs',
+                  `ai_registry_group` VARCHAR(120) NOT NULL DEFAULT 'INTELLIHUB_AI_REGISTRY',
+                  `auto_reverse_sync` TINYINT(1) NOT NULL DEFAULT 0,
+                  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                  `last_sync_at` VARCHAR(32) DEFAULT '',
+                  `last_status` VARCHAR(32) DEFAULT 'IDLE',
+                  `last_summary` VARCHAR(400) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_nacos_enabled` (`enabled`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        String ddlRec = """
+                CREATE TABLE IF NOT EXISTS `nacos_sync_record` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `registry_id` VARCHAR(64) NOT NULL,
+                  `direction` VARCHAR(24) NOT NULL DEFAULT 'PULL_SERVICE',
+                  `nacos_service_name` VARCHAR(200) NOT NULL,
+                  `protocol` VARCHAR(32) NOT NULL DEFAULT 'SPRING_CLOUD',
+                  `instance_count` INT NOT NULL DEFAULT 0,
+                  `healthy_instances` INT NOT NULL DEFAULT 0,
+                  `base_url` VARCHAR(320) DEFAULT '',
+                  `openapi_endpoint` VARCHAR(360) DEFAULT '',
+                  `api_count` INT NOT NULL DEFAULT 0,
+                  `discovered_apis_json` LONGTEXT,
+                  `linked_source_id` VARCHAR(64) DEFAULT '',
+                  `linked_asset_code` VARCHAR(64) DEFAULT '',
+                  `payload_preview_json` LONGTEXT,
+                  `sync_status` VARCHAR(32) NOT NULL DEFAULT 'DISCOVERED',
+                  `message` VARCHAR(400) DEFAULT '',
+                  `synced_by` VARCHAR(80) DEFAULT '',
+                  `synced_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_nacos_rec_reg_dir` (`registry_id`, `direction`),
+                  INDEX `idx_nacos_rec_asset` (`linked_asset_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        try { jdbcTemplate.execute(ddlReg); } catch (Exception ignored) {}
+        try { jdbcTemplate.execute(ddlRec); } catch (Exception ignored) {}
+        if (nacosRegistryConfigMapper == null || nacosRegistryConfigMapper.selectCount(null) > 0) return;
+
+        NacosRegistryConfig reg = new NacosRegistryConfig();
+        reg.setId("nacos_prod_main");
+        reg.setName("集团微服务 Nacos 注册中心（生产示例）");
+        reg.setServerAddr("https://nacos.example.com:8848");
+        reg.setNamespaceId("prod-microservices");
+        reg.setGroupName("DEFAULT_GROUP");
+        reg.setAuthMode("USER_PASS");
+        reg.setUsername("nacos_sync_ro");
+        reg.setSecretEnc(crypto != null ? crypto.encryptSecret("nacos_demo_pwd_2027") : "nacos_demo_pwd_2027");
+        reg.setOpenapiPath("/v3/api-docs");
+        reg.setAiRegistryGroup("INTELLIHUB_AI_REGISTRY");
+        reg.setAutoReverseSync(false);
+        reg.setEnabled(true);
+        reg.setLastSyncAt("2027-01-01 09:30:00");
+        reg.setLastStatus("CATALOG_FALLBACK");
+        reg.setLastSummary("已发现 3 个 Spring Cloud / Dubbo 存量微服务，可一键生成受控 MCP 并走 BPMN 审批");
+        reg.setUpdatedBy("系统内置");
+        reg.setUpdatedAt("2027-01-01 09:30:00");
+        nacosRegistryConfigMapper.insert(reg);
+
+        if (nacosSyncRecordMapper != null && nacosSyncRecordMapper.selectCount(null) == 0) {
+            seedNacosPullRecord("nsr_demo_order", "nacos_prod_main", "order-center-service", "SPRING_CLOUD", 4, 4,
+                    "https://nacos.example.com/order-center", "https://nacos.example.com/order-center/v3/api-docs", 3,
+                    "[{\"method\":\"GET\",\"path\":\"/api/v1/orders/{orderNo}\",\"name\":\"订单全链路详情查询\",\"desc\":\"按订单号查询 Spring Cloud 订单中心主单与履约状态\",\"toolName\":\"order_center_get_detail\",\"riskLevel\":\"READ_ONLY\"},"
+                            + "{\"method\":\"POST\",\"path\":\"/api/v1/orders/dispatch\",\"name\":\"订单履约派单\",\"desc\":\"触发订单中心履约派单与库存预占\",\"toolName\":\"order_center_dispatch\",\"riskLevel\":\"WRITE\"},"
+                            + "{\"method\":\"POST\",\"path\":\"/api/v1/orders/cancel-refund\",\"name\":\"高危订单强撤与退费\",\"desc\":\"涉及资金回退的高危接口，自动继承网关 HITL 人工二次确认\",\"toolName\":\"order_center_cancel_refund\",\"riskLevel\":\"HIGH_RISK\"}]");
+            seedNacosPullRecord("nsr_demo_billing", "nacos_prod_main", "billing-settlement-service", "SPRING_CLOUD", 3, 3,
+                    "https://nacos.example.com/billing-settlement", "https://nacos.example.com/billing-settlement/v3/api-docs", 2,
+                    "[{\"method\":\"GET\",\"path\":\"/api/v1/bills/monthly\",\"name\":\"政企月度账单汇总查询\",\"desc\":\"查询政企客户当期出账明细与欠费核验\",\"toolName\":\"billing_query_monthly\",\"riskLevel\":\"READ_ONLY\"},"
+                            + "{\"method\":\"POST\",\"path\":\"/api/v1/invoices/issue\",\"name\":\"电子专票开具\",\"desc\":\"对接税控通道生成政企电子发票\",\"toolName\":\"billing_issue_invoice\",\"riskLevel\":\"WRITE\"}]");
+            seedNacosPullRecord("nsr_demo_dubbo", "nacos_prod_main", "customer-profile-dubbo", "DUBBO", 2, 2,
+                    "https://nacos.example.com/dubbo-rest/customer-profile", "https://nacos.example.com/dubbo-rest/customer-profile/v3/api-docs", 2,
+                    "[{\"method\":\"GET\",\"path\":\"/dubbo/customer/360\",\"name\":\"政企客户 360 画像查询 (Dubbo Triple)\",\"desc\":\"通过 Dubbo Triple REST 映射查询客户分级、合同与 SLA 权益\",\"toolName\":\"dubbo_customer_360_query\",\"riskLevel\":\"READ_ONLY\"},"
+                            + "{\"method\":\"GET\",\"path\":\"/dubbo/customer/sla\",\"name\":\"客户保障等级核查\",\"desc\":\"查询政企大客户 VIP 保障级别与责任客户经理\",\"toolName\":\"dubbo_customer_sla_check\",\"riskLevel\":\"READ_ONLY\"}]");
+        }
+    }
+
+    private void seedNacosPullRecord(String id, String regId, String svcName, String proto,
+                                     int total, int healthy, String baseUrl, String oapi, int apiCnt, String apisJson) {
+        NacosSyncRecord r = new NacosSyncRecord();
+        r.setId(id);
+        r.setRegistryId(regId);
+        r.setDirection("PULL_SERVICE");
+        r.setNacosServiceName(svcName);
+        r.setProtocol(proto);
+        r.setInstanceCount(total);
+        r.setHealthyInstances(healthy);
+        r.setBaseUrl(baseUrl);
+        r.setOpenapiEndpoint(oapi);
+        r.setApiCount(apiCnt);
+        r.setDiscoveredApisJson(apisJson);
+        r.setLinkedSourceId("");
+        r.setLinkedAssetCode("");
+        r.setSyncStatus("DISCOVERED");
+        r.setMessage("已从 Nacos 拉取 " + proto + " 服务与 " + apiCnt + " 条 OpenAPI 接口，可一键生成受控 MCP");
+        r.setSyncedBy("系统内置");
+        r.setSyncedAt("2027-01-01 09:30:00");
+        nacosSyncRecordMapper.insert(r);
     }
 }

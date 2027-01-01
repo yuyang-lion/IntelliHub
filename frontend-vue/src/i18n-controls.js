@@ -735,6 +735,14 @@ const DICT = {
   "全链路审计 / SIEM": ["Full Audit / SIEM", "Полный аудит / SIEM", "全経路監査 / SIEM", "전구간 감사 / SIEM", "Voll-Audit / SIEM"],
   "CLI 高危命令人工确认 (HITL)": ["CLI High-Risk HITL Approval", "Подтверждение CLI (HITL)", "CLI 高リスク手動承認 (HITL)", "CLI 고위험 수동 승인 (HITL)", "CLI Hochrisiko-HITL"],
   "▎ 高危 CLI 本地终端执行确认单（HITL 异步挂起）": ["▎ High-Risk Local CLI Execution Approval (Async HITL)", "▎ Запрос на выполнение опасной CLI-команды (HITL)", "▎ 高リスク CLI ローカル実行承認（非同期 HITL）", "▎ 고위험 로컬 CLI 실행 승인 요청 (비동기 HITL)", "▎ Hochrisiko-CLI-Freigabe (Async HITL)"],
+  "⇄ Nacos 双向同步": ["⇄ Nacos Bidirectional Sync", "⇄ Синхронизация Nacos", "⇄ Nacos 双方向同期", "⇄ Nacos 양방향 동기화", "⇄ Nacos Bidirektional-Sync"],
+  "Nacos 服务 / OpenAPI 双向同步中心": ["Nacos Service & OpenAPI Bidirectional Sync", "Двусторонняя синхронизация Nacos", "Nacos サービス・OpenAPI 双方向同期センター", "Nacos 서비스 / OpenAPI 양방향 동기화 센터", "Nacos Service- & OpenAPI-Sync-Zentrum"],
+  "+ 新增 Nacos 注册中心": ["+ Add Nacos Registry", "+ Добавить Nacos", "+ Nacos レジストリ追加", "+ Nacos 레지스트리 추가", "+ Nacos-Registry hinzufügen"],
+  "↓ 拉取 Nacos 微服务与 OpenAPI": ["↓ Pull Nacos Services & OpenAPI", "↓ Импорт сервисов Nacos", "↓ Nacos サービス＆OpenAPI を取得", "↓ Nacos 서비스 및 OpenAPI 가져오기", "↓ Nacos-Services & OpenAPI abrufen"],
+  "一键生成 MCP (提审)": ["1-Click Wrap MCP (BPMN)", "Создать MCP (BPMN)", "ワンクリック MCP 化 (承認申請)", "원클릭 MCP 생성 (결재)", "1-Klick MCP (BPMN)"],
+  "预览 Nacos JSON": ["Preview Nacos JSON", "Просмотр JSON Nacos", "Nacos JSON プレビュー", "Nacos JSON 미리보기", "Nacos-JSON prüfen"],
+  "立即推送 ↑": ["Push Now ↑", "Отправить ↑", "今すぐ送信 ↑", "즉시 전송 ↑", "Jetzt senden ↑"],
+  "保存注册中心": ["Save Registry", "Сохранить реестр", "レジストリを保存", "레지스트리 저장", "Registry speichern"],
 };
 
 const LANG_INDEX = { en: 0, ru: 1, ja: 2, ko: 3, de: 4 };
