@@ -35,6 +35,39 @@
 - **Full-Chain-Observability, 3D-Gesundheit & SIEM**: 6-Tab-Audit-Center (MCP / CLI / Admin-Diff / Sicherheit / SIEM / **Distributed Trace-Wasserfall**), P95/P99-Slow-Tool- & Abteilungs-Risikoprofile, transparente 0→100 3D-Gesundheitsberichte mit Policy-Topologie sowie 4-Protokoll-**SIEM-Echtzeit-Streaming** mit begrenzter Queue & Retry.
 - **KI-Playground, Mehrsprachigkeit & Single-Port-Betrieb**: Dual-Engine-Playground mit HITL-Bestätigung, 6-Sprachen-Support (Frontend & Backend), globale Tabellen-Pagination/Spalten-Pinning sowie Fat JAR & Docker Compose.
 
+## Vergleich mit anderen Ansätzen
+
+| Funktionsbereich | **IntelliHub** | Leichtgewichtiger MCP-Proxy | MCP-Registry | Allgemeine Agent-Plattformen |
+| :--- | :---: | :---: | :---: | :---: |
+| **4-in-1 KI-Asset-Governance** (MCP / vMCP / Skill / CLI) | **Integriert** | Nur MCP-Routing | Nur Katalog | Fokus App-/Flow-Bau |
+| **vMCP-Rollen-Bundles & Dynamic Tool Search (>65 % Token-Ersparnis)** | **Integriert** | Teilweise | Nein | Manuelle Auswahl |
+| **No-Code-API-Wrapping & bidirektionaler Nacos-Sync** | **Integriert** | Begrenzt | Nein | Manuelle Plugins |
+| **Enterprise-CLI-Governance (Zero-Disk `ih` + Cloud-Sandbox)** | **Integriert** | Nein | Nein | Nein |
+| **OWASP-Laufzeitschutz (Anti-Rug-Pull / PII & Secrets / SSRF)** | **Integriert** | Basis-Auth | Nein | Begrenzt |
+| **BPMN 2.0, SoD, High-Risk-HITL, Trace-Wasserfall & SIEM** | **Integriert** | Nur Access-Logs | Nein | Chat-Traces |
+
+## Häufig gestellte Fragen (FAQ)
+
+<details>
+<summary><strong>Q1. Wie grenzt sich IntelliHub von Agent-Plattformen wie Dify oder Coze ab?</strong></summary>
+IntelliHub ergänzt Agent-Builder: Während diese Prompts und Konversations-Workflows orchestrieren, liefert IntelliHub darunter die zentrale Enterprise-Governance für MCP, vMCP, Skills und CLIs inkl. BPMN-Freigaben, Zero-Trust-Gateway, OWASP-Laufzeitschutz und SIEM-Audit.
+</details>
+
+<details>
+<summary><strong>Q2. Wie spart Dynamic Tool Search in vMCP über 65 % Kontext-Tokens?</strong></summary>
+Statt Dutzende Tool-Schemas bei jedem Prompt mitzusenden, exponiert ein vMCP-Bundle nur zwei Meta-Tools (<code>discover_tools</code> und <code>invoke_tool</code>). Der Agent lädt gezielt die benötigten Tools nach und vermeidet Client-Tool-Limits.
+</details>
+
+<details>
+<summary><strong>Q3. Funktioniert IntelliHub im Air-Gapped-Intranet ohne Redis?</strong></summary>
+Ja. Die Plattform läuft sofort als Single-Port-Deployment (<code>8080</code>) mit MySQL 8.0 per Docker Compose oder Fat JAR – ohne externe Internetabhängigkeit.
+</details>
+
+<details>
+<summary><strong>Q4. Werden die offizielle MCP Registry API und Enterprise-SIEM unterstützt?</strong></summary>
+Ja. IntelliHub stellt <code>GET /v1/servers</code> (<code>mcp-registry/v0.1</code>-kompatibel) bereit und streamt Audit-Events in Echtzeit per Webhook JSON, Splunk HEC, OTLP HTTP oder Syslog HTTP.
+</details>
+
 ## Architektur & Schnellstart
 
 <p align="center">

@@ -35,6 +35,39 @@
 - **풀체인 관측성 · 3D 건강도 · SIEM 감사**: 6-Tab 위변조 방지 감사 센터(MCP / CLI / 관리자 Diff / 보안 / SIEM / **전체 체인 Trace 워터폴**), P95/P99 느린 도구 및 부서별 보안 리스크 분석, 0→100 투명 3차원 자산 건강도 리포트 및 보안 정책 토폴로지, 4종 프로토콜 **SIEM 실시간 스트리밍**(유계 큐·지수 백오프 재시도).
 - **AI 듀얼 엔진 실험실 및 단일 포트 배포**: Skill + MCP 동시 마운트 및 고위험 HITL 확인, 풀스택 6개 언어 지원, 전 테이블 페이징·열 고정, 단일 포트 Fat JAR 및 Docker Compose 배포.
 
+## 주요 솔루션과의 비교
+
+| 핵심 역량 | **IntelliHub** | 경량 MCP 프록시 | MCP 레지스트리 | 범용 Agent 플랫폼 |
+| :--- | :---: | :---: | :---: | :---: |
+| **4종 AI 자산 통합 거버넌스** (MCP / vMCP / Skill / CLI) | **기본 내장** | MCP 라우팅 전용 | 메타데이터 전용 | 앱/워크플로 오케스트레이션 |
+| **vMCP 직무 번들 & 동적 도구 검색 (토큰 65%+ 절감)** | **기본 내장** | 일부 지원 | 미지원 | 앱별 수동 선택 |
+| **레거시 API 노코드 래핑 & Nacos 양방향 동기화** | **기본 내장** | 제한적 | 미지원 | 수동 플러그인 설정 |
+| **엔터프라이즈 CLI 관리 (제로 디스크 `ih` + 클라우드 샌드박스)** | **기본 내장** | 미지원 | 미지원 | 미지원 |
+| **OWASP 런타임 가드 (안티 Rug-Pull / PII·비밀키 / SSRF)** | **기본 내장** | 기본 인증/제한 | 미지원 | 제한적 필터링 |
+| **BPMN 2.0 결재 · SoD · 고위험 HITL · Trace 워터폴 · SIEM** | **기본 내장** | 접속 로그 전용 | 미지원 | 대화 추적 중심 |
+
+## 자주 묻는 질문 (FAQ)
+
+<details>
+<summary><strong>Q1. Dify, Coze 같은 Agent 빌더와 어떤 관계인가요?</strong></summary>
+상호 보완 관계입니다. Agent 빌더가 대화·프롬프트 오케스트레이션을 담당한다면, IntelliHub는 그 아래에서 기업용 MCP·vMCP·Skill·CLI 자산의 승인, 제로 트러스트 게이트웨이, 런타임 보안, 감사 추적을 통합 거버넌스합니다.
+</details>
+
+<details>
+<summary><strong>Q2. vMCP 동적 도구 검색은 어떻게 토큰을 65%+ 절감하나요?</strong></summary>
+수십~수백 개의 도구 스키마를 매 요청마다 컨텍스트에 싣는 대신 <code>discover_tools</code>와 <code>invoke_tool</code> 2개의 메타 도구만 노출합니다. 에이전트가 필요한 도구만 검색·호출하므로 토큰 비용과 클라이언트 도구 수 제한 경고를 동시에 해결합니다.
+</details>
+
+<details>
+<summary><strong>Q3. 폐쇄망(사내망)이나 단일 서버에서도 바로 실행할 수 있나요?</strong></summary>
+네. MySQL 8.0과 단일 포트(<code>8080</code>) Fat JAR 또는 Docker Compose만으로 즉시 배포할 수 있으며, 외부 인터넷이나 별도 Redis 구성 없이도 모든 핵심 기능이 동작합니다.
+</details>
+
+<details>
+<summary><strong>Q4. 공식 MCP Registry API와 기업 SIEM 연동을 지원하나요?</strong></summary>
+네. <code>GET /v1/servers</code>(<code>mcp-registry/v0.1</code> 호환) 표준 조회 API와 Webhook JSON / Splunk HEC / OTLP HTTP / Syslog HTTP 실시간 SIEM 스트리밍을 기본 제공합니다.
+</details>
+
 ## 아키텍처 & 빠른 시작
 
 <p align="center">

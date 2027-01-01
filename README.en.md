@@ -67,6 +67,25 @@ Built with **Vue 3, Spring Boot 3, Java 17, MyBatis-Plus, MySQL 8.0, and `bpmn-j
 
 ---
 
+## Why IntelliHub? (Capability Comparison)
+
+IntelliHub does not replace your Agent builders—it serves as the **enterprise supply-side AI capability hub and zero-trust governance control plane** underneath them:
+
+| Capability | **IntelliHub** | Lightweight MCP Proxy / Gateway | MCP Directory / Registry | Agent Orchestration Platforms |
+| :--- | :---: | :---: | :---: | :---: |
+| **4-in-1 Asset Governance** (MCP + vMCP + Skill + CLI) | **Built-in** | MCP routing only | Metadata catalog only | App & prompt workflows |
+| **Role-Based vMCP Bundles & Dynamic Tool Search (65%+ Token Savings)** | **Built-in** | Partial | No | Manual per-app selection |
+| **Zero-Code Legacy API Wrapping & Nacos Bidirectional Sync** | **Built-in** | Limited | No | Manual HTTP plugin setup |
+| **Managed Enterprise CLI (`ih` Zero-Disk Launcher + Cloud Sandbox)** | **Built-in** | No | No | No |
+| **OWASP Runtime Guard** (Anti-Rug-Pull / PII & Secret Redline / SSRF) | **Built-in** | Basic auth & rate limit | No | Basic content filter |
+| **Visual BPMN 2.0 Multi-Stage Approval, SoD & High-Risk HITL** | **Built-in** | No | No | Basic workflow prompt |
+| **Full-Chain Trace Waterfall, 3D Health Ratings & Real-Time SIEM** | **Built-in** | Access logs only | No | Chat-level traces |
+| **Official MCP Registry API (`/v1/servers`)** | **Built-in** | Rare | Core feature | No |
+| **Enterprise IAM, OIDC PKCE SSO, `dataScope` Isolation & 6 Languages** | **Built-in** | Limited | Limited | Edition-dependent |
+| **Deployment Footprint** | **Single-Port `8080` Ready** | Proxy binary | Registry service | Multi-service stack |
+
+---
+
 ## System Architecture
 
 > 💡 **Live Interactive Architecture**: Inspect real source nodes, routing contracts, table schemas, and animated business flows → **[Open Interactive Diagram](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
@@ -115,6 +134,48 @@ curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+<details>
+<summary><strong>Q1. How does IntelliHub relate to Agent builders like Dify, Coze, or LangGraph?</strong></summary>
+
+They are **complementary layers**: Agent builders focus on prompt engineering and conversational orchestration, while IntelliHub provides the **enterprise supply-side governance & zero-trust gateway** underneath—unifying MCP servers, vMCP bundles, AI Skills, and CLIs with BPMN 2.0 approvals, anti-Rug-Pull protection, PII/secret redaction, distributed trace waterfalls, and SIEM export. Your Agents and AI IDEs simply connect to IntelliHub's governed endpoints.
+</details>
+
+<details>
+<summary><strong>Q2. How does vMCP Dynamic Tool Search work, and why does it cut token usage by 65%+?</strong></summary>
+
+Instead of injecting dozens or hundreds of raw tool JSON schemas into every LLM prompt, a vMCP bundle (`/mcp/bundle/{code}`) with Dynamic Tool Search exposes only two lightweight meta-tools: <code>discover_tools</code> and <code>invoke_tool</code>. Agents search for relevant authorized tools on demand and invoke them transparently—slashing prompt token overhead by 65%+ and eliminating 80-tool client warnings in IDEs like Cursor and WorkBuddy.
+</details>
+
+<details>
+<summary><strong>Q3. How does IntelliHub govern enterprise CLIs without writing secrets to developer machines?</strong></summary>
+
+Upstream CLI credentials (e.g., KubeConfig, cloud keys, internal API tokens) are stored AES-256-GCM encrypted on the server. When developers run commands via the managed <code>ih</code> launcher, credentials are injected ephemerally in memory and wiped immediately on exit. Commands matching <code>HIGH_RISK</code> guardrails pause for async HITL approval and receive a single-use 60-second credential token (replay attempts strictly return `409`).
+</details>
+
+<details>
+<summary><strong>Q4. How do I onboard existing REST APIs or Spring Cloud / Dubbo microservices?</strong></summary>
+
+No code changes are required. Import OpenAPI specs in the Zero-Code API-to-MCP engine, or connect your **Nacos** clusters/namespaces to pull existing microservices and OpenAPI docs into BPMN-approved MCP servers—and optionally push approved, healthy MCPs and Skills back to Nacos AI Registry.
+</details>
+
+<details>
+<summary><strong>Q5. Can IntelliHub run in an air-gapped intranet without Redis?</strong></summary>
+
+Yes. IntelliHub ships as a **single-port (`8080`)** embedded deployment requiring only MySQL 8.0 via Docker Compose or `./scripts/build-and-start.sh`, with zero public internet or Redis prerequisites.
+</details>
+
+<details>
+<summary><strong>Q6. Does it support the official MCP Registry API, popular AI IDEs, and enterprise SIEMs?</strong></summary>
+
+Yes. It exposes a standards-compatible read-only MCP Registry API (`GET /v1/servers` following `mcp-registry/v0.1`), provides 1-click config generation for `Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify`, and custom clients, and streams audit events in real time via `WEBHOOK_JSON`, `SPLUNK_HEC`, `OTLP_HTTP`, and `SYSLOG_HTTP`.
+</details>
+
+---
 
 ## License
 

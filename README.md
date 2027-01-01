@@ -67,6 +67,25 @@
 
 ---
 
+## 为什么选择智枢？（与常见方案定位对比）
+
+智枢（IntelliHub）并非替代 Agent 应用编排平台，而是补齐企业规模化落地 AI 时最关键的 **「能力供给侧与零信任治理底座」**：
+
+| 核心能力维度 | **IntelliHub 智枢** | 轻量 MCP 网关 / Proxy | MCP 目录 / Registry | 通用 Agent 编排平台 |
+| :--- | :---: | :---: | :---: | :---: |
+| **四类 AI 资产统一治理**（MCP + vMCP + Skill + CLI） | **原生全覆盖** | 仅 MCP 转发 | 仅元数据目录 | 侧重应用/工作流编排 |
+| **vMCP 岗位能力包 & 动态工具发现（省 65%+ Token）** | **内置** | 部分支持 | 不支持 | 需逐应用手工勾选 |
+| **存量 API 零代码封装 & Nacos 双向同步** | **内置** | 有限支持 | 不支持 | 需手工配插件/HTTP 节点 |
+| **企业级 CLI 受控启动（零落盘 `ih`）与云端隔离沙箱** | **内置** | 不支持 | 不支持 | 不支持 |
+| **OWASP 运行时护栏**（防 Rug-Pull 熔断 / PII & 密钥红线 / SSRF） | **内置** | 基础鉴权/限流 | 不支持 | 有限内容过滤 |
+| **可视化 BPMN 2.0 多级审批、SoD 防自审 & 高危 HITL** | **内置** | 不支持 | 不支持 | 基础工作流确认 |
+| **全链路 Trace 瀑布流、三维健康度评分 & SIEM 实时外推** | **内置** | 基础访问日志 | 不支持 | 对话级追踪为主 |
+| **官方标准 MCP Registry API（`/v1/servers`）** | **内置** | 少数支持 | 核心能力 | 不支持 |
+| **企业 IAM、OIDC PKCE SSO、多租户 `dataScope` 与 6 语种** | **内置** | 有限支持 | 有限支持 | 视版本而定 |
+| **交付形态** | **单端口 8080 开箱即用** | 网关进程 | 目录服务 | 多组件部署 |
+
+---
+
 ## 系统架构图
 
 > 💡 **在线动态交互架构图**：支持点击真实源码节点查看路由与表结构、关键词筛选及核心业务链路动画演示 → **[打开动态架构图](https://yuyang-lion.github.io/IntelliHub/architecture/intellihub_architecture.html)**
@@ -115,6 +134,48 @@ curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+---
+
+## 常见问题（FAQ）
+
+<details>
+<summary><strong>Q1. 智枢（IntelliHub）与 Dify / Coze / FastGPT 等 Agent 编排平台是什么关系？</strong></summary>
+
+两者是**上下游互补**关系：Agent 编排平台负责构建对话应用与 Prompt 工作流，而智枢位于其下层，专门解决企业规模化接入时的 **能力供给与零信任治理**——将分散的 MCP、vMCP、AI Skill 与企业 CLI 统一纳入 BPMN 2.0 审批、防 Rug-Pull 契约保护、响应 PII/密钥脱敏、全链路 Trace 与 SIEM 审计。Agent 平台或 IDE 只需接入智枢暴露的标准网关入口即可安全调用全部授权能力。
+</details>
+
+<details>
+<summary><strong>Q2. Agent 同时调用多个 MCP 时，vMCP 岗位能力包的「动态工具发现」如何运作、为何能省 65%+ Token？</strong></summary>
+
+当多个 MCP 被聚合进同一个 vMCP 岗位能力包（`/mcp/bundle/{code}`）时，开启「动态工具发现」后，智枢只向客户端暴露 <code>discover_tools</code> 与 <code>invoke_tool</code> 两个轻量元工具，不再把几十上百个底层 Tool Schema 一次性塞进每轮对话上下文。Agent 按需检索最匹配的受控工具并通过 <code>invoke_tool</code> 代理执行，既可将上下文 Token 消耗降低 65%+，又彻底消除 Cursor / WorkBuddy 等客户端的「超过 80 工具上限」告警。
+</details>
+
+<details>
+<summary><strong>Q3. 纳管企业自研或开源 CLI 时，如何确保开发者本机不落盘敏感密钥？</strong></summary>
+
+通过智枢受控启动器 <code>ih</code> 与云端沙箱双模架构：敏感凭据（如 KubeConfig、数据库 Token、云厂商 AK/SK）全程以 AES-256-GCM 密文托管在服务端；执行普通命令时仅在内存中瞬时注入环境变量、进程结束即销毁；命中 4 级护栏中的高危子命令（<code>HIGH_RISK</code>）时自动挂起并触发 HITL 人工确认，审批通过后仅下发 60 秒一次性凭据，禁止二次重放（返回 `409`）。
+</details>
+
+<details>
+<summary><strong>Q4. 存量 REST API、Spring Cloud 或 Dubbo 微服务如何低成本接入？</strong></summary>
+
+无需改动原有业务代码：可通过「存量 API 零代码封装」导入 OpenAPI 规范自动生成受控 <code>API_WRAPPER</code> MCP；若企业已部署 Nacos，可在「Nacos 双向同步」中配置集群与命名空间，自动拉取存量微服务与 OpenAPI 文档一键生成受控 MCP（强制走审批流），并支持将已上架的健康 MCP / Skill 反向注册回 Nacos AI Registry。
+</details>
+
+<details>
+<summary><strong>Q5. 没有公网或 Redis，能在纯内网单机快速部署吗？</strong></summary>
+
+可以。平台采用 **单端口（`8080`）内嵌交付** 架构，仅依赖 MySQL 8.0，通过 Docker Compose 或 `./scripts/build-and-start.sh` 即可在几分钟内启动全部门户、管控台、BPMN 引擎与零信任网关能力，无需外网连接或额外中间件。
+</details>
+
+<details>
+<summary><strong>Q6. 是否兼容官方 MCP Registry 协议、主流 AI IDE 及企业现有 SIEM？</strong></summary>
+
+全部原生兼容：对外提供符合 <code>mcp-registry/v0.1</code> 规范的只读发现接口 <code>GET /v1/servers</code>；内置面向 `Cursor`、`WorkBuddy`、`Claude Code`、`Antigravity`、`Dify` 及自定义客户端的一键配置生成；支持通过 `WEBHOOK_JSON`、`SPLUNK_HEC`、`OTLP_HTTP`、`SYSLOG_HTTP` 将审计与拦截事件实时外推至企业 SIEM 平台。
+</details>
+
+---
 
 ## 开源协议（License）
 

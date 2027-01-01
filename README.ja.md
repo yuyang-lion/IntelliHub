@@ -35,6 +35,39 @@
 - **フルチェーン可観測性・健全性診断・SIEM 監査**：6 タブ改ざん防止監査センター（MCP / CLI / 操作 Diff / セキュリティ / SIEM / **フルチェーン Trace ウォーターフォール**）、P95/P99 低速ツール＆部門リスク分析、0→100 透明 3 次元健全性診断カードとポリシー可視化トポロジ、および 4 プロトコル対応 **SIEM リアルタイム配信**（有界キュー・再試行付き）。
 - **AI デュアルエンジン実験場 & 6 言語配信**：Skill + MCP 同時マウントと高危 HITL 確認、全画面 6 言語対応、全テーブル共通ページネーション・列固定、単一ポート Fat JAR / Docker Compose 配信。
 
+## 他ソリューションとの比較
+
+| 機能領域 | **IntelliHub** | 軽量 MCP プロキシ | MCP レジストリ | 汎用 Agent プラットフォーム |
+| :--- | :---: | :---: | :---: | :---: |
+| **4 種 AI 資産の統合管理**（MCP / vMCP / Skill / CLI） | **標準搭載** | MCP 転送のみ | カタログのみ | アプリ・フロー編排中心 |
+| **vMCP ロールバンドル & 動的ツール発見（Token 65%+ 削減）** | **標準搭載** | 一部対応 | 非対応 | 手動選択が必要 |
+| **既存 API ノーコード MCP 化 & Nacos 双方向同期** | **標準搭載** | 限定的 | 非対応 | 手動プラグイン定義 |
+| **エンタープライズ CLI 管理（ゼロディスク `ih` + サンドボックス）** | **標準搭載** | 非対応 | 非対応 | 非対応 |
+| **OWASP ランタイム保護（防 Rug-Pull / PII・秘密鍵 / SSRF）** | **標準搭載** | 基本認証のみ | 非対応 | 限定的 |
+| **BPMN 2.0 承認・SoD・高危 HITL・Trace ウォーターフォール・SIEM** | **標準搭載** | アクセスログのみ | 非対応 | 会話ログ中心 |
+
+## よくある質問（FAQ）
+
+<details>
+<summary><strong>Q1. Dify や Coze などの Agent プラットフォームとの違いは？</strong></summary>
+補完関係にあります。Agent 基盤がプロンプトや会話フローを担うのに対し、IntelliHub は企業内の MCP・vMCP・Skill・CLI の承認、ゼロトラスト実行、OWASP ランタイム保護、SIEM 監査を一元管理するガバナンス基盤です。
+</details>
+
+<details>
+<summary><strong>Q2. vMCP の「動的ツール発見」はなぜ Token を 65%+ 削減できるのですか？</strong></summary>
+数多くのツール定義を毎回 LLM コンテキストへ展開せず、<code>discover_tools</code> と <code>invoke_tool</code> の 2 メタツールのみを公開します。Agent は必要なツールだけを検索して呼び出せるため、プロンプト消費とクライアントのツール数上限エラーを同時に解消できます。
+</details>
+
+<details>
+<summary><strong>Q3. 閉域網（オンプレミス）や単一ノードでもすぐ動かせますか？</strong></summary>
+はい。MySQL 8.0 のみで単一ポート（<code>8080</code>）の Fat JAR または Docker Compose として即稼働します。外部インターネット接続や Redis は必須ではありません。
+</details>
+
+<details>
+<summary><strong>Q4. 公式 MCP Registry API や既存 SIEM と連携できますか？</strong></summary>
+はい。<code>GET /v1/servers</code>（<code>mcp-registry/v0.1</code> 準拠）による安全なサービス発見と、Webhook JSON / Splunk HEC / OTLP HTTP / Syslog HTTP によるリアルタイム SIEM 配信を標準搭載しています。
+</details>
+
 ## アーキテクチャ & クイックスタート
 
 <p align="center">
