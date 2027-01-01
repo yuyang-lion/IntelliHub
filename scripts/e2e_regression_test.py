@@ -1134,7 +1134,100 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_wq24)
     print("PASS: v4.8 Distributed Full-Chain Trace Waterfall, Secret Redaction & Risk/Latency Analytics verified")
 
-    print("\n=== ALL 24 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    # 25. v4.9 Channel Connectors (渠道连接器: Install/Configure App ID+Secret & Webhook Dual-Mode) + BPMN Hook + Mobile H5
+    print("\n[25/25] Testing v4.9 Channel Connectors (Install/App ID+Secret/Webhook), BPMN Hook & Mobile H5 Approval...")
+    st_im_adm, r_im_adm = login_account("admin", [ADMIN_INIT_PWD, INIT_PWD])
+    assert st_im_adm == 200
+    tok_adm25 = r_im_adm["sessionToken"]
+    st_im_wq, r_im_wq = login_account("wangqiang")
+    assert st_im_wq == 200
+    tok_wq25 = r_im_wq["sessionToken"]
+
+    # 25a. Consumer MUST get 403 on Channel Connectors (C14/C07 RBAC)
+    st_im403, _ = req("GET", "/api/v1/channel-connectors", token=tok_wq25)
+    assert st_im403 == 403, f"Consumer must get 403 on /channel-connectors, got {st_im403}"
+
+    # 25b. Verify all 7 built-in IM connectors + Nacos/SIEM ecosystem cards start clean (no fake pre-filled credentials!)
+    st_imc, r_imc = req("GET", "/api/v1/channel-connectors?includeEcosystem=true", token=tok_adm25)
+    assert st_imc == 200 and r_imc.get("summary", {}).get("total", 0) >= 7
+    assert len(r_imc.get("ecosystem", [])) >= 2, "Expected Nacos & SIEM ecosystem cards"
+    platforms = {x["platform"] for x in r_imc.get("items", [])}
+    for req_p in ["SLACK", "MS_TEAMS", "GOOGLE_CHAT", "FEISHU", "WECOM", "DINGTALK", "GENERIC_WEBHOOK"]:
+        assert req_p in platforms, f"Missing IM platform {req_p} in channel connectors"
+
+    # 25b1. Real connectivity test on empty/unconfigured Feishu MUST FAIL (zero silent fake-pass!)
+    st_empty, r_empty = req("POST", "/api/v1/channel-connectors/test-draft", {
+        "platform": "FEISHU", "authMode": "ENTERPRISE_APP", "appId": "", "appSecret": "", "dryRun": False
+    }, token=tok_adm25)
+    assert st_empty == 200 and r_empty.get("ok") is False, f"Empty creds must fail real test, got {r_empty}"
+
+    # 25b2. Install -> Configure App ID/App Secret (encrypted, never leaked) -> Dry-Run Schema Verify -> Uninstall on DingTalk
+    st_inst, r_inst = req("POST", "/api/v1/channel-connectors/im_dingtalk_01/install", {}, token=tok_adm25)
+    assert st_inst == 200 and r_inst.get("channel", {}).get("installed") is True
+    st_cfg, r_cfg = req("PUT", "/api/v1/channel-connectors/im_dingtalk_01", {
+        "platform": "DINGTALK", "name": "钉钉", "installed": True, "enabled": True,
+        "authMode": "ENTERPRISE_APP", "appId": "ding_e2e_001", "appSecret": "e2e-ding-secret-7Z8p",
+        "deliveryMode": "DM_AND_GROUP", "targetChatId": "cid_e2e_sec"
+    }, token=tok_adm25)
+    assert st_cfg == 200 and r_cfg.get("channel", {}).get("hasAppSecret") is True
+    assert "e2e-ding-secret-7Z8p" not in json.dumps(r_cfg), "App Secret plaintext MUST NOT leak in response!"
+    st_dt_t, r_dt_t = req("POST", "/api/v1/channel-connectors/im_dingtalk_01/test", {"dryRun": True}, token=tok_adm25)
+    assert st_dt_t == 200 and r_dt_t.get("ok") is True and "actionCard" in r_dt_t.get("log", {}).get("payloadPreviewJson", "")
+    st_un, r_un = req("POST", "/api/v1/channel-connectors/im_dingtalk_01/uninstall", {}, token=tok_adm25)
+    assert st_un == 200 and r_un.get("channel", {}).get("installed") is False and r_un.get("channel", {}).get("enabled") is False
+
+    # 25b3. Create & Delete Custom Channel Connector (+ 新增渠道连接器) + Protect Built-in from Deletion
+    st_del_bi, _ = req("DELETE", "/api/v1/channel-connectors/im_feishu_01", token=tok_adm25)
+    assert st_del_bi == 400, f"Built-in connector must not be deletable, got {st_del_bi}"
+    st_newc, r_newc = req("POST", "/api/v1/channel-connectors", {
+        "platform": "CUSTOM", "name": "内部 OA 审批通知", "description": "E2E 自定义渠道",
+        "authMode": "BEARER_TOKEN", "webhookUrl": "https://oa.corp.example.com/api/notify",
+        "appSecret": "oa-secret-token-9988", "enabled": True
+    }, token=tok_adm25)
+    assert st_newc == 200 and r_newc.get("channel", {}).get("builtin") is False
+    custom_id = r_newc["channel"]["id"]
+    assert "oa-secret-token-9988" not in json.dumps(r_newc)
+    st_delc, r_delc = req("DELETE", f"/api/v1/channel-connectors/{custom_id}", token=tok_adm25)
+    assert st_delc == 200 and r_delc.get("deleted") is True
+
+    # 25c. SSRF guard MUST block cloud metadata URL on Webhook / Custom mode save
+    st_ssrf25, r_ssrf25 = req("PUT", "/api/v1/channel-connectors/im_webhook_01", {
+        "platform": "GENERIC_WEBHOOK", "name": "Webhook", "authMode": "WEBHOOK",
+        "webhookUrl": "http://169.254.169.254/latest/meta-data", "enabled": True
+    }, token=tok_adm25)
+    assert st_ssrf25 == 400 and r_ssrf25.get("error") == "SSRF_EGRESS_BLOCKED", f"Expected SSRF block, got {st_ssrf25}: {r_ssrf25}"
+
+    # 25d. Dry-run Slack Block Kit & Feishu Card payload preview via test-draft
+    st_tslk, r_tslk = req("POST", "/api/v1/channel-connectors/test-draft", {
+        "platform": "SLACK", "authMode": "ENTERPRISE_APP", "appSecret": "xoxb-e2e-preview",
+        "targetChatId": "#ai-approvals", "dryRun": True
+    }, token=tok_adm25)
+    assert st_tslk == 200 and r_tslk.get("ok") is True and "blocks" in r_tslk.get("log", {}).get("payloadPreviewJson", "")
+    st_tfsh, r_tfsh = req("POST", "/api/v1/channel-connectors/test-draft", {
+        "platform": "FEISHU", "authMode": "ENTERPRISE_APP", "appId": "cli_e2e_preview",
+        "appSecret": "sec_e2e_preview", "dryRun": True
+    }, token=tok_adm25)
+    assert st_tfsh == 200 and r_tfsh.get("ok") is True and "interactive" in r_tfsh.get("log", {}).get("payloadPreviewJson", "")
+
+    # 25e. Personal IM preference GET/PUT in Portal Process Center
+    st_pget, r_pget = req("GET", "/api/v1/portal/process-center/im-pref", token=tok_adm25)
+    assert st_pget == 200 and "/m/approve" in r_pget.get("pref", {}).get("h5TodoUrl", "")
+    st_pput, r_pput = req("PUT", "/api/v1/portal/process-center/im-pref", {"enabled": True, "mentionIdentity": "admin@corp.internal"}, token=tok_adm25)
+    assert st_pput == 200 and r_pput.get("pref", {}).get("mentionIdentity") == "admin@corp.internal"
+
+    # 25f. Mobile H5 order detail endpoint returns bpmnSteps, canApprove & SoD redline check
+    st_h5, r_h5 = req("GET", "/api/v1/portal/process-center/order/MAU20261204015", token=tok_adm25)
+    assert st_h5 == 200 and isinstance(r_h5.get("order", {}).get("bpmnSteps"), list) and len(r_h5["order"]["bpmnSteps"]) >= 2
+
+    # 25g. Verify BPMN STANDARD_XML carries mcp:imNotifyChannels extension attributes
+    st_wf25, r_wf25 = req("GET", "/api/v1/workflows/WF_GLOBAL_001", token=tok_adm25)
+    assert st_wf25 == 200 and "imNotifyChannels" in r_wf25.get("workflow", {}).get("bpmnXml", "")
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm25)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_wq25)
+    print("PASS: v4.9 Channel Connectors (Install/App ID+Secret/Webhook), BPMN Node Hook & Mobile H5 Quick Approval verified")
+
+    print("\n=== ALL 25 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

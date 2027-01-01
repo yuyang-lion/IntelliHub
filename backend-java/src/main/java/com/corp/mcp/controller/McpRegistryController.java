@@ -22,7 +22,7 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * Official MCP Registry Spec-Compatible Read-Only Discovery API (v4.8.0).
+ * Official MCP Registry Spec-Compatible Read-Only Discovery API (v4.9.0).
  * - Exposes ONLY PUBLISHED && LISTED MCPs (excluding runtime circuit-broken services)
  *   and PUBLISHED Virtual Aggregated MCP Role Bundles (vMCP).
  * - Strictly sanitized public metadata: NEVER leaks internal orgName, employee names (checks),
@@ -110,7 +110,7 @@ public class McpRegistryController {
         if (to < total) metadata.put("next_cursor", String.valueOf(to));
         metadata.put("registry_spec", "mcp-registry/v0.1");
         metadata.put("platform", "IntelliHub");
-        metadata.put("version", "4.8.0");
+        metadata.put("version", "4.9.0");
         metadata.put("auth_required", isAuthRequired());
 
         Map<String, Object> out = new LinkedHashMap<>();

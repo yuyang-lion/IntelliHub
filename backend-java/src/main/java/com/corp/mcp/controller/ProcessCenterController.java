@@ -33,6 +33,8 @@ public class ProcessCenterController {
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
     private final NotificationService notificationService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.corp.mcp.service.ImWebhookService imWebhookService;
 
     public ProcessCenterController(McpOrderMapper orderMapper,
                                    McpServiceMapper mcpMapper,
@@ -876,6 +878,67 @@ public class ProcessCenterController {
     public Map<String, Object> deleteDelegation(@PathVariable String id) {
         delegationMapper.deleteById(id);
         return Map.of("message", "已删除委托规则");
+    }
+
+    @GetMapping("/process-center/order/{orderNo}")
+    public ResponseEntity<?> getOrderDetail(@PathVariable String orderNo) {
+        McpOrder o = orderMapper.selectById(orderNo);
+        if (o == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "审批工单不存在: " + orderNo));
+        }
+        String uid = currentUserId();
+        String uname = currentUserName();
+        Map<String, Object> enriched = new LinkedHashMap<>(enrichOrder(o, uid, null, null));
+        boolean selfApplicant = isInitiatedByMe(o, uid, uname);
+        boolean assigned = isAssignedToMe(o, uid);
+        boolean isPending = "PENDING".equals(o.getStatus())
+                && !"WITHDRAWN".equals(effectiveFlowStatus(o))
+                && !"VOIDED".equals(effectiveFlowStatus(o));
+        boolean canApprove = isPending && !selfApplicant && assigned;
+
+        enriched.put("currentUserId", uid);
+        enriched.put("currentUserName", uname);
+        enriched.put("isSelfApplicant", selfApplicant);
+        enriched.put("isAssignedToMe", assigned);
+        enriched.put("canApprove", canApprove);
+        if (isPending && selfApplicant) {
+            enriched.put("sodBlockedReason", "触发 SOD-001 职责分离红线：禁止申请人自批本人发起的工单");
+        } else if (isPending && !assigned) {
+            enriched.put("sodBlockedReason", "当前账号不在该 BPMN 节点的审批角色/候选人范围内");
+        } else {
+            enriched.put("sodBlockedReason", "");
+        }
+
+        // Build clean ordered BPMN UserTask steps for Mobile H5 Stepper
+        List<Map<String, Object>> steps = new ArrayList<>();
+        String xml = String.valueOf(enriched.getOrDefault("bpmnXmlSnapshot", ""));
+        BpmnWorkflowEngine.BpmnGraph graph = workflowEngine.parseXml(xml);
+        @SuppressWarnings("unchecked")
+        List<String> doneIds = (List<String>) enriched.getOrDefault("completedNodeIds", List.of());
+        @SuppressWarnings("unchecked")
+        List<String> curIds = (List<String>) enriched.getOrDefault("currentNodeIds", List.of());
+        @SuppressWarnings("unchecked")
+        List<String> rejIds = (List<String>) enriched.getOrDefault("rejectedNodeIds", List.of());
+        for (BpmnWorkflowEngine.BpmnNode n : graph.nodes.values()) {
+            if ("UserTask".equals(n.type) || "EndEvent".equals(n.type)) {
+                String st = rejIds.contains(n.id) ? "REJECTED"
+                        : curIds.contains(n.id) ? "CURRENT"
+                        : doneIds.contains(n.id) ? "DONE" : "PENDING";
+                steps.add(Map.of(
+                        "id", n.id,
+                        "name", n.name != null ? n.name : n.id,
+                        "type", n.type,
+                        "status", st
+                ));
+            }
+        }
+        enriched.put("bpmnSteps", steps);
+        if (imWebhookService != null) {
+            enriched.put("imNotifyLogs", imWebhookService.listLogs(null, orderNo, 10));
+        } else {
+            enriched.put("imNotifyLogs", List.of());
+        }
+        return ResponseEntity.ok(Map.of("order", enriched));
     }
 
     @GetMapping("/users/{userId}/card")

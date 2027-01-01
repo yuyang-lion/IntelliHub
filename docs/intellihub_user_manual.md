@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v4.8.0）
+# 智枢 IntelliHub 产品使用手册（v4.9.0）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP、AI Skill 与 CLI 统一管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -144,9 +144,13 @@
   - 在 **「SIEM 实时外推」** Tab 中可配置 `WEBHOOK_JSON`、`SPLUNK_HEC`、`OTLP_HTTP`、`SYSLOG_HTTP` 4 种推送端点（鉴权 Token AES-256 加密存储、目标地址强制经 `OutboundUrlGuard` SSRF 校验并支持一键测试诊断）；
   - 在 **「全链路 Trace 瀑布流」** Tab（或从 MCP 日志点击 `Trace ID` 一键穿透）可查看毫秒级甘特瀑布流、网关纯治理开销占比、自动标记的上游耗时瓶颈、脱敏入参/出参摘要与直达关联资产整改，并可一键切换 **「性能与安全风险画像」** 查看慢调用 P95/P99 Top 榜与高频 PII/SSRF/熔断风险服务分布。
 
-### 3.4 审批流程治理与 BPMN 2.0 设计器
-1. 进入 **「审批流程设计器」**，按「分类红线 > 机构特例 > 平台全局」两层极简模型管理 MCP 发布、MCP 授权、Skill 上架与网络开通审批流，并可使用顶部 **路由命中测试器** 实时模拟命中结果。
-2. 点击 **「设计画布」** 打开 `bpmn-js` 可视化编辑器，拖拽配置审批节点、条件网关与自动动作后保存发布即刻生效。
+### 3.4 审批流程治理、BPMN 2.0 设计器与渠道连接器（v4.9 新增）
+1. 进入 **「审批流程设计器」**，按「分类红线 > 机构特例 > 平台全局」两层极简模型管理 MCP 发布、MCP 授权、Skill 上架、CLI 发布与网络开通审批流，并可使用顶部 **路由命中测试器** 实时模拟命中结果。
+2. 进入左侧独立一级菜单 **「渠道连接器」**（极简卡片网格 + 480px 右侧白底单列抽屉）：
+   - **按需安装与多模式配置**：内置飞书 / Lark、Slack、钉钉、企业微信、Microsoft Teams、Google Chat、Webhook 7 大渠道（默认未安装、零占位凭据），同步呈现 Nacos / SIEM 生态入口；支持 **企业应用（`App ID + App Secret` / `Bot Token` / `CorpID + AgentId`）** 与 **群机器人 Webhook** 双模式切换，所有密钥经 AES-256-GCM 密文托管；
+   - **新增多实例与自定义渠道**：点击右上角 **「+ 新增渠道连接器」** 可按现有平台模板创建多实例（如不同业务群/机器人），或自由接入企业自研 OA / 内部消息系统（支持 `App ID + Secret` / `Bearer Token` / `HMAC-SHA256 Webhook`）；
+   - **100% 真实连通性校验**：点击「测试连接」无副作用直接向目标开放平台或自定义端点发起真实校验（全程经 `OutboundUrlGuard` 防 SSRF 守护），空凭据或无效凭据即时返回真实错误。
+3. 点击 **「设计画布」** 打开 `bpmn-js` 可视化编辑器，选中任意人工审批节点即可在右侧 **「通知连接器」** 下拉框中勾选已启用的连接器实例；节点触发时自动推送原生审批卡片并附带 **6 语种移动审批 H5（`/m/approve/:orderNo`）** 链接（含 BPMN 步进条、4 步探测结果、`CLI_HITL` 60s 倒计时与 `SOD-001` 防自审锁定）。
 
 ### 3.5 Skill 连接器管理、模型管理、接入客户端与 CLI 工具管理
 - **Skill 连接器管理**：维护 `SKILL.md` 资产包、接入 BPMN 发布审批、SemVer 多版本迭代与真实安装/收藏统计。
@@ -195,7 +199,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.8.0.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.9.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -218,10 +222,10 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端全量 JUnit 5 单元测试（93 项：含 v4.8 全链路 Trace 瀑布流脱敏/瓶颈/画像/dataScope、v4.7 Nacos 双向同步 SSRF/AES-256/反向安全门禁、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
+  # 运行后端全量 JUnit 5 单元测试（99 项：含 v4.9 渠道连接器多模式加密/真实校验/自定义渠道增删/BPMN 挂钩、v4.8 全链路 Trace 瀑布流脱敏/瓶颈/画像/dataScope、v4.7 Nacos 双向同步、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行全栈端到端自动化回归（24 套件：含 v4.8 全链路 Trace 瀑布流与性能/安全风险画像、v4.7 Nacos 双向同步、v4.6 SIEM 外推/三维健康度/标准 /v1/servers Registry API、v4.5 运行时契约熔断/能力包局部隔离/响应脱敏、vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）
+  # 运行全栈端到端自动化回归（25 套件：含 v4.9 渠道连接器安装/自定义增删/真实空凭据拦截/SSRF/BPMN 挂钩/移动 H5 审批、v4.8 全链路 Trace 瀑布流与风险画像、v4.7 Nacos 双向同步、v4.6 SIEM 外推/三维健康度/标准 /v1/servers Registry API、v4.5 运行时契约熔断/能力包局部隔离/响应脱敏、vMCP、C10、L01/C11 CLI 真实沙箱等，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

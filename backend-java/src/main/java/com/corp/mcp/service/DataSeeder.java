@@ -84,6 +84,12 @@ public class DataSeeder implements CommandLineRunner {
     private TraceSpanMapper traceSpanMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImWebhookChannelMapper imWebhookChannelMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImNotifyLogMapper imNotifyLogMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetVersionMapper assetVersionMapper;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -185,6 +191,7 @@ public class DataSeeder implements CommandLineRunner {
         ensureSiemExportSchemaAndSeed();
         ensureNacosSyncSchemaAndSeed();
         ensureTraceSpanSchemaAndSeed();
+        ensureImWebhookSchemaAndSeed();
         if (skillInstallMapper.selectCount(null) == 0) seedSkillInstalls();
         if (skillStarMapper.selectCount(null) == 0) seedSkillStars();
         if (ccRecordMapper.selectCount(null) == 0) seedCcRecords();
@@ -1208,6 +1215,7 @@ public class DataSeeder implements CommandLineRunner {
             boolean wasC11Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C11") == null);
             boolean wasC12Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C12") == null);
             boolean wasC13Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C13") == null);
+            boolean wasC14Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C14") == null);
             insertPermissionMenuIfMissing("C12", "岗位能力包 (vMCP)", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c12", "🎁", "#a78bfa", 215, "将多个 MCP / API 代理 / CLI 封装的精选工具按岗位打包为单一入口，支持工具裁剪与动态工具发现");
             insertPermissionMenuIfMissing("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", "🤖", "#a78bfa", 240, "配置大模型供应商、API Key 与实验场可用模型");
             insertPermissionMenuIfMissing("C10", "接入客户端管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c10", "💻", "#a78bfa", 250, "管理 Skill 与 MCP 支持的目标客户端、安装路径与 CLI 模板");
@@ -1215,6 +1223,7 @@ public class DataSeeder implements CommandLineRunner {
 
             // 4. 审批与流程编排 (WORKFLOW)
             insertPermissionMenuIfMissing("C07", "审批流程设计器", "WORKFLOW", "审批与流程编排", "CONSOLE", "/console/c07", "🔄", "#fbbf24", 310, "可视化编排发布、变更、网络开通等 BPMN 2.0 审批流");
+            insertPermissionMenuIfMissing("C14", "渠道连接器", "WORKFLOW", "审批与流程编排", "CONSOLE", "/console/c14", "🧩", "#fbbf24", 320, "按需安装并配置飞书、Slack、钉钉、企微、Teams 等渠道连接器（支持企业应用 App ID/Secret 与 Webhook 双模式）");
 
             // 5. 安全、网络与可观测 (SECOPS)
             insertPermissionMenuIfMissing("I04", "登录与安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/i04", "🔐", "#34d399", 405, "管理员工登录方式与单点登录（SSO）、账号与网关安全策略及在线会话");
@@ -1225,11 +1234,11 @@ public class DataSeeder implements CommandLineRunner {
             // One-time migration of existing iam_role.permissions_json when upgrading from legacy hardcoded menu tree
             if (wasEmpty) {
                 java.util.Map<String, String> upgradedBuiltins = java.util.Map.of(
-                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C05\",\"C13\",\"C06\"]",
-                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C11\",\"C12\",\"C07\",\"C05\",\"C13\",\"C06\"]",
-                        "ORG_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C06\"]",
+                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\"]",
+                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C11\",\"C12\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\"]",
+                        "ORG_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C14\",\"C06\"]",
                         "PROVIDER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\",\"C11\",\"C12\"]",
-                        "OPS_VERIFIER", "[\"P01\",\"L01\",\"P06\",\"C08\",\"C11\",\"C07\",\"C05\",\"C13\",\"C06\"]",
+                        "OPS_VERIFIER", "[\"P01\",\"L01\",\"P06\",\"C08\",\"C11\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\"]",
                         "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C12\",\"C13\",\"C06\"]"
                 );
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
@@ -1251,7 +1260,7 @@ public class DataSeeder implements CommandLineRunner {
                         } catch (Exception ignored) {}
                     }
                 }
-            } else if (wasC10Missing || wasC11Missing || wasC12Missing || wasC13Missing) {
+            } else if (wasC10Missing || wasC11Missing || wasC12Missing || wasC13Missing || wasC14Missing) {
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
                 if (wasC10Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN")) {
@@ -1272,6 +1281,11 @@ public class DataSeeder implements CommandLineRunner {
                 if (wasC13Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER", "SECURITY_AUDITOR")) {
                         addPermToRole(om, roleCode, "C13");
+                    }
+                }
+                if (wasC14Missing) {
+                    for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER")) {
+                        addPermToRole(om, roleCode, "C14");
                     }
                 }
             }
@@ -2702,5 +2716,237 @@ public class DataSeeder implements CommandLineRunner {
         s.setErrorMessage(errMsg);
         s.setCreatedAt(createdAt);
         traceSpanMapper.insert(s);
+    }
+
+    private void ensureImWebhookSchemaAndSeed() {
+        String ddl1 = """
+                CREATE TABLE IF NOT EXISTS `im_webhook_channel` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `platform` VARCHAR(32) NOT NULL DEFAULT 'FEISHU',
+                  `category` VARCHAR(24) NOT NULL DEFAULT 'IM',
+                  `region` VARCHAR(24) NOT NULL DEFAULT 'DOMESTIC',
+                  `name` VARCHAR(128) NOT NULL DEFAULT '',
+                  `description` VARCHAR(300) DEFAULT '',
+                  `builtin` TINYINT(1) NOT NULL DEFAULT 1,
+                  `installed` TINYINT(1) NOT NULL DEFAULT 0,
+                  `auth_mode` VARCHAR(24) NOT NULL DEFAULT 'ENTERPRISE_APP',
+                  `app_id` VARCHAR(160) DEFAULT '',
+                  `app_secret_enc` TEXT,
+                  `app_secret_mask` VARCHAR(64) DEFAULT '',
+                  `delivery_mode` VARCHAR(32) NOT NULL DEFAULT 'DM_AND_GROUP',
+                  `target_chat_id` VARCHAR(160) DEFAULT '',
+                  `extra_config_json` TEXT,
+                  `webhook_url` VARCHAR(512) NOT NULL DEFAULT '',
+                  `signing_secret_enc` TEXT,
+                  `card_locale` VARCHAR(16) NOT NULL DEFAULT 'AUTO',
+                  `h5_base_url` VARCHAR(320) DEFAULT '',
+                  `enabled` TINYINT(1) NOT NULL DEFAULT 0,
+                  `sent_count` INT NOT NULL DEFAULT 0,
+                  `last_status` VARCHAR(32) NOT NULL DEFAULT 'IDLE',
+                  `last_latency_ms` INT NOT NULL DEFAULT 0,
+                  `last_error` VARCHAR(400) DEFAULT '',
+                  `last_tested_at` VARCHAR(32) DEFAULT '',
+                  `updated_by` VARCHAR(80) DEFAULT '',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_im_ch_platform` (`platform`, `installed`, `enabled`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        String ddl2 = """
+                CREATE TABLE IF NOT EXISTS `im_notify_log` (
+                  `id` VARCHAR(64) NOT NULL,
+                  `channel_id` VARCHAR(64) NOT NULL,
+                  `platform` VARCHAR(32) NOT NULL,
+                  `channel_name` VARCHAR(128) DEFAULT '',
+                  `order_no` VARCHAR(64) NOT NULL DEFAULT '',
+                  `order_type` VARCHAR(40) NOT NULL DEFAULT '',
+                  `node_id` VARCHAR(64) DEFAULT '',
+                  `node_name` VARCHAR(128) DEFAULT '',
+                  `title` VARCHAR(255) DEFAULT '',
+                  `target_url` VARCHAR(512) DEFAULT '',
+                  `payload_preview_json` LONGTEXT,
+                  `delivery_status` VARCHAR(32) NOT NULL DEFAULT 'SIMULATED',
+                  `latency_ms` INT NOT NULL DEFAULT 0,
+                  `error_message` VARCHAR(400) DEFAULT '',
+                  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+                  PRIMARY KEY (`id`),
+                  INDEX `idx_im_log_order` (`order_no`, `created_at`),
+                  INDEX `idx_im_log_ch` (`channel_id`, `created_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        String ddl3 = """
+                CREATE TABLE IF NOT EXISTS `im_user_pref` (
+                  `user_id` VARCHAR(64) NOT NULL,
+                  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                  `mention_identity` VARCHAR(160) DEFAULT '',
+                  `preferred_locale` VARCHAR(16) NOT NULL DEFAULT 'AUTO',
+                  `updated_at` VARCHAR(32) DEFAULT '',
+                  PRIMARY KEY (`user_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """;
+        try { jdbcTemplate.execute(ddl1); } catch (Exception ignored) {}
+        try { jdbcTemplate.execute(ddl2); } catch (Exception ignored) {}
+        try { jdbcTemplate.execute(ddl3); } catch (Exception ignored) {}
+
+        // Idempotent schema evolution for existing databases upgrading to Channel Connector model
+        String[] alterCols = {
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `category` VARCHAR(24) NOT NULL DEFAULT 'IM'",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `description` VARCHAR(300) DEFAULT ''",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `builtin` TINYINT(1) NOT NULL DEFAULT 1",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `installed` TINYINT(1) NOT NULL DEFAULT 0",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `auth_mode` VARCHAR(24) NOT NULL DEFAULT 'ENTERPRISE_APP'",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `app_id` VARCHAR(160) DEFAULT ''",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `app_secret_enc` TEXT",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `app_secret_mask` VARCHAR(64) DEFAULT ''",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `delivery_mode` VARCHAR(32) NOT NULL DEFAULT 'DM_AND_GROUP'",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `target_chat_id` VARCHAR(160) DEFAULT ''",
+                "ALTER TABLE `im_webhook_channel` ADD COLUMN `extra_config_json` TEXT"
+        };
+        for (String sql : alterCols) {
+            try { jdbcTemplate.execute(sql); } catch (Exception ignored) {}
+        }
+
+        // Backfill default BPMN XML imNotifyChannels on WF_GLOBAL_001 & WF_GLOBAL_CLI_PUBLISH if missing
+        try {
+            WfProcessDef std = wfDefMapper.selectById("WF_GLOBAL_001");
+            if (std != null && std.getBpmnXml() != null && !std.getBpmnXml().contains("imNotifyChannels")) {
+                std.setBpmnXml(BpmnTemplates.STANDARD_XML);
+                wfDefMapper.updateById(std);
+            }
+            WfProcessDef cliWf = wfDefMapper.selectById("WF_GLOBAL_CLI_PUBLISH");
+            if (cliWf != null && cliWf.getBpmnXml() != null && !cliWf.getBpmnXml().contains("imNotifyChannels")) {
+                cliWf.setBpmnXml(BpmnTemplates.CLI_PUBLISH_XML);
+                wfDefMapper.updateById(cliWf);
+            }
+        } catch (Exception ignored) {}
+
+        if (imWebhookChannelMapper == null) return;
+        String now = "2027-01-01 12:30:00";
+
+        if (imWebhookChannelMapper.selectCount(null) > 0) {
+            // Strip any previously seeded fake/placeholder demo credentials so connectors require real user setup
+            try {
+                for (ImWebhookChannel item : imWebhookChannelMapper.selectList(null)) {
+                    boolean isFakeDemo = "cli_a7f9c4e21b80001d".equals(item.getAppId())
+                            || "A07INTELLIHUB".equals(item.getAppId())
+                            || (item.getWebhookUrl() != null && item.getWebhookUrl().contains(".example.com/demo-hook/"));
+                    if (isFakeDemo) {
+                        item.setInstalled(false);
+                        item.setEnabled(false);
+                        item.setAppId("");
+                        item.setAppSecretEnc("");
+                        item.setAppSecretMask("");
+                        item.setTargetChatId("");
+                        item.setWebhookUrl("");
+                        item.setSigningSecretEnc("");
+                        item.setSentCount(0);
+                        item.setLastStatus("IDLE");
+                        item.setLastLatencyMs(0);
+                        item.setLastError("");
+                        item.setLastTestedAt("");
+                        item.setBuiltin(true);
+                        imWebhookChannelMapper.updateById(item);
+                    }
+                }
+            } catch (Exception ignored) {}
+            return;
+        }
+
+        // All 7 built-in channel connectors start clean (uninstalled, zero placeholder credentials)
+        seedImChannel("im_feishu_01", "FEISHU", "DOMESTIC", "飞书", "推送审批卡片与飞书应用消息", true, false, "ENTERPRISE_APP",
+                "", "", "", "DM_AND_GROUP", "", "{\"feishuRegion\":\"CN\"}", "", "", "zh-CN", false, 0, "IDLE", 0, now);
+        seedImChannel("im_slack_01", "SLACK", "GLOBAL", "Slack", "推送审批通知至指定频道或成员", true, false, "ENTERPRISE_APP",
+                "", "", "", "DM_AND_GROUP", "", "{}", "", "", "en-US", false, 0, "IDLE", 0, now);
+        seedImChannel("im_dingtalk_01", "DINGTALK", "DOMESTIC", "钉钉", "推送审批通知至钉钉应用或群聊", true, false, "ENTERPRISE_APP",
+                "", "", "", "DM_AND_GROUP", "", "{}", "", "", "zh-CN", false, 0, "IDLE", 0, now);
+        seedImChannel("im_wecom_01", "WECOM", "DOMESTIC", "企业微信", "通过企微自建应用推送审批消息", true, false, "ENTERPRISE_APP",
+                "", "", "", "DM_AND_GROUP", "", "{\"agentId\":\"\"}", "", "", "zh-CN", false, 0, "IDLE", 0, now);
+        seedImChannel("im_teams_01", "MS_TEAMS", "GLOBAL", "Microsoft Teams", "推送 Adaptive Card 审批卡片", true, false, "ENTERPRISE_APP",
+                "", "", "", "GROUP_ONLY", "", "{\"tenantId\":\"\"}", "", "", "en-US", false, 0, "IDLE", 0, now);
+        seedImChannel("im_gchat_01", "GOOGLE_CHAT", "GLOBAL", "Google Chat", "推送 Workspace 审批消息卡片", true, false, "ENTERPRISE_APP",
+                "", "", "", "GROUP_ONLY", "", "{}", "", "", "en-US", false, 0, "IDLE", 0, now);
+        seedImChannel("im_webhook_01", "GENERIC_WEBHOOK", "GENERIC", "Webhook", "对接企业自研 OA 或内部消息系统", true, false, "WEBHOOK",
+                "", "", "", "GROUP_ONLY", "", "{}", "", "", "AUTO", false, 0, "IDLE", 0, now);
+
+        if (imNotifyLogMapper != null && imNotifyLogMapper.selectCount(null) == 0) {
+            seedImLog("imlog_demo_01", "im_slack_01", "SLACK", "#ai-security-approvals (Slack)",
+                    "MAU20261204015", "SUBSCRIBE", "Task_TechReview", "技术安全复核",
+                    "正式授权审批 · 合同合规审查 MCP → 法务合规智能体应用",
+                    "http://127.0.0.1:8080/m/approve/MAU20261204015",
+                    "{\"blocks\":[{\"type\":\"header\",\"text\":{\"type\":\"plain_text\",\"text\":\"[IntelliHub Approval] Order MAU20261204015\"}}]}",
+                    "SIMULATED", 42, "2027-01-01 12:38:10");
+            seedImLog("imlog_demo_02", "im_feishu_01", "FEISHU", "集团 AI 审批通知群（飞书 / Lark）",
+                    "MAU20261204015", "SUBSCRIBE", "Task_TechReview", "技术安全复核",
+                    "正式授权审批 · 合同合规审查 MCP → 法务合规智能体应用",
+                    "http://127.0.0.1:8080/m/approve/MAU20261204015",
+                    "{\"msg_type\":\"interactive\",\"card\":{\"header\":{\"template\":\"blue\",\"title\":{\"tag\":\"plain_text\",\"content\":\"【智枢审批】正式授权审批\"}}}}",
+                    "SIMULATED", 18, "2027-01-01 12:38:11");
+            seedImLog("imlog_demo_03", "im_wecom_01", "WECOM", "安全运维高危告警群（企业微信）",
+                    "MAU20261204015", "SUBSCRIBE", "Task_OrgReview", "机构管理员初审",
+                    "正式授权审批 · 合同合规审查 MCP → 法务合规智能体应用",
+                    "http://127.0.0.1:8080/m/approve/MAU20261204015",
+                    "{\"msgtype\":\"markdown\",\"markdown\":{\"content\":\"### 【智枢审批】正式授权审批\"}}",
+                    "SIMULATED", 24, "2027-01-01 12:35:04");
+        }
+    }
+
+    private void seedImChannel(String id, String platform, String region, String name, String description,
+                               boolean builtin, boolean installed, String authMode, String appId,
+                               String appSecretEnc, String appSecretMask, String deliveryMode,
+                               String targetChatId, String extraConfigJson,
+                               String url, String secretEnc, String locale, boolean enabled,
+                               int sentCount, String lastStatus, int latency, String now) {
+        ImWebhookChannel c = new ImWebhookChannel();
+        c.setId(id);
+        c.setPlatform(platform);
+        c.setCategory("IM");
+        c.setRegion(region);
+        c.setName(name);
+        c.setDescription(description);
+        c.setBuiltin(builtin);
+        c.setInstalled(installed);
+        c.setAuthMode(authMode);
+        c.setAppId(appId);
+        c.setAppSecretEnc(appSecretEnc);
+        c.setAppSecretMask(appSecretMask);
+        c.setDeliveryMode(deliveryMode);
+        c.setTargetChatId(targetChatId);
+        c.setExtraConfigJson(extraConfigJson);
+        c.setWebhookUrl(url);
+        c.setSigningSecretEnc(secretEnc);
+        c.setCardLocale(locale);
+        c.setH5BaseUrl("");
+        c.setEnabled(enabled);
+        c.setSentCount(sentCount);
+        c.setLastStatus(lastStatus);
+        c.setLastLatencyMs(latency);
+        c.setLastError("");
+        c.setLastTestedAt(enabled ? now : "");
+        c.setUpdatedBy("系统内置");
+        c.setUpdatedAt(now);
+        imWebhookChannelMapper.insert(c);
+    }
+
+    private void seedImLog(String id, String chId, String platform, String chName,
+                           String orderNo, String orderType, String nodeId, String nodeName,
+                           String title, String targetUrl, String payload,
+                           String status, int latency, String createdAt) {
+        ImNotifyLog l = new ImNotifyLog();
+        l.setId(id);
+        l.setChannelId(chId);
+        l.setPlatform(platform);
+        l.setChannelName(chName);
+        l.setOrderNo(orderNo);
+        l.setOrderType(orderType);
+        l.setNodeId(nodeId);
+        l.setNodeName(nodeName);
+        l.setTitle(title);
+        l.setTargetUrl(targetUrl);
+        l.setPayloadPreviewJson(payload);
+        l.setDeliveryStatus(status);
+        l.setLatencyMs(latency);
+        l.setErrorMessage("");
+        l.setCreatedAt(createdAt);
+        imNotifyLogMapper.insert(l);
     }
 }

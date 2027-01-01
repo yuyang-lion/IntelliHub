@@ -54,6 +54,7 @@
 - **组织架构与动态 RBAC / SoD**：支持多级组织架构、账号生命周期（激活/离职实时踢出 JWT）与数据库驱动的动态权限菜单（`iam_permission_menu`），全栈打通角色数据范围（`dataScope`）隔离；内置双栏组织树形批量选人器与动态职责分离（SoD）规则校验。
 - **企业单点登录（OIDC PKCE）与会话安全**：完整实现 OIDC Authorization Code + PKCE (S256) + JWKS RS256 验签、属性映射与首次登录自动开户；支持强制 SSO + 超管应急通道、PBKDF2-SHA256 密码存储、DB 级多副本失败锁定（HTTP 423）、动态会话时长、在线会话强踢及跨标签页 401 同步回收。
 - **可视化 BPMN 2.0 审批与流程中心**：内置 `bpmn-js` 流程设计器与「分类红线 > 机构特例 > 平台全局」两层路由引擎，统一承载 MCP / Skill / CLI / vMCP 发布、版本升级、授权订阅、高危 HITL 与网络开通审批；流程中心支持转办、加签、抄送、委派、4 步网关连通性探测与站内通知。
+- **渠道连接器与多语种移动审批 H5**：内置极简「渠道连接器」管理中心，按需安装并配置飞书 / Lark、Slack、钉钉、企业微信、Microsoft Teams、Google Chat、Webhook 及自定义企业渠道（支持多实例新建、企业应用 `App ID / App Secret` 与 Webhook 双模式 AES-256 加密托管及真实连通性校验）；BPMN 节点按需挂载已启用连接器，自动推送原生审批卡片并附带 6 语种移动审批 H5（`/m/approve/:orderNo`，内置 `SOD-001` 防自审与 `CLI_HITL` 60s 倒计时）。
 
 ### 5. 全链路可观测、资产健康度与 SIEM 审计
 - **6-Tab 只读防篡改审计中心**：覆盖 MCP 调用日志、CLI 执行与更新审计、管理操作（Before/After JSON Diff）、登录安全与拦截、SIEM 实时外推及全链路 Trace，敏感字段落库前自动脱敏，支持 CSV/JSON 导出。

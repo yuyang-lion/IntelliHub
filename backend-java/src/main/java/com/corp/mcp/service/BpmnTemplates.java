@@ -15,7 +15,8 @@ public final class BpmnTemplates {
               <bpmn:process id="wf_mcp_global_publish" name="平台标准 MCP 发布审批流" isExecutable="true">
                 <bpmn:startEvent id="Start_1" name="MCP 创建提交"><bpmn:outgoing>Flow_1</bpmn:outgoing></bpmn:startEvent>
                 <bpmn:userTask id="Task_OrgReview" name="机构管理员初审"
-                  mcp:assigneeType="ROLE" mcp:assigneeValue="ORG_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="ORG_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24"
+                  mcp:imNotifyChannels="SLACK,FEISHU" mcp:imCardLocale="AUTO">
                   <bpmn:incoming>Flow_1</bpmn:incoming><bpmn:outgoing>Flow_2</bpmn:outgoing>
                 </bpmn:userTask>
                 <bpmn:exclusiveGateway id="Gw_Mode" name="Remote / Local?" default="Flow_Local">
@@ -28,7 +29,8 @@ public final class BpmnTemplates {
                   <bpmn:incoming>Flow_Local</bpmn:incoming><bpmn:outgoing>Flow_4</bpmn:outgoing>
                 </bpmn:serviceTask>
                 <bpmn:userTask id="Task_TechReview" name="技术安全复核"
-                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24"
+                  mcp:imNotifyChannels="SLACK,MS_TEAMS,FEISHU,WECOM" mcp:imCardLocale="AUTO">
                   <bpmn:incoming>Flow_3</bpmn:incoming><bpmn:incoming>Flow_4</bpmn:incoming><bpmn:outgoing>Flow_5</bpmn:outgoing>
                 </bpmn:userTask>
                 <bpmn:serviceTask id="Task_Sync" name="自动同步网关上架" mcp:serviceAction="SYNC_GATEWAY">
@@ -248,7 +250,8 @@ public final class BpmnTemplates {
                   <bpmn:outgoing>Flow_CLI_1</bpmn:outgoing>
                 </bpmn:startEvent>
                 <bpmn:userTask id="Task_CliSecReview" name="供应链与护栏安全初审"
-                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24">
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="24"
+                  mcp:imNotifyChannels="SLACK,FEISHU,WECOM" mcp:imCardLocale="AUTO">
                   <bpmn:incoming>Flow_CLI_1</bpmn:incoming>
                   <bpmn:outgoing>Flow_CLI_2</bpmn:outgoing>
                 </bpmn:userTask>
@@ -326,7 +329,8 @@ public final class BpmnTemplates {
                   <bpmn:outgoing>Flow_HITL_1</bpmn:outgoing>
                 </bpmn:startEvent>
                 <bpmn:userTask id="Task_HitlConfirm" name="安全审核员人工二次确认 (HITL)"
-                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,OPS_VERIFIER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="1">
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,OPS_VERIFIER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="1"
+                  mcp:imNotifyChannels="SLACK,MS_TEAMS,FEISHU,WECOM" mcp:imUrgent="true" mcp:imCardLocale="AUTO">
                   <bpmn:incoming>Flow_HITL_1</bpmn:incoming>
                   <bpmn:outgoing>Flow_HITL_2</bpmn:outgoing>
                 </bpmn:userTask>

@@ -45,6 +45,9 @@ public class BpmnWorkflowEngine {
     private RuntimeGuardService runtimeGuardService;
     @Autowired(required = false)
     private SysAuditLogService sysAuditLogService;
+    @Autowired(required = false)
+    @Lazy
+    private ImWebhookService imWebhookService;
 
     @Autowired
     public BpmnWorkflowEngine(WfProcessDefMapper defMapper,
@@ -79,6 +82,9 @@ public class BpmnWorkflowEngine {
         public String id, type, name, defaultFlow, assigneeType, assigneeValue, approvalMode, serviceAction;
         public boolean enforceSoD = true;
         public int slaHours = 24;
+        public String imNotifyChannels = "";
+        public boolean imUrgent = false;
+        public String imCardLocale = "AUTO";
         public final List<BpmnFlow> incoming = new ArrayList<>();
         public final List<BpmnFlow> outgoing = new ArrayList<>();
     }
@@ -129,6 +135,9 @@ public class BpmnWorkflowEngine {
                     n.approvalMode = attrAny(el, "approvalMode", "SINGLE");
                     n.enforceSoD = !"false".equalsIgnoreCase(attrAny(el, "enforceSoD", "true"));
                     try { n.slaHours = Integer.parseInt(attrAny(el, "slaHours", "24")); } catch (Exception ignored) {}
+                    n.imNotifyChannels = attrAny(el, "imNotifyChannels", "");
+                    n.imUrgent = "true".equalsIgnoreCase(attrAny(el, "imUrgent", "false"));
+                    n.imCardLocale = attrAny(el, "imCardLocale", "AUTO");
                     n.serviceAction = attrAny(el, "serviceAction", "ServiceTask".equals(n.type) ? "GATEWAY_PROBE" : null);
                     graph.nodes.put(id, n);
                 } else if ("sequenceFlow".equals(local)) {
@@ -933,6 +942,7 @@ public class BpmnWorkflowEngine {
         Queue<String> queue = new LinkedList<>(startIds);
         Set<String> waiting = new LinkedHashSet<>(fromJsonList(inst.getCurrentNodeIds()));
         Set<String> completed = new LinkedHashSet<>(fromJsonList(inst.getCompletedNodeIds()));
+        List<BpmnNode> newlyActivatedUserTasks = new ArrayList<>();
 
         while (!queue.isEmpty()) {
             String id = queue.poll();
@@ -967,7 +977,11 @@ public class BpmnWorkflowEngine {
                     completed.add(id);
                     node.outgoing.forEach(f -> queue.add(f.targetRef));
                 }
-                case "UserTask" -> waiting.add(id);
+                case "UserTask" -> {
+                    if (waiting.add(id)) {
+                        newlyActivatedUserTasks.add(node);
+                    }
+                }
                 case "EndEvent" -> {
                     completed.add(id);
                     inst.setStatus("APPROVED");
@@ -997,6 +1011,15 @@ public class BpmnWorkflowEngine {
         inst.setCurrentNodeIds(toJson(new ArrayList<>(waiting)));
         inst.setCompletedNodeIds(toJson(new ArrayList<>(completed)));
         instanceMapper.updateById(inst);
+
+        if (imWebhookService != null && !newlyActivatedUserTasks.isEmpty() && order != null) {
+            for (BpmnNode ut : newlyActivatedUserTasks) {
+                try {
+                    imWebhookService.dispatchForBpmnTask(order, ut, inst.getProcessName());
+                } catch (Exception ignored) {
+                }
+            }
+        }
     }
 
     private void executeServiceTask(BpmnNode node, WfProcessInstance inst, McpOrder order, McpService mcp) {
@@ -1055,6 +1078,9 @@ public class BpmnWorkflowEngine {
             m.put("assigneeValue", n != null ? n.assigneeValue : "");
             m.put("approvalMode", n != null ? n.approvalMode : "SINGLE");
             m.put("enforceSoD", n == null || n.enforceSoD);
+            m.put("imNotifyChannels", n != null && n.imNotifyChannels != null ? n.imNotifyChannels : "");
+            m.put("imUrgent", n != null && n.imUrgent);
+            m.put("imCardLocale", n != null && n.imCardLocale != null ? n.imCardLocale : "AUTO");
             return m;
         }).toList();
 

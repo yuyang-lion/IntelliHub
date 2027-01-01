@@ -912,3 +912,68 @@ CREATE TABLE IF NOT EXISTS `trace_span` (
   INDEX `idx_trace_span_svc` (`service_code`, `status`),
   INDEX `idx_trace_span_org` (`org_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 48. 渠道连接器配置表（v4.9：支持安装生命周期 + 内置模板多实例/自定义渠道 + 企业应用 App ID/Secret 与 Webhook 双模式）
+CREATE TABLE IF NOT EXISTS `im_webhook_channel` (
+  `id` VARCHAR(64) NOT NULL,
+  `platform` VARCHAR(32) NOT NULL DEFAULT 'FEISHU',
+  `category` VARCHAR(24) NOT NULL DEFAULT 'IM',
+  `region` VARCHAR(24) NOT NULL DEFAULT 'DOMESTIC',
+  `name` VARCHAR(128) NOT NULL DEFAULT '',
+  `description` VARCHAR(300) DEFAULT '',
+  `builtin` TINYINT(1) NOT NULL DEFAULT 1,
+  `installed` TINYINT(1) NOT NULL DEFAULT 0,
+  `auth_mode` VARCHAR(24) NOT NULL DEFAULT 'ENTERPRISE_APP',
+  `app_id` VARCHAR(160) DEFAULT '',
+  `app_secret_enc` TEXT,
+  `app_secret_mask` VARCHAR(64) DEFAULT '',
+  `delivery_mode` VARCHAR(32) NOT NULL DEFAULT 'DM_AND_GROUP',
+  `target_chat_id` VARCHAR(160) DEFAULT '',
+  `extra_config_json` TEXT,
+  `webhook_url` VARCHAR(512) NOT NULL DEFAULT '',
+  `signing_secret_enc` TEXT,
+  `card_locale` VARCHAR(16) NOT NULL DEFAULT 'AUTO',
+  `h5_base_url` VARCHAR(320) DEFAULT '',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `sent_count` INT NOT NULL DEFAULT 0,
+  `last_status` VARCHAR(32) NOT NULL DEFAULT 'IDLE',
+  `last_latency_ms` INT NOT NULL DEFAULT 0,
+  `last_error` VARCHAR(400) DEFAULT '',
+  `last_tested_at` VARCHAR(32) DEFAULT '',
+  `updated_by` VARCHAR(80) DEFAULT '',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_im_ch_platform` (`platform`, `installed`, `enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 49. 企业 IM 审批通知推送日志与卡片载荷快照表（v4.9）
+CREATE TABLE IF NOT EXISTS `im_notify_log` (
+  `id` VARCHAR(64) NOT NULL,
+  `channel_id` VARCHAR(64) NOT NULL,
+  `platform` VARCHAR(32) NOT NULL,
+  `channel_name` VARCHAR(128) DEFAULT '',
+  `order_no` VARCHAR(64) NOT NULL DEFAULT '',
+  `order_type` VARCHAR(40) NOT NULL DEFAULT '',
+  `node_id` VARCHAR(64) DEFAULT '',
+  `node_name` VARCHAR(128) DEFAULT '',
+  `title` VARCHAR(255) DEFAULT '',
+  `target_url` VARCHAR(512) DEFAULT '',
+  `payload_preview_json` LONGTEXT,
+  `delivery_status` VARCHAR(32) NOT NULL DEFAULT 'SIMULATED',
+  `latency_ms` INT NOT NULL DEFAULT 0,
+  `error_message` VARCHAR(400) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  INDEX `idx_im_log_order` (`order_no`, `created_at`),
+  INDEX `idx_im_log_ch` (`channel_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 50. 审批人个人 IM 待办提醒偏好表（v4.9：门户流程中心一键订阅）
+CREATE TABLE IF NOT EXISTS `im_user_pref` (
+  `user_id` VARCHAR(64) NOT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `mention_identity` VARCHAR(160) DEFAULT '',
+  `preferred_locale` VARCHAR(16) NOT NULL DEFAULT 'AUTO',
+  `updated_at` VARCHAR(32) DEFAULT '',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

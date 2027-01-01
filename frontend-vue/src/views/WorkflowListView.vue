@@ -12,6 +12,7 @@
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <input ref="fileInput" type="file" accept=".bpmn,.xml" style="display:none" @change="onImportFile" />
+        <button class="btn btn-outline btn-sm" @click="router.push('/console/c14')">渠道连接器</button>
         <button class="btn btn-outline btn-sm" @click="fileInput?.click()">↑ 导入 .bpmn</button>
         <button class="btn btn-primary btn-sm" @click="openNewModal">+ 新建例外 / 审批流程</button>
       </div>
@@ -359,5 +360,7 @@ async function onImportFile(e) {
   } catch (err) { toast(err.message); }
 }
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+});
 </script>

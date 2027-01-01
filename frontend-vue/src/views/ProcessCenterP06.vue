@@ -153,6 +153,25 @@
 
       <!-- ==================== 视图 3：我的待办 / 抄送我的 / 我的已办 / 我发起的 ==================== -->
       <template v-else>
+        <!-- v4.9 融合：审批人个人 IM 待办提醒开关 + 移动 H5 入口 -->
+        <div v-if="activeTab === 'todo'" style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#4c1d95;cursor:pointer">
+              <input type="checkbox" v-model="imPref.enabled" @change="saveImPref" />
+              <span>🔔 在 Slack / MS Teams / 飞书 / 企微 接收我的待审批提醒</span>
+            </label>
+            <span style="font-size:11.5px;color:#6d28d9">匹配标识：{{ imPref.mentionIdentity || '自动继承企业邮箱' }}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline btn-sm" style="font-size:11.5px;border-color:#c4b5fd;color:#5b21b6;background:#fff" @click="copyH5TodoUrl">
+              📋 复制移动 H5 待办链接
+            </button>
+            <router-link to="/m/approve" class="btn btn-primary btn-sm" style="font-size:11.5px;text-decoration:none">
+              📱 打开移动 H5 审批页 ↗
+            </router-link>
+          </div>
+        </div>
+
         <div class="pc-toolbar">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <select v-model="groupBy" class="form-select" style="width:auto;padding:6px 10px;font-size:12.5px">
@@ -748,6 +767,35 @@ const collapsedGroups = reactive({});
 
 const showAdvSearch = ref(false);
 const adv = reactive({ orderNo: "", processName: "", applicant: "", dept: "" });
+const imPref = reactive({ enabled: true, mentionIdentity: "", h5TodoUrl: "" });
+
+async function loadImPref() {
+  try {
+    const r = await api("/api/v1/portal/process-center/im-pref");
+    if (r?.pref) {
+      imPref.enabled = r.pref.enabled !== false;
+      imPref.mentionIdentity = r.pref.mentionIdentity || "";
+      imPref.h5TodoUrl = r.pref.h5TodoUrl || `${window.location.origin}/m/approve`;
+    }
+  } catch {}
+}
+
+async function saveImPref() {
+  try {
+    const r = await api("/api/v1/portal/process-center/im-pref", {
+      method: "PUT",
+      body: { enabled: imPref.enabled, mentionIdentity: imPref.mentionIdentity },
+    });
+    toast("✓ " + (r.message || "个人 IM 提醒偏好已更新"));
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function copyH5TodoUrl() {
+  const url = `${window.location.origin}/m/approve`;
+  navigator.clipboard?.writeText(url).then(() => toast("✓ 已复制移动 H5 待办链接：" + url)).catch(() => toast(url));
+}
 
 const detailRow = ref(null);
 const formFullscreen = ref(false);
@@ -1140,7 +1188,7 @@ async function runOrderProbe() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadCounts(), loadList(), loadTransferCandidates()]);
+  await Promise.all([loadCounts(), loadList(), loadTransferCandidates(), loadImPref()]);
 });
 
 onBeforeUnmount(() => {

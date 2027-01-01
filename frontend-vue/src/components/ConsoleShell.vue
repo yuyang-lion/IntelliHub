@@ -89,6 +89,7 @@ const MENU_I18N_MAP = {
   C05: "menuC05",
   C06: "menuC06",
   C07: "menuC07",
+  C14: "menuC14",
   C08: "menuC08",
   C09: "menuC09",
   C10: "menuC10",
@@ -164,6 +165,7 @@ const fallbackMenuGroups = [
     dotColor: "#fbbf24",
     items: [
       { code: "C07", path: "/console/c07", exact: false, icon: "🔄", labelKey: "menuC07", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
+      { code: "C14", path: "/console/c14", exact: false, icon: "🧩", labelKey: "menuC14", roles: ["PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER"] },
     ],
   },
   {
