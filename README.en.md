@@ -177,6 +177,15 @@ Yes. It exposes a standards-compatible read-only MCP Registry API (`GET /v1/serv
 
 ---
 
+## Contact
+
+For enterprise deployment inquiries, architecture discussions, or collaboration, feel free to reach out:
+
+- **Email**: [bjauto@gmail.com](mailto:bjauto@gmail.com)
+- **Issues & Feedback**: [GitHub Issues](https://github.com/yuyang-lion/IntelliHub/issues)
+
+---
+
 ## License
 
 This project is licensed under the **[GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE)**.

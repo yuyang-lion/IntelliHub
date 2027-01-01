@@ -177,6 +177,15 @@ curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
 
 ---
 
+## 联系与交流
+
+如需企业部署咨询、架构交流或商务合作，欢迎通过以下方式联系：
+
+- **邮箱**：[bjauto@gmail.com](mailto:bjauto@gmail.com)
+- **问题与建议**：[GitHub Issues](https://github.com/yuyang-lion/IntelliHub/issues)
+
+---
+
 ## 开源协议（License）
 
 本项目采用 **[GNU Affero General Public License v3.0（AGPLv3）](./LICENSE)** 开源协议发布。

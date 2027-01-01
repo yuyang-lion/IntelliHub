@@ -91,6 +91,13 @@ cp .env.example .env
 ./scripts/build-and-start.sh
 ```
 
+## 문의하기
+
+엔터프라이즈 도입 상담, 아키텍처 논의 및 협업 문의는 아래로 연락해 주세요.
+
+- **이메일**: [bjauto@gmail.com](mailto:bjauto@gmail.com)
+- **이슈 및 제안**: [GitHub Issues](https://github.com/yuyang-lion/IntelliHub/issues)
+
 ## 라이선스
 
 본 프로젝트는 **[GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE)** 라이선스를 따릅니다.

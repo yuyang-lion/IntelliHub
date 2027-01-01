@@ -91,6 +91,13 @@ cp .env.example .env
 ./scripts/build-and-start.sh
 ```
 
+## Kontakt
+
+Für Fragen zum Enterprise-Einsatz, Architektur-Austausch oder Kooperationen erreichen Sie uns unter:
+
+- **E-Mail**: [bjauto@gmail.com](mailto:bjauto@gmail.com)
+- **Issues & Feedback**: [GitHub Issues](https://github.com/yuyang-lion/IntelliHub/issues)
+
 ## Lizenz
 
 Dieses Projekt steht unter der **[GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE)**.
