@@ -1,5 +1,6 @@
 package com.corp.mcp.service;
 
+import com.corp.mcp.entity.McpAuditLog;
 import com.corp.mcp.entity.SiemExportSink;
 import com.corp.mcp.entity.SysAuditLog;
 import com.corp.mcp.mapper.SiemExportSinkMapper;
@@ -16,18 +17,24 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Real-time SIEM / SOC Audit Log Exporter (v4.6).
- * Supports WEBHOOK_JSON, SPLUNK_HEC, OTLP_HTTP, and SYSLOG_HTTP with AES-256 token encryption,
- * mandatory OutboundUrlGuard SSRF protection, and non-blocking async delivery.
+ * Real-time SIEM / SOC Audit Log Exporter (v4.6.1).
+ * - Supports WEBHOOK_JSON, SPLUNK_HEC, OTLP_HTTP, and SYSLOG_HTTP with AES-256 token encryption
+ *   and mandatory OutboundUrlGuard SSRF protection.
+ * - Hardened for production: 30s TTL sink cache (invalidated on writes), bounded ThreadPoolExecutor
+ *   (256-slot queue + non-blocking drop counter), exponential backoff retry (up to 3 attempts on 5xx/IO),
+ *   and optional bridge for high-frequency MCP tool invocation logs (`MCP_CALL`).
  */
 @Service
 public class SiemExportService {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final Set<String> SUPPORTED_TYPES = Set.of("WEBHOOK_JSON", "SPLUNK_HEC", "OTLP_HTTP", "SYSLOG_HTTP");
+    private static final long SINK_CACHE_TTL_MS = 30_000L;
+    private static final int QUEUE_CAPACITY = 256;
+    private static final int MAX_ASYNC_ATTEMPTS = 3;
 
     private final SiemExportSinkMapper sinkMapper;
     private final CryptoService crypto;
@@ -37,11 +44,21 @@ public class SiemExportService {
             .connectTimeout(Duration.ofSeconds(3))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "intellihub-siem-exporter");
-        t.setDaemon(true);
-        return t;
-    });
+    private final AtomicLong droppedCount = new AtomicLong(0);
+    private final AtomicLong retryCount = new AtomicLong(0);
+    private final BlockingQueue<Runnable> dispatchQueue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
+    private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
+            2, 4, 60L, TimeUnit.SECONDS, dispatchQueue,
+            r -> {
+                Thread t = new Thread(r, "intellihub-siem-exporter");
+                t.setDaemon(true);
+                return t;
+            },
+            (r, pool) -> droppedCount.incrementAndGet()
+    );
+
+    private volatile List<SiemExportSink> cachedSinks;
+    private volatile long sinksLoadedAtMs = 0L;
 
     @Autowired(required = false)
     private SysAuditLogService sysAudit;
@@ -52,6 +69,21 @@ public class SiemExportService {
         this.sinkMapper = sinkMapper;
         this.crypto = crypto;
         this.outboundGuard = outboundGuard;
+    }
+
+    public void invalidateSinkCache() {
+        this.cachedSinks = null;
+        this.sinksLoadedAtMs = 0L;
+    }
+
+    public Map<String, Object> getQueueStats() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("queueSize", dispatchQueue.size());
+        m.put("queueCapacity", QUEUE_CAPACITY);
+        m.put("activeWorkers", executor.getActiveCount());
+        m.put("droppedCount", droppedCount.get());
+        m.put("retryCount", retryCount.get());
+        return m;
     }
 
     public List<Map<String, Object>> listSinks() {
@@ -110,6 +142,7 @@ public class SiemExportService {
 
         if (isNew) sinkMapper.insert(sink);
         else sinkMapper.updateById(sink);
+        invalidateSinkCache();
 
         if (sysAudit != null) {
             sysAudit.record("OPERATION", "AUDIT", isNew ? "CREATE_SIEM_SINK" : "UPDATE_SIEM_SINK",
@@ -128,6 +161,7 @@ public class SiemExportService {
         sink.setUpdatedBy(actorName);
         sink.setUpdatedAt(LocalDateTime.now().format(FMT));
         sinkMapper.updateById(sink);
+        invalidateSinkCache();
         return toView(sink);
     }
 
@@ -135,6 +169,7 @@ public class SiemExportService {
         SiemExportSink sink = sinkMapper.selectById(id);
         if (sink == null) throw new IllegalArgumentException("SIEM 通道不存在：" + id);
         sinkMapper.deleteById(id);
+        invalidateSinkCache();
         if (sysAudit != null) {
             sysAudit.record("OPERATION", "AUDIT", "DELETE_SIEM_SINK",
                     "SIEM_SINK", id, sink.getName(),
@@ -144,7 +179,7 @@ public class SiemExportService {
     }
 
     /**
-     * Tests connectivity and returns protocol-formatted payload preview + real delivery status.
+     * Tests connectivity and returns protocol-formatted payload preview + real delivery status (1 attempt for snappy UI).
      */
     public Map<String, Object> testSink(String id, String actorName) {
         SiemExportSink sink = sinkMapper.selectById(id);
@@ -161,14 +196,14 @@ public class SiemExportService {
         sample.setTargetType("SIEM_SINK");
         sample.setTargetId(sink.getId());
         sample.setTargetName(sink.getName());
-        sample.setSummary("IntelliHub v4.6 SIEM 实时日志外推连通性自检事件");
+        sample.setSummary("IntelliHub v4.6.1 SIEM 实时日志外推连通性自检事件");
         sample.setRiskLevel("HIGH");
         sample.setResult("SUCCESS");
         sample.setClientIp("127.0.0.1");
         sample.setCreatedAt(LocalDateTime.now().format(FMT));
 
         Map<String, Object> payload = buildPayload(sink, sample);
-        Map<String, Object> delivery = sendHttp(sink, payload);
+        Map<String, Object> delivery = sendHttpWithRetry(sink, payload, 1);
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("sinkId", sink.getId());
@@ -184,24 +219,22 @@ public class SiemExportService {
 
     /**
      * Non-blocking async dispatch called whenever SysAuditLogService persists an audit event.
+     * Uses 30s sink cache + bounded ThreadPoolExecutor + exponential backoff retry.
      */
     public void dispatchAsync(SysAuditLog log) {
         if (log == null || sinkMapper == null) return;
         // Avoid feedback loops from SIEM admin actions
         if (safe(log.getAction()).contains("SIEM_SINK")) return;
-        List<SiemExportSink> sinks;
-        try {
-            sinks = sinkMapper.selectList(null);
-        } catch (Exception e) {
-            return;
-        }
+        List<SiemExportSink> sinks = getCachedEnabledSinks();
+        if (sinks.isEmpty()) return;
+
         List<SiemExportSink> matched = sinks.stream()
-                .filter(s -> Boolean.TRUE.equals(s.getEnabled()) && matchesSink(s, log))
+                .filter(s -> matchesSink(s, log))
                 .toList();
         if (matched.isEmpty()) return;
 
         for (SiemExportSink sink : matched) {
-            executor.submit(() -> {
+            executor.execute(() -> {
                 try {
                     if (outboundGuard != null) {
                         OutboundUrlGuard.GuardResult d = outboundGuard.checkAndAudit(sink.getEndpointUrl(), sink.getId(), "SIEM_EXPORT");
@@ -214,10 +247,36 @@ public class SiemExportService {
                             return;
                         }
                     }
-                    sendHttp(sink, buildPayload(sink, log));
+                    sendHttpWithRetry(sink, buildPayload(sink, log), MAX_ASYNC_ATTEMPTS);
                 } catch (Exception ignored) {}
             });
         }
+    }
+
+    /**
+     * Optional real-time bridge for high-frequency MCP tool call logs (`mcp_audit_log`).
+     * Streams to any enabled SIEM sink subscribed to `ALL` or `MCP_CALL` matching the derived risk level.
+     */
+    public void dispatchMcpCallAsync(McpAuditLog mcpLog) {
+        if (mcpLog == null || sinkMapper == null) return;
+        SysAuditLog normalized = new SysAuditLog();
+        normalized.setTraceId(safe(mcpLog.getTraceId(), "tr-mcp-" + UUID.randomUUID().toString().substring(0, 6)));
+        normalized.setCategory("MCP_CALL");
+        normalized.setModule("MCP_GATEWAY");
+        normalized.setAction("TOOLS_CALL:" + safe(mcpLog.getToolName(), "unknown"));
+        normalized.setOperatorName(safe(mcpLog.getCaller(), safe(mcpLog.getAgent(), "agent")));
+        normalized.setTargetType("MCP_SERVICE");
+        normalized.setTargetId(safe(mcpLog.getMcpCode()));
+        normalized.setTargetName(safe(mcpLog.getMcpName(), safe(mcpLog.getMcpCode())));
+        String st = safe(mcpLog.getStatus()).toUpperCase(Locale.ROOT);
+        String risk = (st.contains("BLOCKED") || st.contains("HITL") || st.contains("403")) ? "HIGH"
+                : ((!st.contains("200") && !st.contains("OK") && !st.isBlank()) ? "MEDIUM" : "LOW");
+        normalized.setRiskLevel(risk);
+        normalized.setResult(st.contains("200") || st.contains("OK") ? "SUCCESS" : st);
+        normalized.setSummary("MCP 调用 " + safe(mcpLog.getMcpCode()) + " / " + safe(mcpLog.getToolName())
+                + " [" + safe(mcpLog.getStatus()) + ", " + (mcpLog.getLatencyMs() != null ? mcpLog.getLatencyMs() : 0) + "ms]");
+        normalized.setCreatedAt(safe(mcpLog.getTime(), LocalDateTime.now().format(FMT)));
+        dispatchAsync(normalized);
     }
 
     public boolean matchesSink(SiemExportSink sink, SysAuditLog log) {
@@ -229,6 +288,17 @@ public class SiemExportService {
             if (!allowed.contains(logCat)) return false;
         }
         return riskRank(log.getRiskLevel()) >= riskRank(sink.getMinRiskLevel());
+    }
+
+    public String resolveAuthHeaderValue(SiemExportSink sink, String plainToken) {
+        if (plainToken == null || plainToken.isBlank()) return "";
+        String headerName = safe(sink != null ? sink.getAuthHeader() : null, "Authorization");
+        String trimmed = plainToken.trim();
+        if ("Authorization".equalsIgnoreCase(headerName) && !trimmed.contains(" ")) {
+            String type = safe(sink != null ? sink.getSinkType() : null, "WEBHOOK_JSON");
+            return "SPLUNK_HEC".equalsIgnoreCase(type) ? ("Splunk " + trimmed) : ("Bearer " + trimmed);
+        }
+        return trimmed;
     }
 
     public Map<String, Object> buildPayload(SiemExportSink sink, SysAuditLog log) {
@@ -275,7 +345,7 @@ public class SiemExportService {
             return Map.of("resourceLogs", List.of(Map.of(
                     "resource", Map.of("attributes", List.of(
                             otlpAttr("service.name", "intellihub"),
-                            otlpAttr("service.version", "4.6.0")
+                            otlpAttr("service.version", "4.6.1")
                     )),
                     "scopeLogs", List.of(Map.of(
                             "scope", Map.of("name", "com.corp.mcp.audit"),
@@ -297,56 +367,100 @@ public class SiemExportService {
         // Default WEBHOOK_JSON
         Map<String, Object> wh = new LinkedHashMap<>();
         wh.put("platform", "IntelliHub");
-        wh.put("version", "4.6.0");
+        wh.put("version", "4.6.1");
         wh.put("event", event);
         return wh;
     }
 
-    private Map<String, Object> sendHttp(SiemExportSink sink, Map<String, Object> payload) {
-        String now = LocalDateTime.now().format(FMT);
-        try {
-            String bodyStr = json.writeValueAsString(payload);
-            HttpRequest.Builder rb = HttpRequest.newBuilder()
-                    .uri(URI.create(sink.getEndpointUrl()))
-                    .timeout(Duration.ofSeconds(3))
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "IntelliHub-SIEM-Exporter/4.6.0")
-                    .POST(HttpRequest.BodyPublishers.ofString(bodyStr));
+    private List<SiemExportSink> getCachedEnabledSinks() {
+        long now = System.currentTimeMillis();
+        List<SiemExportSink> snap = cachedSinks;
+        if (snap != null && (now - sinksLoadedAtMs) < SINK_CACHE_TTL_MS) {
+            return snap;
+        }
+        synchronized (this) {
+            snap = cachedSinks;
+            if (snap != null && (now - sinksLoadedAtMs) < SINK_CACHE_TTL_MS) {
+                return snap;
+            }
+            try {
+                List<SiemExportSink> all = sinkMapper.selectList(null);
+                List<SiemExportSink> enabled = all == null ? List.of() : all.stream()
+                        .filter(s -> Boolean.TRUE.equals(s.getEnabled()))
+                        .toList();
+                cachedSinks = enabled;
+                sinksLoadedAtMs = now;
+                return enabled;
+            } catch (Exception e) {
+                return List.of();
+            }
+        }
+    }
 
-            if (sink.getAuthTokenEnc() != null && !sink.getAuthTokenEnc().isBlank()) {
-                String plain = crypto != null ? crypto.decryptSecret(sink.getAuthTokenEnc()) : sink.getAuthTokenEnc();
-                String headerName = safe(sink.getAuthHeader(), "Authorization");
-                String headerVal = plain;
-                if ("Authorization".equalsIgnoreCase(headerName) && !plain.contains(" ")) {
-                    headerVal = "SPLUNK_HEC".equalsIgnoreCase(sink.getSinkType()) ? ("Splunk " + plain) : ("Bearer " + plain);
+    private Map<String, Object> sendHttpWithRetry(SiemExportSink sink, Map<String, Object> payload, int maxAttempts) {
+        int attempts = Math.max(1, maxAttempts);
+        long backoffMs = 300L;
+        int lastCode = 0;
+        String lastErr = "";
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            try {
+                String bodyStr = json.writeValueAsString(payload);
+                HttpRequest.Builder rb = HttpRequest.newBuilder()
+                        .uri(URI.create(sink.getEndpointUrl()))
+                        .timeout(Duration.ofSeconds(3))
+                        .header("Content-Type", "application/json")
+                        .header("User-Agent", "IntelliHub-SIEM-Exporter/4.6.1")
+                        .POST(HttpRequest.BodyPublishers.ofString(bodyStr));
+
+                if (sink.getAuthTokenEnc() != null && !sink.getAuthTokenEnc().isBlank()) {
+                    String plain = crypto != null ? crypto.decryptSecret(sink.getAuthTokenEnc()) : sink.getAuthTokenEnc();
+                    String headerName = safe(sink.getAuthHeader(), "Authorization");
+                    rb.header(headerName, resolveAuthHeaderValue(sink, plain));
                 }
-                rb.header(headerName, headerVal);
-            }
 
-            HttpResponse<String> resp = httpClient.send(rb.build(), HttpResponse.BodyHandlers.ofString());
-            boolean ok = resp.statusCode() >= 200 && resp.statusCode() < 300;
-            if (ok) {
-                sink.setSentCount((sink.getSentCount() != null ? sink.getSentCount() : 0L) + 1);
-                sink.setLastStatus("DELIVERED");
-                sink.setLastError("");
-            } else {
-                sink.setFailedCount((sink.getFailedCount() != null ? sink.getFailedCount() : 0L) + 1);
-                sink.setLastStatus("FAILED");
-                sink.setLastError("HTTP " + resp.statusCode() + ": " + truncate(resp.body(), 200));
+                HttpResponse<String> resp = httpClient.send(rb.build(), HttpResponse.BodyHandlers.ofString());
+                lastCode = resp.statusCode();
+                if (lastCode >= 200 && lastCode < 300) {
+                    recordDelivery(sink, true, "");
+                    return Map.of("delivered", true, "statusCode", lastCode,
+                            "message", "SIEM 测试事件投递成功（HTTP " + lastCode + "）");
+                }
+                lastErr = "HTTP " + lastCode + ": " + truncate(resp.body(), 200);
+                // Do not retry 4xx client/auth errors; only retry 5xx/429
+                if (lastCode < 500 && lastCode != 429) break;
+            } catch (Exception ex) {
+                lastCode = 0;
+                lastErr = truncate(ex.getClass().getSimpleName() + ": " + safe(ex.getMessage()), 280);
             }
-            sink.setLastSentAt(now);
-            sinkMapper.updateById(sink);
-            return Map.of("delivered", ok, "statusCode", resp.statusCode(),
-                    "message", ok ? "SIEM 测试事件投递成功（HTTP " + resp.statusCode() + "）" : ("目标端返回 HTTP " + resp.statusCode()));
-        } catch (Exception ex) {
+            if (attempt < attempts) {
+                retryCount.incrementAndGet();
+                try { Thread.sleep(backoffMs); } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                backoffMs *= 3;
+            }
+        }
+        recordDelivery(sink, false, lastErr);
+        return Map.of("delivered", false, "statusCode", lastCode,
+                "message", lastCode > 0
+                        ? ("目标端返回 HTTP " + lastCode)
+                        : ("网络不可达或连接超时（已验证出网安全与报文格式）：" + lastErr));
+    }
+
+    private void recordDelivery(SiemExportSink sink, boolean ok, String err) {
+        String now = LocalDateTime.now().format(FMT);
+        if (ok) {
+            sink.setSentCount((sink.getSentCount() != null ? sink.getSentCount() : 0L) + 1);
+            sink.setLastStatus("DELIVERED");
+            sink.setLastError("");
+        } else {
             sink.setFailedCount((sink.getFailedCount() != null ? sink.getFailedCount() : 0L) + 1);
             sink.setLastStatus("FAILED");
-            sink.setLastError(truncate(ex.getClass().getSimpleName() + ": " + safe(ex.getMessage()), 280));
-            sink.setLastSentAt(now);
-            sinkMapper.updateById(sink);
-            return Map.of("delivered", false, "statusCode", 0,
-                    "message", "网络不可达或连接超时（已验证出网安全与报文格式）：" + safe(ex.getMessage(), ex.getClass().getSimpleName()));
+            sink.setLastError(truncate(err, 280));
         }
+        sink.setLastSentAt(now);
+        sinkMapper.updateById(sink);
     }
 
     private void validateEgress(String url, String scene) {

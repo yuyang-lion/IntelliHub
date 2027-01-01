@@ -384,6 +384,50 @@
               </table>
             </template>
 
+            <template v-else-if="detailRow.orderType === 'CLI_HITL'">
+              <div class="pc-sec-title" style="color:#b91c1c">▎ 高危 CLI 本地终端执行确认单（HITL 异步挂起）</div>
+              <table class="pc-kv-table">
+                <tbody>
+                  <tr>
+                    <th>CLI 工具与编码</th>
+                    <td><strong>{{ detailRow.appName }}</strong> (<code>{{ detailRow.formInfo?.cliCode || detailRow.mcpCode }}</code>)</td>
+                    <th>高危子命令</th>
+                    <td><code style="color:#b91c1c;font-weight:700">{{ detailRow.formInfo?.commandName }} {{ detailRow.formInfo?.subcommand }}</code></td>
+                  </tr>
+                  <tr>
+                    <th>脱敏参数摘要</th>
+                    <td colspan="3"><code>{{ detailRow.formInfo?.maskedArgs || '（无额外参数）' }}</code></td>
+                  </tr>
+                  <tr>
+                    <th>发起终端宿主</th><td>{{ detailRow.formInfo?.clientHost || 'ih-wrapper' }} <span v-if="detailRow.formInfo?.clientCliVersion">({{ detailRow.formInfo.clientCliVersion }})</span></td>
+                    <th>追踪 TraceID</th><td><code>{{ detailRow.formInfo?.traceId || '—' }}</code></td>
+                  </tr>
+                  <tr>
+                    <th>放行后安全动作</th>
+                    <td colspan="3">
+                      <span v-if="detailRow.formInfo?.claimed" class="badge badge-green">
+                        ✓ 本地终端已一次性领取 60s 零落盘凭据并继续执行（{{ detailRow.formInfo.claimedAt }}）
+                      </span>
+                      <span v-else-if="detailRow.status === 'APPROVED'" class="badge badge-blue">
+                        已放行 · 等待本地 ih 终端轮询领取一次性 60s 零落盘执行票据
+                      </span>
+                      <span v-else-if="detailRow.status === 'REJECTED'" class="badge badge-red">
+                        已驳回 · 终端挂起进程将自动终止（退出码 43）
+                      </span>
+                      <span v-else style="color:#b45309;font-weight:600">
+                        ⏳ 本地 ih 启动器正在轮询等待中；点击「同意」后将在 2 秒内自动下发一次性 60s 内存态凭据并继续执行
+                      </span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>职责分离与有效期</th>
+                    <td><span class="badge badge-green">SOD-001 禁止自审</span> · 挂起超时 300s</td>
+                    <th>触发详情</th><td>{{ detailRow.reason }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+
             <template v-else>
               <div class="pc-sec-title">▎ 申请基本信息</div>
               <table class="pc-kv-table">

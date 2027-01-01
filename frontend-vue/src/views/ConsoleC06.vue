@@ -226,8 +226,11 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
           <div>
             <strong style="font-size:15px">SIEM / SOC 实时日志外推通道 ({{ siemSinks.length }})</strong>
+            <span v-if="siemQueueStats" class="badge badge-gray" style="margin-left:8px;font-size:11px">
+              异步队列 {{ siemQueueStats.queueSize }}/{{ siemQueueStats.queueCapacity }} · 重试 {{ siemQueueStats.retryCount }} · 丢弃 {{ siemQueueStats.droppedCount }}
+            </span>
             <div style="font-size:12px;color:#64748b;margin-top:3px">
-              异步零阻塞将安全拦截、契约熔断与管理审计事件实时推送至 Splunk HEC、OTLP/HTTP、Webhook 或 Syslog；所有目标地址强制经由外联安全底线校验防 SSRF，鉴权 Token AES-256 加密托管。
+              异步有界队列 + 指数退避重试，将安全拦截、契约熔断、管理审计及可选 MCP 调用流水实时推送至 Splunk HEC、OTLP/HTTP、Webhook 或 Syslog；目标地址强制经 SSRF 底线校验，Token AES-256 加密托管。
             </div>
           </div>
           <button class="btn btn-primary btn-sm" @click="openSiemModal(null)">+ 新增 SIEM 通道</button>
@@ -349,7 +352,7 @@
           </div>
           <div>
             <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">订阅事件类别（逗号分隔或 ALL）</label>
-            <input v-model="siemModal.form.categoriesText" class="form-input" placeholder="SECURITY,AUTH 或 ALL" />
+            <input v-model="siemModal.form.categoriesText" class="form-input" placeholder="SECURITY,AUTH,MCP_CALL 或 ALL" />
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
             <button class="btn btn-outline btn-sm" @click="siemModal.open = false">取消</button>
@@ -454,6 +457,7 @@ const cliAuditItems = ref([]);
 const cliDecision = ref("ALL");
 const cliAuditPager = usePagination(cliAuditItems, { pageSize: 10 });
 const siemSinks = ref([]);
+const siemQueueStats = ref(null);
 const siemTestResult = ref(null);
 const siemModal = ref({
   open: false,
@@ -511,6 +515,7 @@ async function loadSiemSinks() {
   try {
     const r = await api("/api/v1/console/audit/siem-sinks");
     siemSinks.value = r.items || [];
+    siemQueueStats.value = r.queueStats || null;
   } catch (e) {
     toast(e?.message || "加载 SIEM 通道失败");
   }

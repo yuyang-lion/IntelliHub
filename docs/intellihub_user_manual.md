@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v4.6）
+# 智枢 IntelliHub 产品使用手册（v4.6.1）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP、AI Skill 与 CLI 统一管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -55,7 +55,7 @@
 
 ### 2.1 MCP 能力广场与在线调测（P01–P03）
 1. **检索服务与官方 Registry API**：点击顶部 **「MCP 广场」**，支持关键词检索、左侧业务分类筛选、`Remote / Local` 与 `Streamable HTTP / SSE` 胶囊组合过滤；右上角提供 **「Registry API ↗」** 快捷复制官方标准发现端点 `GET /v1/servers`（对齐 `mcp-registry/v0.1`，自动过滤已熔断服务）。
-2. **查看工具、Schema 与透明三维体检报告**：点击任意 MCP 卡片进入详情页（`P02`），顶部展示可展开的 **「三维资产健康度体检报告卡」**（0→100 透明加分明细 `checks` + 100% 真实 7 日调用柱状图，无调用时诚实标注「待观测」；Skill 与 CLI 详情页同步内置）；下方可查看暴露 Tools 及其风险标签（只读 / 写操作 / 高危 HITL），点击 **「Schema」** 展开入参 JSON Schema。
+2. **查看工具、Schema、透明三维体检与安全策略拓扑**：点击任意 MCP 卡片进入详情页（`P02`），顶部展示可展开的 **「三维资产健康度体检报告卡」**（单次 SQL 7 日聚合 + 30s 缓存、0→100 透明加分明细 `checks` + 100% 真实 7 日调用柱状图，Skill 与 CLI 详情页同步内置）；详情页中部内嵌 **「安全策略与流量链路可视化拓扑」**（调用鉴权/OBO → 网关契约锁与高危 HITL → 响应 PII/密钥红线脱敏 → SSRF 出网/沙箱执行面）；下方可查看暴露 Tools 及其风险标签并展开 JSON Schema。
 3. **自助试用与正式授权**：
    - 点击 **「一键自助试用」** 立即获取 `mcp_trial_*` 试用凭证（含固定试用配额）。
    - 点击 **「申请正式授权」**，选择消费应用并勾选所需工具白名单（Context Narrowing），提交后自动进入 BPMN 审批流。
@@ -74,7 +74,7 @@
 
 ### 2.3 CLI 广场、双模接入与老版本自升级（L01–L02 · v4.3 新增）
 1. **发现已审批 CLI**：点击顶部 **「CLI 广场」**，支持按业务分类、来源类型（企业自研 / 商业厂商 / 开源生态）与执行模式（双模 / 仅本地受控 `ih` / 仅云端沙箱）组合检索，**仅展示已通过 BPMN 2.0 审批上架的 CLI**。
-2. **查看子命令护栏与双模接入**：点击卡片进入详情页，可查看 4 级子命令风险清单（只读 / 写操作 / 高危需 HITL / 红线禁止）、零落盘凭据环境变量、一键安装配套 Skill 至目标客户端，以及云端安全沙箱在线试跑。
+2. **查看子命令护栏、双模接入与本地 `ih` 高危异步 HITL 闭环**：点击卡片进入详情页，可查看 4 级子命令风险清单（只读 / 写操作 / 高危需 HITL / 红线禁止）、零落盘凭据环境变量、一键安装配套 Skill 及云端安全沙箱在线试跑。本机使用 `ih run <cmd> <subcmd>` 触发 `HIGH_RISK` 子命令时，网关自动挂起并推送至流程中心生成 `CLI_HITL` 审批单（`SOD-001` 防自审），终端每 2 秒自动轮询；审核员在流程中心点击「同意」后，终端自动一次性领取 60s 内存态零落盘凭据并继续执行（二次领取严格拦截 `409` 防重放）。
 3. **本地老版本一键更新**：本机仅需配置个人 PAT（`export IH_PAT=ih_pat_***`），即可通过 `ih cli upgrade <cmd>` 或运行平台生成的自更新脚本拉取最新已审批版本（带 `X-IntelliHub-SHA256` 校验与失败自动回滚）；同时可在 **「我的服务与凭证」** 中直观查看本机已装版本与平台最新版本的对比提醒。
 
 ### 2.4 岗位能力包（虚拟聚合 MCP / vMCP · v4.4 新增）
@@ -188,7 +188,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.6.0.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.6.1.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -211,7 +211,7 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端全量 JUnit 5 单元测试（81 项：含 v4.6 SIEM 实时外推/透明三维健康度/Registry API、v4.5 运行时防 Rug-Pull 契约熔断与 PII/密钥实时脱敏、vMCP 岗位能力包/动态工具发现/视角预览、CliSandboxExecutor 沙箱防注入与输出脱敏、CLI 治理/更新/MCP 桥接/真实制品上传、接入客户端管理、WorkBuddy 协议兼容、OIDC PKCE/JWKS 验签、登录加固、动态 RBAC/SoD、SSRF 防护、证书校验、审计脱敏、BPMN 与 6 语言服务）
+  # 运行后端全量 JUnit 5 单元测试（86 项：含 v4.6.1 Registry 脱敏鉴权/vMCP 聚合/批聚合 SQL/SIEM 队列重试/ih 异步 HITL、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
   # 运行全栈端到端自动化回归（22 套件：含 v4.6 SIEM 外推/三维健康度/标准 /v1/servers Registry API、v4.5 运行时契约熔断/能力包局部隔离/响应脱敏、vMCP 聚合网关与动态工具检索、C10 接入客户端、L01/C11 CLI 真实沙箱执行与输出脱敏、生产登录拦截、动态 TTL、423 锁定、OIDC 端点防重放、动态权限、SSRF、证书、网络 BPMN 审批，需先启动本地 8080 服务）

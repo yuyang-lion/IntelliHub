@@ -588,6 +588,23 @@ public class IamMemoryStore {
         return null;
     }
 
+    public Map<String, Object> findAppByApiKey(String apiKey) {
+        if (apiKey == null || apiKey.isBlank() || appMapper == null) return null;
+        String clean = apiKey.trim();
+        List<IamApp> apps = appMapper.selectList(null);
+        if (apps == null) return null;
+        for (IamApp a : apps) {
+            String st = a.getStatus() != null ? a.getStatus() : "";
+            if ("DISABLED".equalsIgnoreCase(st) || "CLOSED".equalsIgnoreCase(st)) continue;
+            boolean matchPrimary = clean.equals(a.getApiKey());
+            boolean matchGrace = clean.equals(a.getGraceOldKey()) && isGraceTimeActive(a.getGraceExpireAt());
+            if (matchPrimary || matchGrace) {
+                return appToMap(a);
+            }
+        }
+        return null;
+    }
+
     public String findAppName(String appCode) {
         IamApp a = appMapper.selectById(appCode);
         return a != null ? a.getAppName() : appCode;

@@ -726,6 +726,15 @@ const DICT = {
   "近 7 日真实调用趋势": ["Real 7-Day Usage Trend", "Реальная статистика за 7 дн.", "直近7日間の実利用推移", "최근 7일 실제 호출 추이", "Echter 7-Tage-Trend"],
   "100% DB 真实日志": ["100% Real DB Logs", "100% реальные логи", "100% DB 実ログ", "100% DB 실제 로그", "100% echte DB-Logs"],
   "近7日 0次 · 待观测": ["0 calls (7d) · New", "0 вызовов (7д) · Новый", "7日 0回・観測中", "7일 0회 · 관찰 중", "0 Aufrufe (7T) · Neu"],
+  "安全策略与流量链路可视化拓扑": ["Security Policy & Traffic Topology", "Топология политик безопасности", "セキュリティポリシー・経路トポロジ", "보안 정책 및 트래픽 토폴로지", "Sicherheitsrichtlinien-Topologie"],
+  "零信任防护生效中": ["Zero-Trust Active", "Zero-Trust активен", "ゼロトラスト保護中", "제로 트러스트 활성", "Zero-Trust aktiv"],
+  "契约异常 · 已熔断隔离": ["Contract Drift · Broken", "Дрейф контракта · Откл.", "契約異常・遮断中", "계약 이상 · 차단됨", "Vertragsdrift · Gesperrt"],
+  "收起拓扑 ▴": ["Collapse Topology ▴", "Свернуть ▴", "トポロジを閉じる ▴", "토폴로지 접기 ▴", "Einklappen ▴"],
+  "展开拓扑 ▾": ["Expand Topology ▾", "Развернуть ▾", "トポロジを展開 ▾", "토폴로지 펼치기 ▾", "Aufklappen ▾"],
+  "密钥红线锁定": ["Secret Redline Locked", "Красная линия секретов", "秘密鍵レッドライン固定", "비밀키 레드라인 잠금", "Secret-Redline gesperrt"],
+  "全链路审计 / SIEM": ["Full Audit / SIEM", "Полный аудит / SIEM", "全経路監査 / SIEM", "전구간 감사 / SIEM", "Voll-Audit / SIEM"],
+  "CLI 高危命令人工确认 (HITL)": ["CLI High-Risk HITL Approval", "Подтверждение CLI (HITL)", "CLI 高リスク手動承認 (HITL)", "CLI 고위험 수동 승인 (HITL)", "CLI Hochrisiko-HITL"],
+  "▎ 高危 CLI 本地终端执行确认单（HITL 异步挂起）": ["▎ High-Risk Local CLI Execution Approval (Async HITL)", "▎ Запрос на выполнение опасной CLI-команды (HITL)", "▎ 高リスク CLI ローカル実行承認（非同期 HITL）", "▎ 고위험 로컬 CLI 실행 승인 요청 (비동기 HITL)", "▎ Hochrisiko-CLI-Freigabe (Async HITL)"],
 };
 
 const LANG_INDEX = { en: 0, ru: 1, ja: 2, ko: 3, de: 4 };

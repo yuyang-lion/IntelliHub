@@ -199,7 +199,7 @@
             <div class="title-row">
               <h1>IntelliHub · 智枢 v4.6 全栈动态交互架构图</h1>
               <span class="pill">Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 81 Unit + 22 E2E PASS</span>
+              <span class="pill pill-ok">CI · 86 Unit + 22 E2E PASS</span>
             </div>
             <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 10 条动态业务链路实时观察光点流转</p>
           </div>
@@ -299,9 +299,9 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "SIEM / API / 制品源 / LLM", sub: "Splunk·OTLP · REST · LLM",
         summary: "承载企业 SIEM 平台（Webhook / Splunk HEC / OTLP / Syslog）、上游 REST/MCP 服务、商业与私服 CLI 下载源（全链路受 OutboundUrlGuard SSRF 防线保护）以及多供应商大模型。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/SiemExportService.java", "backend-java/src/main/java/com/corp/mcp/service/ApiProxyService.java"], specs: ["SIEM 4 Protocols", "API-to-MCP Proxy", "OpenAI-Compatible"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "81 单测 · 22 E2E · i18n 门禁",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含 111×6 + 655×5 与后端 42×6 properties）、Compose 校验、81 项 Maven 单测与 22 套件 E2E 全链路回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "81 JUnit + 22 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "86 单测 · 22 E2E · i18n 门禁",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（含 111×6 + 664×5 与后端 42×6 properties）、Compose 校验、86 项 Maven 单测与 22 套件 E2E 全链路回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "check-i18n.mjs", "86 JUnit + 22 E2E"] },
 
       { id: "portal", tier: "t2", icon: "🏪", title: "MCP 广场 & 体检卡", sub: "P01–P05 · B01 · Registry ↗",
         summary: "提供 MCP 广场精简健康度角标与 100% 真实 7 日趋势、Registry API ↗ 一键复制、详情页可展开透明 0→100 体检报告卡（AssetHealthReportCard），以及岗位能力包 1 条 URL 热更新接入。",
@@ -321,9 +321,9 @@
       { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C13)", sub: "SIEM 5-Tab · 运行时防护 · vMCP",
         summary: "数据库驱动动态菜单（iam_permission_menu），涵盖 v4.6 审计中心 Tab 5 SIEM 实时外推、v4.5 运行时内容防护 C13（防 Rug-Pull 熔断 + 响应 PII 脱敏）、岗位能力包 C12、外联安全 C05 与登录安全 I04。",
         files: ["frontend-vue/src/views/ConsoleC06.vue", "frontend-vue/src/views/ConsoleC13RuntimeGuard.vue", "frontend-vue/src/views/ConsoleC12Bundles.vue", "frontend-vue/src/views/ConsoleC05.vue"], specs: ["C06 SIEM Export", "C13 Runtime Guard", "Dynamic RBAC"] },
-      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 111×6 + 655×5",
-        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、111 项显式 t() 与 rAF 批处理 655×5 控件翻译引擎（全量覆盖 SIEM、三维体检报告、运行时防护、vMCP 与 CLI 模块）。",
-        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "111×6 + 655×5", "Auto Detect"] },
+      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 111×6 + 664×5",
+        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、111 项显式 t() 与 rAF 批处理 664×5 控件翻译引擎（全量覆盖 SIEM、三维体检报告、MCP 安全拓扑、CLI 异步 HITL、运行时防护与 vMCP）。",
+        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "111×6 + 664×5", "Auto Detect"] },
 
       { id: "spa", tier: "t3", icon: "🧭", title: "SpaForwardController", sub: "单端口 SPA 路由 · no-store",
         summary: "将前端静态产物内嵌在 Spring Boot static/ 目录，对所有非 API 路由转发至 index.html 并配置禁缓存头，确保单端口 8080 零配置交付。",
@@ -390,9 +390,9 @@
       { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/审计/SIEM 域 (9 表)", sub: "siem_export_sink · BPMN · audit",
         summary: "存储 BPMN 2.0 流程定义与实例、流转轨迹、审批委托、抄送、动态分类、站内通知、全栈审计日志 sys_audit_log 以及 v4.6 SIEM 外推目标表 siem_export_sink（#44）。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/SiemExportSink.java", "backend-java/src/main/java/com/corp/mcp/entity/SysAuditLog.java"], specs: ["siem_export_sink", "sys_audit_log", "wf_process_def", "sys_notification"] },
-      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.6.0.jar",
-        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.6.0 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
-        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.6.0", "Docker Compose", "44 MySQL Tables"] },
+      { id: "delivery", tier: "t5", icon: "📦", title: "单端口 Fat JAR & Docker", sub: "intellihub-backend-4.6.1.jar",
+        summary: "支持 ./scripts/build-and-start.sh 一键构建，及多阶段 Dockerfile + Docker Compose（内置 4.6.1 单端口交付、强密钥校验与 CLI 制品存储隔离）。",
+        files: ["scripts/build-and-start.sh", "Dockerfile", "docker-compose.yml", ".env.example"], specs: ["Fat JAR 4.6.1", "Docker Compose", "44 MySQL Tables"] },
     ];
 
     const FLOWS = [
@@ -456,15 +456,15 @@
       ] },
       { id: "i18n", label: "🌐 6 语言自动探测全栈", color: "#d97706", steps: [
         { from: "browser", to: "fe_i18n", text: "1. 首次访问按 OS/浏览器语言自动匹配 zh/en/ru/ja/ko/de，也可顶栏手动切换" },
-        { from: "fe_i18n", to: "portal", text: "2. i18n.js (111×6) 与 rAF 批处理 i18n-controls.js (655×5) 即时刷新全站界面" },
+        { from: "fe_i18n", to: "portal", text: "2. i18n.js (111×6) 与 rAF 批处理 i18n-controls.js (664×5) 即时刷新全站界面" },
         { from: "fe_i18n", to: "auth_filter", text: "3. 前端自动注入 Accept-Language Header，401/冻结与越权提示即时本地化" },
         { from: "controllers", to: "i18n_advice", text: "4. I18nResponseBodyAdvice 拦截全量 Controller 返回的 JSON message 字段" },
         { from: "i18n_advice", to: "crypto", text: "5. I18nService 结合 APP_DEFAULT_LOCALE=auto 与 42×6 properties 输出译文" },
       ] },
-      { id: "ci", label: "🚀 单端口 CI/CD (81+22)", color: "#10b981", steps: [
-        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 111×6 / 655×5、官网 53×6 及后端 42×6 全栈对齐" },
-        { from: "ci", to: "siem_svc", text: "2. Maven 执行 81 项 JUnit 5 单测（含 v4.6 SIEM 外推与透明三维健康度、v4.5 运行时防投毒与脱敏、vMCP、CLI 沙箱、OIDC PKCE、SSRF、RBAC/SoD）" },
-        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.6.0.jar" },
+      { id: "ci", label: "🚀 单端口 CI/CD (86+22)", color: "#10b981", steps: [
+        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 111×6 / 664×5、官网 53×6 及后端 42×6 全栈对齐" },
+        { from: "ci", to: "siem_svc", text: "2. Maven 执行 86 项 JUnit 5 单测（含 v4.6.1 Registry 脱敏鉴权/批量聚合/SIEM 有界队列重试/ih 异步 HITL、v4.5 防投毒脱敏、vMCP、CLI 沙箱、OIDC PKCE、SSRF、RBAC/SoD）" },
+        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-4.6.1.jar" },
         { from: "delivery", to: "db_iam", text: "4. Docker Compose 初始化 MySQL 8.0（44 张表），22 套件 E2E 全链路回归验收" },
       ] },
     ];

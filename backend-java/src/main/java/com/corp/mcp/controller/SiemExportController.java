@@ -29,7 +29,10 @@ public class SiemExportController {
         if (!sessionContext.hasPermission(iam, "C06")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "无权查看 SIEM 日志外推通道"));
         }
-        return ResponseEntity.ok(Map.of("items", siemService.listSinks()));
+        return ResponseEntity.ok(Map.of(
+                "items", siemService.listSinks(),
+                "queueStats", siemService.getQueueStats()
+        ));
     }
 
     @PostMapping

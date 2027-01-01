@@ -313,12 +313,48 @@ public final class BpmnTemplates {
             </bpmn:definitions>
             """;
 
+    public static final String CLI_HITL_XML = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                              xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                              xmlns:mcp="http://corp.internal/schema/mcp-bpmn"
+                              id="Defs_CliHitl_Fast" targetNamespace="http://corp.internal/bpmn">
+              <bpmn:process id="wf_cli_hitl_fast" name="CLI 高危子命令人工确认 (HITL) 审批流" isExecutable="true">
+                <bpmn:startEvent id="StartEvent_HITL" name="本地 ih 触发高危子命令挂起">
+                  <bpmn:outgoing>Flow_HITL_1</bpmn:outgoing>
+                </bpmn:startEvent>
+                <bpmn:userTask id="Task_HitlConfirm" name="安全审核员人工二次确认 (HITL)"
+                  mcp:assigneeType="ROLE" mcp:assigneeValue="TECH_REVIEWER,OPS_VERIFIER,PLATFORM_ADMIN" mcp:approvalMode="SINGLE" mcp:enforceSoD="true" mcp:slaHours="1">
+                  <bpmn:incoming>Flow_HITL_1</bpmn:incoming>
+                  <bpmn:outgoing>Flow_HITL_2</bpmn:outgoing>
+                </bpmn:userTask>
+                <bpmn:endEvent id="EndEvent_HITL" name="放行并签发 60s 零落盘执行票据">
+                  <bpmn:incoming>Flow_HITL_2</bpmn:incoming>
+                </bpmn:endEvent>
+                <bpmn:sequenceFlow id="Flow_HITL_1" sourceRef="StartEvent_HITL" targetRef="Task_HitlConfirm"/>
+                <bpmn:sequenceFlow id="Flow_HITL_2" sourceRef="Task_HitlConfirm" targetRef="EndEvent_HITL"/>
+              </bpmn:process>
+              <bpmndi:BPMNDiagram id="Diag_HITL_1">
+                <bpmndi:BPMNPlane id="Plane_HITL_1" bpmnElement="wf_cli_hitl_fast">
+                  <bpmndi:BPMNShape id="S_HITL_Start" bpmnElement="StartEvent_HITL"><dc:Bounds x="80" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_HITL_Confirm" bpmnElement="Task_HitlConfirm"><dc:Bounds x="190" y="140" width="180" height="80"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNShape id="S_HITL_End" bpmnElement="EndEvent_HITL"><dc:Bounds x="450" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+                  <bpmndi:BPMNEdge id="E_HITL_1" bpmnElement="Flow_HITL_1"><di:waypoint x="116" y="180"/><di:waypoint x="190" y="180"/></bpmndi:BPMNEdge>
+                  <bpmndi:BPMNEdge id="E_HITL_2" bpmnElement="Flow_HITL_2"><di:waypoint x="370" y="180"/><di:waypoint x="450" y="180"/></bpmndi:BPMNEdge>
+                </bpmndi:BPMNPlane>
+              </bpmndi:BPMNDiagram>
+            </bpmn:definitions>
+            """;
+
     public static String byTemplate(String tpl) {
         if ("HIGHRISK".equalsIgnoreCase(tpl)) return HIGHRISK_XML;
         if ("LITE".equalsIgnoreCase(tpl)) return LITE_XML;
         if ("NET_POLICY".equalsIgnoreCase(tpl)) return NET_POLICY_XML;
         if ("CLI_PUBLISH".equalsIgnoreCase(tpl)) return CLI_PUBLISH_XML;
         if ("BUNDLE_PUBLISH".equalsIgnoreCase(tpl)) return BUNDLE_PUBLISH_XML;
+        if ("CLI_HITL".equalsIgnoreCase(tpl)) return CLI_HITL_XML;
         return STANDARD_XML;
     }
 }

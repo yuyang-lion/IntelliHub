@@ -292,4 +292,15 @@ class CliPlatformTests {
             }
         }
     }
+
+    @Test
+    void ihWrapperScriptIncludesAsyncHitlPollingAndZeroDiskExec() {
+        String script = service.buildIhWrapperScript("https://ih.corp.internal");
+        assertTrue(script.contains("https://ih.corp.internal"));
+        assertTrue(script.contains("/api/v1/cli/hitl-orders/"));
+        assertTrue(script.contains("hitl-status"));
+        assertTrue(script.contains("ephemeralEnv"));
+        assertTrue(script.contains("${SPEC%%@*}"), "Bash parameter expansion must remain intact");
+        assertFalse(script.contains("__BASE_URL__"));
+    }
 }

@@ -60,6 +60,8 @@
             <div style="background:#f8fafc;padding:12px;border-radius:8px;font-size:12.5px;white-space:pre-line;color:#4b5563">{{ m.usageMd }}</div>
           </div>
 
+          <McpPolicyTopologyCard v-if="m.policyTopology" :topology="m.policyTopology" />
+
           <div v-if="m.invokeMode === 'LOCAL' && m.artifact" class="card" style="margin-bottom:16px;border-left:4px solid #0284c7">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <h3 style="font-size:15px">📦 Local 本地制品包与安全扫描报告</h3>
@@ -289,6 +291,7 @@ import { ref, computed, reactive, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import AssetHealthReportCard from "../components/AssetHealthReportCard.vue";
+import McpPolicyTopologyCard from "../components/McpPolicyTopologyCard.vue";
 
 const route = useRoute();
 const router = useRouter();

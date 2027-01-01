@@ -671,8 +671,65 @@ def main():
         art_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cli-artifacts", "CLI006010001")
         if os.path.exists(art_dir):
             shutil.rmtree(art_dir)
+
+    # 19g. Local ih HIGH_RISK Async HITL Suspend -> Process Center Approve -> PAT One-Time Claim -> 409 Anti-Replay + Reject Path
+    st_wq19, r_wq19 = login_account("wangqiang")
+    st_cg19, r_cg19 = login_account("chengong")
+    assert st_wq19 == 200 and st_cg19 == 200
+    tok_wq19, tok_cg19 = r_wq19["sessionToken"], r_cg19["sessionToken"]
+    st_wqpat, r_wqpat = req("GET", "/api/v1/pat", token=tok_wq19)
+    wq_pat = r_wqpat.get("patToken")
+    assert st_wqpat == 200 and wq_pat and wq_pat.startswith("ih_pat_")
+
+    # Trigger HIGH_RISK ticket via PAT -> 202 Accepted + real Process Center CLI_HITL order
+    st_ht1, r_ht1 = req("POST", "/api/v1/cli/exec-ticket", {
+        "commandName": "crm-cli", "subcommand": "order refund", "args": ["--orderId", "ORD-HITL-01"], "clientHost": "ih-wrapper"
+    }, token=wq_pat)
+    assert st_ht1 == 202 and r_ht1.get("hitlRequired") is True and str(r_ht1.get("hitlOrderNo", "")).startswith("CHITL"), f"Expected 202 CLI_HITL order, got {st_ht1} {r_ht1}"
+    hitl_ord = r_ht1["hitlOrderNo"]
+
+    # Poll while PENDING -> 200 PENDING
+    st_hp1, r_hp1 = req("GET", f"/api/v1/cli/hitl-orders/{hitl_ord}", token=wq_pat)
+    assert st_hp1 == 200 and r_hp1.get("hitlStatus") == "PENDING" and r_hp1.get("allowed") is False
+
+    # Reviewer (u_chengong) sees CLI_HITL order in Process Center todo with structured formInfo & approves
+    st_todo19, r_todo19 = req("GET", "/api/v1/portal/process-center/list?tab=todo", token=tok_cg19)
+    assert st_todo19 == 200
+    matched_hitl = next((o for o in r_todo19.get("items", []) if o.get("orderNo") == hitl_ord), None)
+    assert matched_hitl is not None and matched_hitl.get("orderType") == "CLI_HITL", f"CLI_HITL order {hitl_ord} missing from reviewer todo"
+    assert (matched_hitl.get("formInfo") or {}).get("subcommand") == "order refund"
+
+    st_app19, r_app19 = req("POST", f"/api/v1/portal/process-center/{hitl_ord}/action", {
+        "action": "APPROVE", "comment": "E2E 核验通过，放行 60s 零落盘凭据"
+    }, token=tok_cg19)
+    assert st_app19 == 200, f"HITL approve failed: {st_app19} {r_app19}"
+
+    # Requester polls -> APPROVED + receives 60s ephemeralEnv credentials once
+    st_hp2, r_hp2 = req("GET", f"/api/v1/cli/hitl-orders/{hitl_ord}", token=wq_pat)
+    assert st_hp2 == 200 and r_hp2.get("hitlStatus") == "APPROVED" and r_hp2.get("allowed") is True
+    assert r_hp2.get("ttlSeconds") == 60 and "CRM_API_TOKEN" in (r_hp2.get("ephemeralEnv") or {})
+
+    # Replay attempt -> MUST be rejected with 409 HITL_TICKET_ALREADY_CLAIMED
+    st_hp3, r_hp3 = req("GET", f"/api/v1/cli/hitl-orders/{hitl_ord}", token=wq_pat)
+    assert st_hp3 == 409 and r_hp3.get("error") == "HITL_TICKET_ALREADY_CLAIMED"
+
+    # Reject path verification
+    st_ht2, r_ht2 = req("POST", "/api/v1/cli/exec-ticket", {
+        "commandName": "crm-cli", "subcommand": "order refund", "args": ["--orderId", "ORD-HITL-02"], "clientHost": "ih-wrapper"
+    }, token=wq_pat)
+    assert st_ht2 == 202 and r_ht2.get("hitlOrderNo")
+    hitl_ord_rej = r_ht2["hitlOrderNo"]
+    st_rej19, _ = req("POST", f"/api/v1/portal/process-center/{hitl_ord_rej}/action", {
+        "action": "REJECT", "comment": "E2E 驳回高危退费"
+    }, token=tok_cg19)
+    assert st_rej19 == 200
+    st_hpr, r_hpr = req("GET", f"/api/v1/cli/hitl-orders/{hitl_ord_rej}", token=wq_pat)
+    assert st_hpr == 200 and r_hpr.get("hitlStatus") == "REJECTED" and r_hpr.get("allowed") is False
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_wq19)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_cg19)
     req("POST", "/api/v1/auth/logout", {}, token=tok_adm18)
-    print("PASS: Enterprise CLI Platform (4-state linkage, BPMN gate, PAT updates, SSRF guard, CLI_WRAPPER bridge & real binary upload) verified")
+    print("PASS: Enterprise CLI Platform (4-state linkage, BPMN gate, PAT updates, SSRF guard, CLI_WRAPPER bridge, real binary upload & async HITL loop) verified")
 
     # 20. Virtual Aggregated MCP (vMCP / Role Bundles) + Dynamic Tool Discovery + Preview as User
     print("\n=== 20. Virtual Aggregated MCP (vMCP / Role Bundles) & Dynamic Tool Search ===")
@@ -859,9 +916,10 @@ def main():
     assert st_adm22 == 200 and r_adm22.get("sessionToken")
     tok_adm22 = r_adm22["sessionToken"]
 
-    # 22a. SIEM sinks list + SSRF guard on loopback & metadata + create/test/delete
+    # 22a. SIEM sinks list + bounded queueStats + SSRF guard on loopback & metadata + create/test/delete
     st_sl, r_sl = req("GET", "/api/v1/console/audit/siem-sinks", token=tok_adm22)
     assert st_sl == 200 and len(r_sl.get("items", [])) >= 2
+    assert r_sl.get("queueStats", {}).get("queueCapacity") == 256
 
     st_ssrf1, _ = req("POST", "/api/v1/console/audit/siem-sinks", {
         "name": "Bad Loopback", "sinkType": "WEBHOOK_JSON", "endpointUrl": "http://127.0.0.1:9999/siem"
@@ -886,11 +944,17 @@ def main():
     finally:
         req("DELETE", f"/api/v1/console/audit/siem-sinks/{r_sc['id']}", token=tok_adm22)
 
-    # 22b. 3D Asset Health Ratings (transparent checks + 100% real 7d trendDays) across MCP, Skill & CLI plazas
+    # 22b. 3D Asset Health Ratings (batched 7d SQL + checks) & Single-MCP Policy Topology
     st_m22, r_m22 = req("GET", "/api/v1/market/mcps", token=tok_adm22)
     assert st_m22 == 200 and len(r_m22["items"]) >= 3
     hs_m = r_m22["items"][0].get("healthScore")
     assert hs_m and hs_m["overallGrade"] in ("A", "B", "C") and len(hs_m["trendDays"]) == 7 and len(hs_m["checks"]) >= 6
+
+    st_md22, r_md22 = req("GET", "/api/v1/market/mcps/M0060100021", token=tok_adm22)
+    assert st_md22 == 200
+    topo22 = r_md22.get("policyTopology")
+    assert topo22 and topo22.get("gatewayPath") == "/mcp/v1/M0060100021" and topo22.get("secretRedlineLocked") is True
+    assert topo22.get("contractStatus") == "LOCKED" and topo22.get("ssrfProtected") is True
 
     st_sk22, r_sk22 = req("GET", "/api/v1/market/skills", token=tok_adm22)
     assert st_sk22 == 200 and len(r_sk22["items"]) >= 1
@@ -903,17 +967,24 @@ def main():
     assert hs_cli.get("overallGrade") in ("A", "B", "C") and hs_cli.get("reliabilityScore", 0) >= 90
     assert len(hs_cli.get("checks", [])) >= 6
 
-    # 22c. Official MCP Registry Read-Only Discovery API (/v1/servers) — unauthenticated + circuit-break hiding!
+    # 22c. Official MCP Registry Read-Only Discovery API (/v1/servers) — sanitized metadata + circuit-break hiding + real vMCP aggregation!
     st_reg, r_reg = req("GET", "/v1/servers?limit=20")
     assert st_reg == 200 and r_reg["metadata"]["registry_spec"] == "mcp-registry/v0.1"
     assert len(r_reg["servers"]) >= 4
     srv_names = [s["server"]["name"] for s in r_reg["servers"]]
     assert "com.intellihub/order-business-mcp" in srv_names
+    for entry in r_reg["servers"]:
+        ih_meta = entry["server"]["_meta"]["io.intellihub/registry"]
+        assert "orgName" not in ih_meta, "/v1/servers must not leak internal orgName"
+        assert "healthScore" not in ih_meta, "/v1/servers must expose sanitized healthSummary only"
+        hs_pub = ih_meta.get("healthSummary") or {}
+        assert "checks" not in hs_pub and "calls7d" not in hs_pub and "trendDays" not in hs_pub
+        assert hs_pub.get("overallGrade") in ("A", "B", "C")
 
     st_reg1, r_reg1 = req("GET", "/v1/servers/com.intellihub/order-business-mcp")
     assert st_reg1 == 200 and r_reg1["server"]["remotes"][0]["type"] == "streamable-http"
 
-    # Circuit-broken MCP MUST automatically disappear from /v1/servers!
+    # Circuit-broken MCP MUST automatically disappear from /v1/servers AND degrade any vMCP bundle referencing it!
     try:
         req("POST", "/api/v1/console/runtime-guard/contracts/M0060100021/simulate-drift", {}, token=tok_adm22)
         st_reg_brk, r_reg_brk = req("GET", "/v1/servers")
@@ -921,6 +992,13 @@ def main():
         assert "com.intellihub/order-business-mcp" not in brk_names, "Circuit-broken MCP must be hidden from /v1/servers"
         st_reg_404, _ = req("GET", "/v1/servers/com.intellihub/order-business-mcp")
         assert st_reg_404 == 404
+        # Check vMCP bundles referencing M0060100021 show real isolatedSources >= 1 (no longer hardcoded 94/A)
+        iso_bundles = [
+            s for s in r_reg_brk["servers"]
+            if s["server"]["_meta"]["io.intellihub/registry"].get("kind") == "VMCP_BUNDLE"
+            and (s["server"]["_meta"]["io.intellihub/registry"].get("healthSummary") or {}).get("isolatedSources", 0) >= 1
+        ]
+        assert len(iso_bundles) >= 1, "vMCP bundle referencing circuit-broken MCP must report isolatedSources >= 1"
     finally:
         req("POST", "/api/v1/console/runtime-guard/contracts/M0060100021/restore-baseline", {}, token=tok_adm22)
 

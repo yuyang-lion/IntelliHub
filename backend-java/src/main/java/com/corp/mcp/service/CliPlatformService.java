@@ -59,6 +59,21 @@ public class CliPlatformService {
     @Autowired(required = false)
     private SysAuditLogService sysAuditLog;
 
+    @Autowired(required = false)
+    private McpOrderMapper orderMapper;
+
+    @Autowired(required = false)
+    private BpmnWorkflowEngine workflowEngine;
+
+    @Autowired(required = false)
+    private NotificationService notificationService;
+
+    public void setHitlDependencies(McpOrderMapper orderMapper, BpmnWorkflowEngine workflowEngine, NotificationService notificationService) {
+        this.orderMapper = orderMapper;
+        this.workflowEngine = workflowEngine;
+        this.notificationService = notificationService;
+    }
+
     public CliPlatformService(CliAssetMapper cliMapper,
                               CliCommandPolicyMapper policyMapper,
                               CliCredentialBindingMapper credMapper,
@@ -423,7 +438,7 @@ public class CliPlatformService {
                 CMD="%s"
                 CLI_CODE="%s"
                 LATEST="%s"
-                BASE_URL="${IH_BASE_URL:-%s}"
+                BASE_URL="${IH_BASE_URL:-__BASE_URL__}"
                 INSTALL_DIR="${IH_CLI_BIN_DIR:-$HOME/.intellihub/bin}"
                 mkdir -p "$INSTALL_DIR"
                 TARGET="$INSTALL_DIR/$CMD"
@@ -495,7 +510,7 @@ public class CliPlatformService {
                 #!/usr/bin/env bash
                 # IntelliHub (智枢) Controlled CLI Launcher (`ih`) — Zero-Disk Credential Injection & Self-Update
                 set -euo pipefail
-                BASE_URL="${IH_BASE_URL:-%s}"
+                BASE_URL="${IH_BASE_URL:-__BASE_URL__}"
                 if [[ "${1:-}" == "cli" && "${2:-}" == "check" ]]; then
                   CMD="${3:?Usage: ih cli check <commandName> [currentVersion]}"
                   CUR="${4:-v0.0.0}"
@@ -514,6 +529,12 @@ public class CliPlatformService {
                   curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/updates/script/$CMD" | IH_BASE_URL="$BASE_URL" IH_PAT="$IH_PAT" IH_CLI_BIN_DIR="${IH_CLI_BIN_DIR:-$HOME/.intellihub/bin}" bash
                   exit 0
                 fi
+                if [[ "${1:-}" == "cli" && "${2:-}" == "hitl-status" ]]; then
+                  ORD="${3:?Usage: ih cli hitl-status <hitlOrderNo>}"
+                  curl -fsSL -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" "$BASE_URL/api/v1/cli/hitl-orders/$ORD"
+                  echo ""
+                  exit 0
+                fi
                 if [[ "${1:-}" == "run" ]]; then
                   shift
                   CMD="${1:?Usage: ih run <commandName> <subcommand> [args...]}"
@@ -524,19 +545,95 @@ public class CliPlatformService {
                   if command -v python3 >/dev/null 2>&1; then
                     ARGS_JSON="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@")"
                   fi
-                  echo "[ih] Requesting zero-disk execution ticket from $BASE_URL for $CMD..."
-                  curl -fsSL -X POST -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" -H "Content-Type: application/json" \
-                    -d "{\\"commandName\\":\\"$CMD\\",\\"subcommand\\":\\"$SUB\\",\\"args\\":$ARGS_JSON}" \
-                    "$BASE_URL/api/v1/cli/exec-ticket"
+                  echo "[ih] Requesting zero-disk execution ticket from $BASE_URL for $CMD $SUB..."
+                  RESP_FILE="$(mktemp)"
+                  trap 'rm -f "$RESP_FILE"' EXIT
+                  HTTP_CODE="$(curl -sS -o "$RESP_FILE" -w "%{http_code}" -X POST \
+                    -H "Authorization: Bearer ${IH_PAT:?Set IH_PAT first}" -H "Content-Type: application/json" \
+                    -d "{\\"commandName\\":\\"$CMD\\",\\"subcommand\\":\\"$SUB\\",\\"args\\":$ARGS_JSON,\\"clientHost\\":\\"ih-wrapper\\"}" \
+                    "$BASE_URL/api/v1/cli/exec-ticket")"
+                  if [[ "$HTTP_CODE" == "202" ]] && command -v python3 >/dev/null 2>&1; then
+                    HITL_ORD="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("hitlOrderNo",""))' "$RESP_FILE")"
+                    HITL_MSG="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("message",""))' "$RESP_FILE")"
+                    echo "⏳ [ih] $HITL_MSG"
+                    if [[ -n "$HITL_ORD" ]]; then
+                      TIMEOUT="${IH_HITL_TIMEOUT_SEC:-300}"
+                      ELAPSED=0
+                      echo "👉 [ih] Waiting for Process Center HITL approval ($HITL_ORD) — polling every 2s (timeout ${TIMEOUT}s)..."
+                      while [[ "$ELAPSED" -lt "$TIMEOUT" ]]; do
+                        sleep 2
+                        ELAPSED=$((ELAPSED + 2))
+                        POLL_CODE="$(curl -sS -o "$RESP_FILE" -w "%{http_code}" \
+                          -H "Authorization: Bearer ${IH_PAT}" "$BASE_URL/api/v1/cli/hitl-orders/$HITL_ORD")"
+                        if [[ "$POLL_CODE" == "200" ]]; then
+                          H_ST="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("hitlStatus",""))' "$RESP_FILE")"
+                          if [[ "$H_ST" == "APPROVED" ]]; then
+                            echo "✅ [ih] HITL order $HITL_ORD approved! Received 60s zero-disk ephemeral credentials."
+                            HTTP_CODE="200"
+                            break
+                          elif [[ "$H_ST" == "REJECTED" || "$H_ST" == "EXPIRED" ]]; then
+                            echo "❌ [ih] HITL order $HITL_ORD $H_ST: $(cat "$RESP_FILE")" >&2
+                            exit 43
+                          fi
+                        fi
+                      done
+                      if [[ "$HTTP_CODE" != "200" ]]; then
+                        echo "⏰ [ih] Timed out waiting for HITL approval ($HITL_ORD)." >&2
+                        exit 124
+                      fi
+                    fi
+                  fi
+                  if [[ "$HTTP_CODE" != "200" ]]; then
+                    echo "❌ [ih] Execution denied (HTTP $HTTP_CODE): $(cat "$RESP_FILE")" >&2
+                    exit 1
+                  fi
+                  if command -v python3 >/dev/null 2>&1; then
+                    python3 - "$RESP_FILE" "$CMD" "$SUB" "$BASE_URL" "$@" <<'PYEOF'
+import json, os, shutil, subprocess, sys, time, urllib.request
+resp = json.load(open(sys.argv[1]))
+cmd, sub, base_url = sys.argv[2], sys.argv[3], sys.argv[4]
+extra_args = sys.argv[5:]
+bin_dir = os.environ.get("IH_CLI_BIN_DIR", os.path.expanduser("~/.intellihub/bin"))
+exe = os.path.join(bin_dir, cmd) if os.path.isfile(os.path.join(bin_dir, cmd)) else shutil.which(cmd)
+if not exe:
+    print(json.dumps(resp, ensure_ascii=False, indent=2))
+    sys.exit(0)
+env = os.environ.copy()
+for k, v in (resp.get("ephemeralEnv") or {}).items():
+    env[str(k)] = str(v)
+argv = [exe] + ([p for p in sub.split() if p] if sub else []) + extra_args
+t0 = time.time()
+p = subprocess.run(argv, env=env)
+ms = int((time.time() - t0) * 1000)
+try:
+    req = urllib.request.Request(
+        base_url + "/api/v1/cli/exec-report",
+        data=json.dumps({
+            "commandName": cmd, "subcommand": sub, "traceId": resp.get("traceId", ""),
+            "execMode": "LOCAL_WRAPPER", "exitCode": p.returncode, "latencyMs": ms,
+            "outputSummary": f"Local ih execution exited with code {p.returncode}"
+        }).encode(),
+        headers={"Authorization": "Bearer " + os.environ.get("IH_PAT", ""), "Content-Type": "application/json"},
+        method="POST"
+    )
+    urllib.request.urlopen(req, timeout=3)
+except Exception:
+    pass
+sys.exit(p.returncode)
+PYEOF
+                    exit $?
+                  fi
+                  cat "$RESP_FILE"
                   echo ""
                   exit 0
                 fi
                 echo "IntelliHub Controlled CLI Launcher (ih) — Usage:"
-                echo "  ih cli check <cmd> [ver]     Check latest BPMN-approved version & recall policy"
-                echo "  ih cli install <cmd>[@ver]   Install BPMN-approved CLI with SHA-256 verification"
-                echo "  ih cli upgrade <cmd>         Upgrade local CLI with backup & automatic rollback"
-                echo "  ih run <cmd> <subcmd> [args] Execute with zero-disk credential injection"
-                """.formatted(origin);
+                echo "  ih cli check <cmd> [ver]       Check latest BPMN-approved version & recall policy"
+                echo "  ih cli install <cmd>[@ver]     Install BPMN-approved CLI with SHA-256 verification"
+                echo "  ih cli upgrade <cmd>           Upgrade local CLI with backup & automatic rollback"
+                echo "  ih cli hitl-status <orderNo>   Check status of a suspended HIGH_RISK HITL order"
+                echo "  ih run <cmd> <subcmd> [args]   Execute with zero-disk credentials & async HITL polling"
+                """.replace("__BASE_URL__", origin);
     }
 
     // ===================== Anti-Injection & Policy Guardrail Engine =====================
@@ -623,8 +720,14 @@ public class CliPlatformService {
         String maskedArgs = maskSensitiveArgs(args);
 
         if (!pd.allowed()) {
+            String hitlOrderNo = "";
+            if (pd.hitlRequired() && orderMapper != null && workflowEngine != null) {
+                hitlOrderNo = createCliHitlApprovalOrder(cli, subcommand, args, maskedArgs, clientHost, clientCliVersion, traceId, userId, userName);
+            }
             recordExecAudit(traceId, cli, subcommand, "LOCAL_WRAPPER", userId, userName, clientHost,
-                    clientCliVersion, maskedArgs, pd.decisionCode(), "", pd.forceUpgradeRequired() ? 426 : 403, 8, pd.reason());
+                    clientCliVersion, maskedArgs, pd.decisionCode(), hitlOrderNo,
+                    pd.forceUpgradeRequired() ? 426 : (pd.hitlRequired() ? 202 : 403), 8,
+                    !hitlOrderNo.isBlank() ? (pd.reason() + "（已自动生成流程中心 HITL 工单 " + hitlOrderNo + "）") : pd.reason());
             Map<String, Object> err = new LinkedHashMap<>();
             err.put("allowed", false);
             err.put("hitlRequired", pd.hitlRequired());
@@ -632,7 +735,17 @@ public class CliPlatformService {
             err.put("decision", pd.decisionCode());
             err.put("riskLevel", pd.riskLevel());
             err.put("traceId", traceId);
-            err.put("message", pd.reason());
+            if (!hitlOrderNo.isBlank()) {
+                err.put("hitlOrderNo", hitlOrderNo);
+                err.put("hitlStatus", "PENDING");
+                err.put("pollUrl", "/api/v1/cli/hitl-orders/" + hitlOrderNo);
+                err.put("pollIntervalSec", 2);
+                err.put("expiresInSec", 300);
+                err.put("processCenterUrl", "/portal/processes");
+                err.put("message", "高危子命令「" + subcommand + "」已挂起并推送至流程中心审批（工单 " + hitlOrderNo + "），终端可轮询等待放行");
+            } else {
+                err.put("message", pd.reason());
+            }
             if (pd.forceUpgradeRequired()) {
                 err.put("latestVersion", cli.getActiveVersion());
                 err.put("upgradeCommand", "ih cli upgrade " + cli.getCommandName());
@@ -640,6 +753,149 @@ public class CliPlatformService {
             return err;
         }
 
+        return buildEphemeralTicketResponse(cli, subcommand, maskedArgs, clientHost, clientCliVersion,
+                traceId, pd.decisionCode(), "", userId, userName);
+    }
+
+    private String createCliHitlApprovalOrder(CliAsset cli, String subcommand, List<String> args, String maskedArgs,
+                                              String clientHost, String clientCliVersion, String traceId,
+                                              String userId, String userName) {
+        String orderNo = "CHITL" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+        McpOrder order = new McpOrder();
+        order.setOrderNo(orderNo);
+        order.setOrderType("CLI_HITL");
+        order.setTitle("CLI 高危命令人工确认 (HITL) · " + cli.getCommandName() + " " + (subcommand != null ? subcommand : ""));
+        order.setMcpCode(cli.getCliCode());
+        order.setAppCode(cli.getCliCode());
+        order.setOrgCode("00601");
+        order.setApplicantId(userId);
+        order.setApplicantName(userName != null && !userName.isBlank() ? userName : userId);
+        order.setFlowStatus("IN_PROGRESS");
+        order.setReason("本地终端 (" + (clientHost != null ? clientHost : "ih-wrapper") + ") 请求执行高危 CLI 子命令「"
+                + cli.getCommandName() + " " + (subcommand != null ? subcommand : "")
+                + (maskedArgs != null && !maskedArgs.isBlank() ? (" " + maskedArgs) : "")
+                + "」，已由智枢挂起等待安全审核员人工二次确认（Trace: " + traceId + "）");
+        order.setStatus("PENDING");
+        order.setCreatedAt(LocalDateTime.now().format(DT_MIN));
+        order.setSecurityLevel("HIGH");
+        orderMapper.insert(order);
+
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        ctx.put("cliCode", cli.getCliCode());
+        ctx.put("commandName", cli.getCommandName());
+        ctx.put("subcommand", subcommand != null ? subcommand : "");
+        ctx.put("args", args != null ? args : List.of());
+        ctx.put("maskedArgs", maskedArgs != null ? maskedArgs : "");
+        ctx.put("clientHost", clientHost != null ? clientHost : "ih-wrapper");
+        ctx.put("clientCliVersion", clientCliVersion != null ? clientCliVersion : "");
+        ctx.put("traceId", traceId);
+        ctx.put("requesterUserId", userId);
+        ctx.put("requesterName", userName != null ? userName : userId);
+        ctx.put("ttlSeconds", 60);
+        ctx.put("expiresAtEpochSec", java.time.Instant.now().getEpochSecond() + 300L);
+        workflowEngine.startCliHitlWorkflow(cli, order, ctx);
+
+        if (notificationService != null) {
+            for (String reviewerId : List.of("u_chengong", "u_zhangwei", "u_admin")) {
+                if (reviewerId.equals(userId)) continue;
+                try {
+                    notificationService.notifyUser(
+                            reviewerId,
+                            "高危 CLI 终端执行待确认（" + orderNo + "）",
+                            (userName != null ? userName : userId) + " 正在通过本地 ih 请求执行高危子命令「"
+                                    + cli.getCommandName() + " " + subcommand + "」，请尽快在流程中心确认放行或驳回。",
+                            "HIGH_RISK_HITL",
+                            orderNo);
+                } catch (Exception ignored) {}
+            }
+        }
+        return orderNo;
+    }
+
+    /**
+     * Polls a suspended CLI_HITL approval order; once APPROVED, atomically claims it ONCE
+     * and issues a 60s zero-disk ephemeral credential execution ticket.
+     */
+    public Map<String, Object> pollOrClaimHitlTicket(String orderNo, String userId, String userName, boolean isAdmin) {
+        if (orderMapper == null || workflowEngine == null) {
+            throw new IllegalStateException("流程引擎未就绪");
+        }
+        McpOrder order = orderMapper.selectById(orderNo);
+        if (order == null || !"CLI_HITL".equals(order.getOrderType())) {
+            throw new NoSuchElementException("高危 CLI 审批单不存在：" + orderNo);
+        }
+        if (!isAdmin && order.getApplicantId() != null && !order.getApplicantId().equals(userId)) {
+            throw new SecurityException("无权轮询或领取他人的高危 CLI 执行票据");
+        }
+
+        Map<String, Object> ctx = workflowEngine.getOrderContext(orderNo);
+        long expSec = 0L;
+        if (ctx.get("expiresAtEpochSec") instanceof Number n) expSec = n.longValue();
+        boolean expired = expSec > 0 && java.time.Instant.now().getEpochSecond() > expSec;
+
+        if ("PENDING".equals(order.getStatus())) {
+            if (expired) {
+                order.setStatus("REJECTED");
+                order.setComment("超过 5 分钟未审批，高危执行请求已自动超时失效");
+                orderMapper.updateById(order);
+                return Map.of(
+                        "orderNo", orderNo,
+                        "hitlStatus", "EXPIRED",
+                        "allowed", false,
+                        "message", "高危执行审批超时（>300s），请重新发起 ih run 命令"
+                );
+            }
+            return Map.of(
+                    "orderNo", orderNo,
+                    "hitlStatus", "PENDING",
+                    "allowed", false,
+                    "pollIntervalSec", 2,
+                    "message", "审批中，等待流程中心安全审核员确认放行..."
+            );
+        }
+
+        if ("REJECTED".equals(order.getStatus())) {
+            return Map.of(
+                    "orderNo", orderNo,
+                    "hitlStatus", "REJECTED",
+                    "allowed", false,
+                    "comment", order.getComment() != null ? order.getComment() : "",
+                    "message", "审批人已驳回该高危 CLI 执行请求：" + (order.getComment() != null ? order.getComment() : "安全策略拒绝")
+            );
+        }
+
+        if ("APPROVED".equals(order.getStatus())) {
+            Map<String, Object> claimedCtx = workflowEngine.tryClaimCliHitlOrder(orderNo);
+            if (claimedCtx == null) {
+                throw new IllegalStateException("HITL_TICKET_ALREADY_CLAIMED");
+            }
+            CliAsset cli = cliMapper.selectById(order.getMcpCode());
+            if (cli == null || !"PUBLISHED".equals(cli.getStatus())) {
+                throw new SecurityException("目标 CLI 已下架或不可用，无法签发执行票据");
+            }
+            String sub = String.valueOf(claimedCtx.getOrDefault("subcommand", ""));
+            String maskedArgs = String.valueOf(claimedCtx.getOrDefault("maskedArgs", ""));
+            String clientHost = String.valueOf(claimedCtx.getOrDefault("clientHost", "ih-wrapper"));
+            String cliVer = String.valueOf(claimedCtx.getOrDefault("clientCliVersion", ""));
+            String traceId = String.valueOf(claimedCtx.getOrDefault("traceId", "tr-cli-hitl-" + orderNo));
+
+            Map<String, Object> ticket = buildEphemeralTicketResponse(cli, sub, maskedArgs, clientHost, cliVer,
+                    traceId, "HITL_APPROVED", orderNo, userId, userName);
+            ticket.put("orderNo", orderNo);
+            ticket.put("hitlStatus", "APPROVED");
+            ticket.put("commandName", cli.getCommandName());
+            ticket.put("subcommand", sub);
+            ticket.put("approverComment", order.getComment() != null ? order.getComment() : "");
+            return ticket;
+        }
+
+        return Map.of("orderNo", orderNo, "hitlStatus", order.getStatus(), "allowed", false, "message", "工单状态：" + order.getStatus());
+    }
+
+    private Map<String, Object> buildEphemeralTicketResponse(CliAsset cli, String subcommand, String maskedArgs,
+                                                             String clientHost, String clientCliVersion,
+                                                             String traceId, String decisionCode, String hitlOrderNo,
+                                                             String userId, String userName) {
         // Build short-lived memory-only environment variables (zero-disk)
         List<CliCredentialBinding> bindings = listCredentials(cli.getCliCode());
         Map<String, String> envVars = new LinkedHashMap<>();
@@ -655,7 +911,9 @@ public class CliPlatformService {
         }
 
         recordExecAudit(traceId, cli, subcommand, "LOCAL_WRAPPER", userId, userName, clientHost,
-                clientCliVersion, maskedArgs, pd.decisionCode(), "", 0, 12, "已签发短时态执行票据（TTL " + ttl + "s，注入 " + envVars.size() + " 项内存凭据）");
+                clientCliVersion, maskedArgs, decisionCode, hitlOrderNo, 0, 12,
+                "已签发短时态执行票据（TTL " + ttl + "s，注入 " + envVars.size() + " 项内存凭据"
+                        + (hitlOrderNo != null && !hitlOrderNo.isBlank() ? ("，HITL 工单 " + hitlOrderNo + " 放行") : "") + "）");
 
         String upgradeHint = "";
         if (clientCliVersion != null && !clientCliVersion.isBlank()
@@ -668,7 +926,8 @@ public class CliPlatformService {
         ok.put("traceId", traceId);
         ok.put("ticketId", "tk_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         ok.put("ttlSeconds", ttl);
-        ok.put("decision", pd.decisionCode());
+        ok.put("decision", decisionCode);
+        if (hitlOrderNo != null && !hitlOrderNo.isBlank()) ok.put("hitlOrderNo", hitlOrderNo);
         ok.put("envVarKeys", new ArrayList<>(envVars.keySet()));
         ok.put("ephemeralEnv", envVars);
         ok.put("upgradeHint", upgradeHint);

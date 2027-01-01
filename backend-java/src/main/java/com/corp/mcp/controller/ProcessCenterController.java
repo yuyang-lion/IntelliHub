@@ -182,6 +182,7 @@ public class ProcessCenterController {
             case "SKILL_VERSION_PUBLISH" -> "Skill 新版本发布审批";
             case "CLI_PUBLISH" -> "CLI 工具上架审批";
             case "CLI_VERSION_PUBLISH" -> "CLI 新版本发布审批";
+            case "CLI_HITL" -> "CLI 高危命令人工确认 (HITL)";
             case "BUNDLE_PUBLISH" -> "岗位能力包 (vMCP) 发布审批";
             case "CONTRACT_REAPPROVE" -> "MCP 契约变更安全复审";
             case "NET_POLICY" -> "网络开通与外联放行申请";
@@ -378,14 +379,16 @@ public class ProcessCenterController {
         m.put("timeline", timeline);
         m.put("workflowName", trace != null ? trace.get("processName")
                 : ("NET_POLICY".equals(o.getOrderType()) ? "网络开通与外联放行审批流"
+                : ("CLI_HITL".equals(o.getOrderType()) ? "CLI 高危子命令人工确认 (HITL) 审批流"
                 : ("BUNDLE_PUBLISH".equals(o.getOrderType()) ? "平台标准岗位能力包（vMCP）发布审批流"
                 : (("CLI_PUBLISH".equals(o.getOrderType()) || "CLI_VERSION_PUBLISH".equals(o.getOrderType()))
-                        ? "平台标准 CLI 发布与版本升级审批流" : "正式授权标准两级审批流"))));
+                        ? "平台标准 CLI 发布与版本升级审批流" : "正式授权标准两级审批流")))));
         m.put("bpmnXmlSnapshot", trace != null ? trace.get("bpmnXmlSnapshot")
                 : ("NET_POLICY".equals(o.getOrderType()) ? BpmnWorkflowEngine.STANDARD_NET_POLICY_BPMN_XML
+                : ("CLI_HITL".equals(o.getOrderType()) ? BpmnWorkflowEngine.STANDARD_CLI_HITL_BPMN_XML
                 : ("BUNDLE_PUBLISH".equals(o.getOrderType()) ? BpmnWorkflowEngine.STANDARD_BUNDLE_PUBLISH_BPMN_XML
                 : (("CLI_PUBLISH".equals(o.getOrderType()) || "CLI_VERSION_PUBLISH".equals(o.getOrderType()))
-                        ? BpmnWorkflowEngine.STANDARD_CLI_PUBLISH_BPMN_XML : BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML))));
+                        ? BpmnWorkflowEngine.STANDARD_CLI_PUBLISH_BPMN_XML : BpmnWorkflowEngine.STANDARD_SUBSCRIBE_BPMN_XML)))));
         m.put("completedNodeIds", trace != null ? trace.get("completedNodeIds")
                 : ("APPROVED".equals(o.getStatus()) ? List.of("StartEvent_1", "Task_OrgReview", "Task_TechReview", "EndEvent_1") : List.of("StartEvent_1")));
         m.put("currentNodeIds", trace != null ? trace.get("currentNodeIds")
@@ -416,6 +419,20 @@ public class ProcessCenterController {
             npForm.put("port", netPolicy.getPort());
             npForm.put("egressRuleId", netPolicy.getEgressRuleId() != null ? netPolicy.getEgressRuleId() : "");
             m.put("formInfo", npForm);
+        } else if ("CLI_HITL".equals(o.getOrderType())) {
+            Map<String, Object> ctx = workflowEngine.getOrderContext(o.getOrderNo());
+            Map<String, Object> hitlForm = new LinkedHashMap<>();
+            hitlForm.put("cliCode", ctx.getOrDefault("cliCode", o.getMcpCode()));
+            hitlForm.put("commandName", ctx.getOrDefault("commandName", ""));
+            hitlForm.put("subcommand", ctx.getOrDefault("subcommand", ""));
+            hitlForm.put("maskedArgs", ctx.getOrDefault("maskedArgs", ""));
+            hitlForm.put("clientHost", ctx.getOrDefault("clientHost", "ih-wrapper"));
+            hitlForm.put("clientCliVersion", ctx.getOrDefault("clientCliVersion", ""));
+            hitlForm.put("traceId", ctx.getOrDefault("traceId", ""));
+            hitlForm.put("ttlSeconds", ctx.getOrDefault("ttlSeconds", 60));
+            hitlForm.put("claimed", Boolean.TRUE.equals(ctx.get("claimed")));
+            hitlForm.put("claimedAt", ctx.getOrDefault("claimedAt", ""));
+            m.put("formInfo", hitlForm);
         } else {
             m.put("formInfo", Map.of(
                     "invokeMode", mcp != null ? mcp.getInvokeMode() : "REMOTE",

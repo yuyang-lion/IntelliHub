@@ -10,6 +10,7 @@ import com.corp.mcp.service.CliPlatformService;
 import com.corp.mcp.service.CryptoService;
 import com.corp.mcp.service.IamMemoryStore;
 import com.corp.mcp.service.RuntimeGuardService;
+import com.corp.mcp.service.SiemExportService;
 import com.corp.mcp.service.UserSessionContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,6 +48,8 @@ public class PortalController {
     private RuntimeGuardService runtimeGuardService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AssetHealthService assetHealthService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SiemExportService siemExportService;
     private final ObjectMapper jsonMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -118,7 +121,62 @@ public class PortalController {
         if (assetHealthService != null) {
             map.put("healthScore", assetHealthService.scoreMcp(m));
         }
+        map.put("policyTopology", buildPolicyTopology(m, map.get("tools")));
         return map;
+    }
+
+    private void persistMcpAudit(McpAuditLog log) {
+        auditMapper.insert(log);
+        if (assetHealthService != null) assetHealthService.invalidateCache();
+        if (siemExportService != null) siemExportService.dispatchMcpCallAsync(log);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> buildPolicyTopology(McpService m, Object toolsObj) {
+        List<Map<String, Object>> tools = toolsObj instanceof List<?> list ? (List<Map<String, Object>>) list : List.of();
+        int readOnlyCnt = 0;
+        int writeCnt = 0;
+        int highRiskCnt = 0;
+        for (Map<String, Object> t : tools) {
+            String r = String.valueOf(t.getOrDefault("riskLevel", "READ_ONLY")).toUpperCase(Locale.ROOT);
+            if ("HIGH_RISK".equals(r)) highRiskCnt++;
+            else if ("WRITE".equals(r)) writeCnt++;
+            else readOnlyCnt++;
+        }
+        boolean broken = runtimeGuardService != null && runtimeGuardService.isCircuitBroken(m.getMcpCode());
+        String piiAction = "MASK";
+        if (runtimeGuardService != null) {
+            try {
+                Map<String, Object> pol = runtimeGuardService.getPolicy();
+                if (pol != null && pol.get("piiAction") != null) {
+                    piiAction = String.valueOf(pol.get("piiAction"));
+                }
+            } catch (Exception ignored) {}
+        }
+        String srcType = m.getSourceType() != null && !m.getSourceType().isBlank() ? m.getSourceType() : "NATIVE";
+        boolean isLocal = "LOCAL".equalsIgnoreCase(m.getInvokeMode());
+        String upstreamLabel = isLocal ? "本机隔离 Stdio 进程（免出网）"
+                : ("API_WRAPPER".equalsIgnoreCase(srcType) ? "存量 REST API 真实 HTTP 代理（SSRF 4 底线保护）"
+                : ("CLI_WRAPPER".equalsIgnoreCase(srcType) ? "企业 CLI 云端沙箱执行器（参数数组防注入 + 脱敏）"
+                : "受控远程 MCP 上游端点（SSRF 出网白名单保护）"));
+
+        Map<String, Object> topo = new LinkedHashMap<>();
+        topo.put("gatewayPath", isLocal ? "stdio://local/" + m.getNameEn() : "/mcp/v1/" + m.getMcpCode());
+        topo.put("authMode", m.getAuthMode() != null ? m.getAuthMode() : "OAUTH21_OR_BEARER");
+        topo.put("identityMode", m.getIdentityMode() != null ? m.getIdentityMode() : "OBO_TOKEN_EXCHANGE");
+        topo.put("invokeMode", m.getInvokeMode() != null ? m.getInvokeMode() : "REMOTE");
+        topo.put("sourceType", srcType);
+        topo.put("contractBroken", broken);
+        topo.put("contractStatus", broken ? "BROKEN" : "LOCKED");
+        topo.put("piiAction", piiAction);
+        topo.put("secretRedlineLocked", true);
+        topo.put("ssrfProtected", !isLocal);
+        topo.put("readOnlyCount", readOnlyCnt);
+        topo.put("writeCount", writeCnt);
+        topo.put("highRiskCount", highRiskCnt);
+        topo.put("hitlRequired", highRiskCnt > 0);
+        topo.put("upstreamLabel", upstreamLabel);
+        return topo;
     }
 
     @GetMapping("/api/v1/market/mcps")
@@ -424,7 +482,7 @@ public class PortalController {
             log.setReqSummary(engine.toJson(rawArgs));
             String respSummary = String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")));
             log.setRespSummary(respSummary.length() > 300 ? respSummary.substring(0, 300) : respSummary);
-            auditMapper.insert(log);
+            persistMcpAudit(log);
 
             if (cliHitl) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
@@ -499,7 +557,7 @@ public class PortalController {
         log.setStatus("200 OK");
         log.setReqSummary(engine.toJson(body.get("arguments")));
         log.setRespSummary(engine != null ? engine.toJson(finalResult) : "{\"BizCode\":\"0000\",\"status\":\"ok\"}");
-        auditMapper.insert(log);
+        persistMcpAudit(log);
 
         return ResponseEntity.ok(Map.of(
                 "statusCode", 200,
@@ -598,7 +656,7 @@ public class PortalController {
             log.setReqSummary(engine.toJson(args));
             String respSummary = String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")));
             log.setRespSummary(respSummary.length() > 300 ? respSummary.substring(0, 300) : respSummary);
-            auditMapper.insert(log);
+            persistMcpAudit(log);
 
             Map<String, Object> trace = new LinkedHashMap<>();
             trace.put("mcpCode", mcpCode);
@@ -629,7 +687,7 @@ public class PortalController {
         log.setStatus("200 OK");
         log.setReqSummary(engine.toJson(args));
         log.setRespSummary(engine.toJson(result));
-        auditMapper.insert(log);
+        persistMcpAudit(log);
 
         Map<String, Object> trace = new LinkedHashMap<>();
         trace.put("mcpCode", mcpCode);
@@ -1050,7 +1108,7 @@ public class PortalController {
                                 if (rr.blocked()) proxyOk = false;
                             }
                             log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
-                            auditMapper.insert(log);
+                            persistMcpAudit(log);
 
                             Map<String, Object> rpcResult = new LinkedHashMap<>();
                             rpcResult.put("isError", !proxyOk);
@@ -1084,7 +1142,7 @@ public class PortalController {
                     log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
                     String respTxt = String.valueOf(cliRes.getOrDefault("stdout", cliRes.getOrDefault("message", "")));
                     log.setRespSummary(respTxt.length() > 300 ? respTxt.substring(0, 300) : respTxt);
-                    auditMapper.insert(log);
+                    persistMcpAudit(log);
                 }
 
                 String textOut = cliOk
@@ -1132,7 +1190,7 @@ public class PortalController {
                 log.setStatus(nativeOk ? "200 OK" : "403 RUNTIME_PII_BLOCKED");
                 log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
                 log.setRespSummary(resultJson.length() > 300 ? resultJson.substring(0, 300) : resultJson);
-                auditMapper.insert(log);
+                persistMcpAudit(log);
             }
 
             Map<String, Object> callResult = new LinkedHashMap<>();

@@ -451,6 +451,7 @@ public class BpmnWorkflowEngine {
     public static final String STANDARD_NET_POLICY_BPMN_XML = BpmnTemplates.NET_POLICY_XML;
     public static final String STANDARD_CLI_PUBLISH_BPMN_XML = BpmnTemplates.CLI_PUBLISH_XML;
     public static final String STANDARD_BUNDLE_PUBLISH_BPMN_XML = BpmnTemplates.BUNDLE_PUBLISH_XML;
+    public static final String STANDARD_CLI_HITL_BPMN_XML = BpmnTemplates.CLI_HITL_XML;
 
     public Map<String, Object> startBundleWorkflowForOrder(McpBundle bundle, McpOrder order, String actorId, String actorName) {
         if (bundle == null || order == null) return null;
@@ -493,6 +494,67 @@ public class BpmnWorkflowEngine {
             advanceFromNodes(List.of(start.id), graph, inst, order, null, ctx);
         }
         return getTrace(order.getOrderNo());
+    }
+
+    public Map<String, Object> startCliHitlWorkflow(CliAsset cli, McpOrder order, Map<String, Object> hitlCtx) {
+        if (cli == null || order == null) return null;
+        String xml = STANDARD_CLI_HITL_BPMN_XML;
+        BpmnGraph graph = parseXml(xml);
+        BpmnNode start = graph.nodes.values().stream().filter(n -> "StartEvent".equals(n.type)).findFirst().orElse(null);
+
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        if (hitlCtx != null) ctx.putAll(hitlCtx);
+        ctx.put("orderType", "CLI_HITL");
+        ctx.put("cliCode", cli.getCliCode());
+        ctx.put("commandName", cli.getCommandName());
+        ctx.put("claimed", false);
+
+        WfProcessInstance inst = new WfProcessInstance();
+        inst.setInstanceId("WFI" + Math.abs(System.nanoTime()) % 100000000L);
+        inst.setOrderNo(order.getOrderNo());
+        inst.setMcpCode(cli.getCliCode());
+        inst.setProcessDefId("WF_GLOBAL_CLI_HITL");
+        inst.setProcessName("CLI 高危子命令人工确认 (HITL) 审批流");
+        inst.setProcessVersion(1);
+        inst.setBpmnXmlSnapshot(xml);
+        inst.setCurrentNodeIds("[]");
+        inst.setCompletedNodeIds("[]");
+        inst.setRejectedNodeIds("[]");
+        inst.setContextJson(toJson(ctx));
+        inst.setStatus("RUNNING");
+        inst.setStartedAt(LocalDateTime.now());
+        instanceMapper.insert(inst);
+
+        if (start != null) {
+            advanceFromNodes(List.of(start.id), graph, inst, order, null, ctx);
+        }
+        return getTrace(order.getOrderNo());
+    }
+
+    public Map<String, Object> getOrderContext(String orderNo) {
+        if (orderNo == null || orderNo.isBlank() || instanceMapper == null) return Map.of();
+        WfProcessInstance inst = instanceMapper.selectOne(
+                new LambdaQueryWrapper<WfProcessInstance>().eq(WfProcessInstance::getOrderNo, orderNo));
+        if (inst == null || inst.getContextJson() == null || inst.getContextJson().isBlank()) return Map.of();
+        return fromJsonMap(inst.getContextJson());
+    }
+
+    /**
+     * Atomically marks an APPROVED CLI_HITL order as claimed once (prevents replay of ephemeral credentials).
+     * Returns the stored context map on first claim, or null if already claimed / missing.
+     */
+    public synchronized Map<String, Object> tryClaimCliHitlOrder(String orderNo) {
+        if (orderNo == null || orderNo.isBlank() || instanceMapper == null) return null;
+        WfProcessInstance inst = instanceMapper.selectOne(
+                new LambdaQueryWrapper<WfProcessInstance>().eq(WfProcessInstance::getOrderNo, orderNo));
+        if (inst == null) return null;
+        Map<String, Object> ctx = fromJsonMap(inst.getContextJson());
+        if (Boolean.TRUE.equals(ctx.get("claimed"))) return null;
+        ctx.put("claimed", true);
+        ctx.put("claimedAt", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        inst.setContextJson(toJson(ctx));
+        instanceMapper.updateById(inst);
+        return ctx;
     }
 
     public Map<String, Object> startCliWorkflowForOrder(CliAsset cli, McpOrder order, String actorId, String actorName) {
@@ -849,11 +911,13 @@ public class BpmnWorkflowEngine {
                                     || "SKILL_VERSION_PUBLISH".equals(order.getOrderType())
                                     || "CLI_VERSION_PUBLISH".equals(order.getOrderType()))
                             ? "节点「" + tl.getNodeName() + "」通过，新版本已原子切换上线并开放更新服务，原运行版本已自动下线归档"
-                            : ("CLI_PUBLISH".equals(order.getOrderType())
+                            : ("CLI_HITL".equals(order.getOrderType())
+                                    ? "高危 CLI 命令人工确认已通过，本地 ih 终端轮询将在 2 秒内自动获取 60s 零落盘凭据并继续执行"
+                                    : ("CLI_PUBLISH".equals(order.getOrderType())
                                     ? "节点「" + tl.getNodeName() + "」通过，CLI 已正式上架至 CLI 广场并开放受控执行与更新服务"
                                     : ("SKILL_PUBLISH".equals(order.getOrderType())
                                     ? "节点「" + tl.getNodeName() + "」通过，Skill 已自动发布并上架至 Skill 广场"
-                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场"))));
+                                    : "节点「" + tl.getNodeName() + "」通过，全部 BPMN 流程已完成并同步发布至网关与广场")))));
             return Map.of("finished", true, "message", doneMsg);
         }
 

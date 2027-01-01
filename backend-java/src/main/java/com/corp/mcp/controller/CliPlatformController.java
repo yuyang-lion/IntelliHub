@@ -457,6 +457,28 @@ public class CliPlatformController {
         }
     }
 
+    @GetMapping("/api/v1/cli/hitl-orders/{orderNo}")
+    public ResponseEntity<?> pollCliHitlOrder(@PathVariable String orderNo) {
+        try {
+            boolean isAdmin = sessionContext.hasPermission(iam, "C11");
+            Map<String, Object> res = cliService.pollOrClaimHitlTicket(orderNo,
+                    sessionContext.getCurrentUserId(iam), sessionContext.getCurrentUserName(iam), isAdmin);
+            return ResponseEntity.ok(res);
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "HITL_ORDER_NOT_FOUND", "message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "FORBIDDEN", "message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            if ("HITL_TICKET_ALREADY_CLAIMED".equals(e.getMessage())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "HITL_TICKET_ALREADY_CLAIMED",
+                        "message", "该高危 CLI 审批单的一次性执行票据已被领取（防重放保护），如需再次执行请重新发起 ih run"
+                ));
+            }
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/v1/cli/exec-report")
     public ResponseEntity<?> execReport(@RequestBody Map<String, Object> body) {
         String codeOrCmd = body.get("cliCode") != null ? String.valueOf(body.get("cliCode"))
