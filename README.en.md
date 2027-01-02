@@ -32,7 +32,8 @@ Built with **Vue 3, Spring Boot 3, Java 17, MyBatis-Plus, MySQL 8.0, and `bpmn-j
 
 ## Platform Capabilities
 
-### 1. Unified AI Capability Center & Marketplaces
+### 1. Unified Employee Workbench & AI Capability Marketplaces
+- **Unified Employee Workbench (`/portal/workbench` · New in v5.1)**: Default landing page after login with the complete 8-item portal navigation, centered greeting & `⌘K` global command search (live asset/order suggestions plus `?q=` / `?mcp=` / `?skill=` handoff to AI Playground), left-side profile/PAT/7-day call trend sidebar with preferences drawer, SoD-001 pending approval cards with **in-place approval detail modal** (`ApprovalOrderDetailModal`), 4-tab authorized capabilities, and role-based recommendations.
 - **MCP Plaza & Standard Gateway**: Govern Remote (Streamable HTTP / SSE) and Local (STDIO) MCP servers over JSON-RPC 2.0 with an interactive Tool Inspector, self-service trials, formal authorization workflows, and 1-click IDE config snippets.
 - **Virtual Aggregated MCP (Role Bundles / vMCP)**: Bundle curated tools from Native MCPs, API-to-MCP proxies, and CLI wrappers into **one unified endpoint** (`/mcp/bundle/{code}`) per role with conflict-safe domain prefixes, Preview as User, and zero-touch hot reload. Toggle between **Direct Exposure** and **Dynamic Tool Search** (exposing only 2 meta-tools, cutting context token usage by 65%+ and eliminating 80-tool client warnings).
 - **AI Skill Plaza & Target Client Manager**: Standard `SKILL.md` progressive-disclosure file tree, prompt-injection & script AST scanning, real DB install/star metrics, and customizable target client templates (`Cursor`, `WorkBuddy`, `Claude Code`, `Antigravity`, `Dify`, or custom IDEs).
@@ -65,7 +66,7 @@ Built with **Vue 3, Spring Boot 3, Java 17, MyBatis-Plus, MySQL 8.0, and `bpmn-j
 ### 6. Dual-Engine AI Playground, Multi-Replica HA & K8s Delivery
 - **AI Playground**: Mount multiple Skills and Remote MCPs simultaneously against encrypted multi-provider LLMs with mandatory HITL confirmation for high-risk tools.
 - **Distributed Multi-Replica HA & K8s Production Delivery**: Ships with a zero-dependency JDK RESP2 Redis client and pluggable `DistributedStateProvider` (`APP_STATE_MODE=AUTO` stays 100% standalone in-memory when `APP_REDIS_URL` is unset, and switches seamlessly to multi-replica Redis coordination when configured): cluster-wide Lua sliding-window QPS rate limiting, Pub/Sub (`ih:cache:invalidate`) cache & policy broadcasts, atomic `SET NX EX` / `GETDEL` anti-replay locks for `CLI_HITL` & OIDC, K8s `/api/v1/health/live` & `/ready` probes with graceful shutdown SIEM draining, a built-in Cluster HA Console, a production Helm Chart (`deploy/helm/intellihub/`), and active-active `docker-compose.ha.yml`.
-- **Full-Stack 6-Language Support & Enterprise UX**: Automatic locale detection across English, Chinese, Russian, Japanese, Korean, and German (frontend + backend); unified table pagination, column pinning, and drag-resizing; backed by 107 automated unit tests, 26 E2E regression suites, Helm Lint, and CI i18n gates.
+- **Full-Stack 6-Language Support & Enterprise UX**: Automatic locale detection across English, Chinese, Russian, Japanese, Korean, and German (frontend + backend); unified table pagination, column pinning, and drag-resizing; backed by 108 automated unit tests, 27 E2E regression suites, Helm Lint, and CI i18n gates.
 
 ---
 

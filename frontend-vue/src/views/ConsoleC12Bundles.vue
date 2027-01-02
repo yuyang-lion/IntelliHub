@@ -4,21 +4,21 @@
     <template v-if="viewMode === 'list'">
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px">
         <div>
-          <h1 style="font-size:21px;font-weight:700;margin:0 0 4px">岗位能力包（虚拟聚合 MCP / vMCP）</h1>
+          <h1 style="font-size:21px;font-weight:700;margin:0 0 4px">vMCP 能力包（虚拟聚合 MCP）</h1>
           <p style="font-size:13px;color:#64748b;margin:0">
             将分散在原生 MCP、存量 API 代理与 CLI 封装中的精选工具按岗位打包为单一网关入口（1 条 URL），支持工具裁剪、动态发现与全员热更新。
           </p>
         </div>
         <div style="display:flex;gap:10px;align-items:center">
           <button v-if="items.length" class="btn btn-outline" @click="openPreview(items[0])">👁 按员工视角预览</button>
-          <button class="btn btn-primary" @click="openCreate">+ 新建岗位能力包</button>
+          <button class="btn btn-primary" @click="openCreate">+ 新建 vMCP 能力包</button>
         </div>
       </div>
 
       <!-- 4 KPI Cards -->
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px">
         <div class="card" style="padding:14px 18px">
-          <div style="font-size:12px;color:#64748b;font-weight:500">已发布岗位能力包</div>
+          <div style="font-size:12px;color:#64748b;font-weight:500">已发布 vMCP 能力包</div>
           <div style="font-size:26px;font-weight:800;color:#1677ff;margin:4px 0">{{ kpi.publishedCount }}</div>
           <div style="font-size:11.5px;color:#64748b">共 {{ kpi.totalCount }} 个 · 审批中 {{ kpi.pendingCount }} · 草稿 {{ kpi.draftCount }}</div>
         </div>

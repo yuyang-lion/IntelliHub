@@ -1226,10 +1226,10 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_wq25)
     print("PASS: v4.9 Channel Connectors (Install/App ID+Secret/Webhook), BPMN Node Hook & Mobile H5 Quick Approval verified")
 
-    print("\n[26/26] Testing v5.0 Distributed Multi-Replica HA, K8s Probes & Deployment Generator...")
+    print("\n[26/27] Testing v5.0 Distributed Multi-Replica HA, K8s Probes & Deployment Generator...")
     # 26a. Public Kubernetes Liveness & Readiness Probes (zero auth required)
     st_live, r_live = req("GET", "/api/v1/health/live")
-    assert st_live == 200 and r_live.get("status") == "UP" and r_live.get("version") == "5.0.0", f"Unexpected /health/live: {st_live} {r_live}"
+    assert st_live == 200 and r_live.get("status") == "UP" and r_live.get("version") == "5.1.0", f"Unexpected /health/live: {st_live} {r_live}"
 
     st_ready, r_ready = req("GET", "/api/v1/health/ready")
     assert st_ready == 200 and r_ready.get("ready") is True and r_ready.get("status") == "READY", f"Unexpected /health/ready: {st_ready} {r_ready}"
@@ -1268,7 +1268,35 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_wq26)
     print("PASS: v5.0 Distributed Multi-Replica HA, K8s Probes (/health/live & /ready), Rate-Limit/Broadcast Self-Tests & Helm Generator verified")
 
-    print("\n=== ALL 26 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n[27/27] Testing v5.1 Unified Employee Workbench (/api/v1/portal/workbench)...")
+    # 27a. Unauthenticated access MUST return 401
+    st_wb401, _ = req("GET", "/api/v1/portal/workbench")
+    assert st_wb401 == 401, f"Unauthenticated /portal/workbench must return 401, got {st_wb401}"
+
+    # 27b. Strict per-user isolation between admin and regular consumer (wangqiang)
+    st_wa, r_wa = login_account("admin", [ADMIN_INIT_PWD, INIT_PWD])
+    st_ww, r_ww = login_account("wangqiang")
+    assert st_wa == 200 and st_ww == 200
+    tok_wa = r_wa["sessionToken"]
+    tok_ww = r_ww["sessionToken"]
+
+    st_wba, r_wba = req("GET", "/api/v1/portal/workbench", token=tok_wa)
+    st_wbw, r_wbw = req("GET", "/api/v1/portal/workbench", token=tok_ww)
+    assert st_wba == 200 and st_wbw == 200
+    assert r_wba["profile"]["userId"] != r_wbw["profile"]["userId"]
+    assert r_wba["profile"]["canAccessConsole"] is True
+    assert r_wbw["profile"]["canAccessConsole"] is False
+    assert r_wba["profile"]["pat"]["patMasked"] != r_wbw["profile"]["pat"]["patMasked"], "PAT must be isolated per user"
+    assert len(r_wba["stats"]["dailyCalls7d"]) == 7 and len(r_wbw["stats"]["dailyCalls7d"]) == 7
+    assert isinstance(r_wba["capabilities"]["bundles"], list) and isinstance(r_wba["capabilities"]["mcps"], list)
+    assert isinstance(r_wba["capabilities"]["skills"], list) and isinstance(r_wba["capabilities"]["clis"], list)
+    assert isinstance(r_wba["recommendations"], list)
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_wa)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_ww)
+    print("PASS: v5.1 Unified Employee Workbench (401 guard, strict per-user PAT/profile isolation, 7d stats & recommendations) verified")
+
+    print("\n=== ALL 27 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

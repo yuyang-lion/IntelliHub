@@ -22,7 +22,7 @@
 
 ---
 
-**智枢（IntelliHub）** 是一套面向企业生产环境的 **AI 能力统一治理与零信任网关平台**，将分散在组织内的 **MCP（Model Context Protocol）服务、虚拟聚合 MCP（岗位能力包 / vMCP）、AI Skill（`SKILL.md`）与企业级 CLI 工具** 纳入同一套「注册发现 → 审批上架 → 零信任网关调用 → 运行时内容防护 → 全链路追踪与审计」闭环。
+**智枢（IntelliHub）** 是一套面向企业生产环境的 **AI 能力统一治理与零信任网关平台**，将分散在组织内的 **MCP（Model Context Protocol）服务、vMCP 能力包（虚拟聚合 MCP）、AI Skill（`SKILL.md`）与企业级 CLI 工具** 纳入同一套「注册发现 → 审批上架 → 零信任网关调用 → 运行时内容防护 → 全链路追踪与审计」闭环。
 
 平台基于 **Vue 3 + Spring Boot 3 + Java 17 + MyBatis-Plus + MySQL 8.0 + bpmn-js** 构建，采用 **单端口（`8080`）内嵌交付** 与 **全栈 6 国语言自动探测** 架构，开箱即用。
 
@@ -32,9 +32,10 @@
 
 ## 平台核心功能
 
-### 1. 四位一体 AI 能力中心与市场
+### 1. 统一员工工作台与四位一体 AI 能力中心
+- **统一员工工作台（`/portal/workbench` · v5.1 新增）**：员工登录后默认进入个人工作台，保留完整 8 项顶栏导航（`工作台` | `MCP 广场` | `Skill 广场` | `CLI 广场` | `vMCP 能力包` | `AI 实验场` | `我的服务与凭证` | `流程中心`）。内置通栏居中问候与 `⌘K` 全局指令搜索框（实时联想资产与待办，支持携带 `?q=` / `?mcp=` / `?skill=` 直达 AI 实验场）；左侧常驻个人档案、PAT 一键管理与近 7 日调用量/成功率/趋势图及个人偏好抽屉；右侧集成 SoD-001 待办审批卡片（支持原地弹出完整审批详情窗，背景保留在工作台不跳走）、4 类已获权能力页签与同部门高频未开通资产推荐。
 - **MCP 能力广场与标准网关**：统一纳管 Remote（Streamable HTTP / SSE）与 Local（STDIO）MCP 服务，原生兼容 JSON-RPC 2.0 协议，提供在线工具调测（Tool Inspector）、自助试用、正式授权申请及一键生成 AI IDE 接入配置。
-- **虚拟聚合 MCP（岗位能力包 / vMCP）**：按岗位或角色将原生 MCP、存量 API 代理与 CLI 封装中的精选工具聚合成 **1 条统一网关入口**（`/mcp/bundle/{code}`），支持工具白名单裁剪、防冲突域前缀、员工视角预览（Preview as User）与热更新；提供 **标准直接暴露** 与 **动态工具发现（仅暴露 2 个元工具，省 65%+ Token、消除客户端超工具上限告警）** 双模式。
+- **vMCP 能力包（虚拟聚合 MCP）**：按岗位或角色将原生 MCP、存量 API 代理与 CLI 封装中的精选工具聚合成 **1 条统一网关入口**（`/mcp/bundle/{code}`），支持工具白名单裁剪、防冲突域前缀、员工视角预览（Preview as User）与热更新；提供 **标准直接暴露** 与 **动态工具发现（仅暴露 2 个元工具，省 65%+ Token、消除客户端超工具上限告警）** 双模式。
 - **AI Skill 技能广场与客户端适配**：遵循 `SKILL.md` 目录树规范，支持渐进式披露文件预览、Prompt 注入与脚本 AST 安全扫描、真实安装/收藏统计；内置「接入客户端管理」集中维护 `Cursor`、`WorkBuddy`、`Claude Code`、`Antigravity`、`Dify` 及管理员自定义目标客户端的安装路径与命令模板。
 - **企业级 CLI 管理平台**：统一治理企业自研、商业厂商与开源 CLI，支持真实二进制制品包上传与 SHA-256 签名校验、多版本切换/回滚/漏洞强制升级召回及面向本地老版本的 PAT 更新服务；落地 **本地受控启动器 `ih`（零落盘内存态凭据注入 + 高危命令异步 HITL 轮询放行）** 与 **云端隔离沙箱 `CliSandboxExecutor`（`SUBPROCESS` / `DOCKER`，零 `sh -c`、超时强杀、输出脱敏）** 双模运行，支持 4 级子命令护栏及一键转换配套 Skill / MCP。
 
@@ -46,7 +47,7 @@
 
 ### 3. 零信任安全与 OWASP 运行时防护
 - **分层凭证与上架硬锁**：提供企业应用 API Key（`app_live_*`）与个人访问令牌 PAT（`ih_pat_*`），支持 24 小时双活平滑轮换；全栈强锁仅通过审批上架（`PUBLISHED && LISTED`）的资产允许暴露与调用。
-- **防 Rug-Pull 契约防篡改熔断**：资产审批上架自动锁定规范化 Tools SHA-256 基线指纹，实时检测多语种 Prompt 注入与契约静默篡改；发现异常立即熔断单 MCP 网关（`403 CONTRACT_DRIFT_BLOCKED`），并对关联 vMCP 岗位能力包执行 **局部隔离**（仅屏蔽异常源工具，其余健康工具不中断），支持逐行 Diff 核查与安全复审。
+- **防 Rug-Pull 契约防篡改熔断**：资产审批上架自动锁定规范化 Tools SHA-256 基线指纹，实时检测多语种 Prompt 注入与契约静默篡改；发现异常立即熔断单 MCP 网关（`403 CONTRACT_DRIFT_BLOCKED`），并对关联 vMCP 能力包执行 **局部隔离**（仅屏蔽异常源工具，其余健康工具不中断），支持逐行 Diff 核查与安全复审。
 - **响应 PII 与密钥红线实时脱敏**：全网关响应链路默认开启敏感数据自动掩码（手机号、身份证、银行卡、邮箱与自定义防 ReDoS 正则），内置强制锁定不可关闭的 **密钥红线规则**（`sk-*`、`AKIA*`、`ih_pat_*`、私钥等），配套零副作用安全演练台。
 - **出网 SSRF 防火墙与网络治理**：`OutboundUrlGuard` 内置 4 项不可绕过 SSRF 底线（阻断回环、云元数据、高危端口与 3xx 重定向），同步守护 API 代理、Nacos 集群、CLI 制品源、OIDC 发现与 SIEM 外推端点；配套平台域名 HTTPS 证书托管与跨网段网络开通审批流。
 
@@ -65,7 +66,7 @@
 ### 6. 双引擎 AI 实验场、多副本 HA 与 K8s 生产交付
 - **AI 双引擎实验场**：同步挂载多个 Skill 与 Remote MCP（含 API / CLI 封装服务），对接多供应商大模型（API Key AES-256 密文存储），高危工具触发人工二次确认（HITL）。
 - **分布式多副本高可用（HA）与 K8s 生产交付**：内置零依赖纯 JDK RESP2 Redis 客户端与可插拔 `DistributedStateProvider`（`APP_STATE_MODE=AUTO`：不配 `APP_REDIS_URL` 时 100% 保持单机零配置内存态，配置后无缝切入多副本协同），覆盖全集群 Lua 滑动窗口 QPS 限流、Pub/Sub（`ih:cache:invalidate`）缓存与安全策略毫秒级广播、`CLI_HITL` / OIDC 原子防重放锁、K8s 存活/就绪探针（`/api/v1/health/live` & `/ready`）与优雅停机排空 SIEM 队列；管控台内置「集群高可用与运行态」拓扑看板与自检工具，配套标准 Kubernetes Helm Chart（`deploy/helm/intellihub/`）与 2 副本双活 `docker-compose.ha.yml`。
-- **全栈 6 国语言 & 企业级交互**：支持简体中文、English、Русский、日本語、한국어、Deutsch 自动探测与前后端同步本地化；全站表格统一分页、列锁定与列宽拖拽记忆；内置自动化单元测试（107 项）、端到端回归（26 套件）、Helm Lint 与多语言门禁。
+- **全栈 6 国语言 & 企业级交互**：支持简体中文、English、Русский、日本語、한국어、Deutsch 自动探测与前后端同步本地化；全站表格统一分页、列锁定与列宽拖拽记忆；内置自动化单元测试（108 项）、端到端回归（27 套件）、Helm Lint 与多语言门禁。
 
 ---
 
@@ -76,7 +77,7 @@
 | 核心能力维度 | **IntelliHub 智枢** | 轻量 MCP 网关 / Proxy | MCP 目录 / Registry | 通用 Agent 编排平台 |
 | :--- | :---: | :---: | :---: | :---: |
 | **四类 AI 资产统一治理**（MCP + vMCP + Skill + CLI） | **原生全覆盖** | 仅 MCP 转发 | 仅元数据目录 | 侧重应用/工作流编排 |
-| **vMCP 岗位能力包 & 动态工具发现（省 65%+ Token）** | **内置** | 部分支持 | 不支持 | 需逐应用手工勾选 |
+| **vMCP 能力包 & 动态工具发现（省 65%+ Token）** | **内置** | 部分支持 | 不支持 | 需逐应用手工勾选 |
 | **存量 API 零代码封装 & Nacos 双向同步** | **内置** | 有限支持 | 不支持 | 需手工配插件/HTTP 节点 |
 | **企业级 CLI 受控启动（零落盘 `ih`）与云端隔离沙箱** | **内置** | 不支持 | 不支持 | 不支持 |
 | **OWASP 运行时护栏**（防 Rug-Pull 熔断 / PII & 密钥红线 / SSRF） | **内置** | 基础鉴权/限流 | 不支持 | 有限内容过滤 |
@@ -155,9 +156,9 @@ curl -X POST http://127.0.0.1:8080/mcp/v1/M0060100021 \
 </details>
 
 <details>
-<summary><strong>Q2. Agent 同时调用多个 MCP 时，vMCP 岗位能力包的「动态工具发现」如何运作、为何能省 65%+ Token？</strong></summary>
+<summary><strong>Q2. Agent 同时调用多个 MCP 时，vMCP 能力包的「动态工具发现」如何运作、为何能省 65%+ Token？</strong></summary>
 
-当多个 MCP 被聚合进同一个 vMCP 岗位能力包（`/mcp/bundle/{code}`）时，开启「动态工具发现」后，智枢只向客户端暴露 <code>discover_tools</code> 与 <code>invoke_tool</code> 两个轻量元工具，不再把几十上百个底层 Tool Schema 一次性塞进每轮对话上下文。Agent 按需检索最匹配的受控工具并通过 <code>invoke_tool</code> 代理执行，既可将上下文 Token 消耗降低 65%+，又彻底消除 Cursor / WorkBuddy 等客户端的「超过 80 工具上限」告警。
+当多个 MCP 被聚合进同一个 vMCP 能力包（`/mcp/bundle/{code}`）时，开启「动态工具发现」后，智枢只向客户端暴露 <code>discover_tools</code> 与 <code>invoke_tool</code> 两个轻量元工具，不再把几十上百个底层 Tool Schema 一次性塞进每轮对话上下文。Agent 按需检索最匹配的受控工具并通过 <code>invoke_tool</code> 代理执行，既可将上下文 Token 消耗降低 65%+，又彻底消除 Cursor / WorkBuddy 等客户端的「超过 80 工具上限」告警。
 </details>
 
 <details>

@@ -106,10 +106,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 
+const route = useRoute();
 const router = useRouter();
 const canConfigModels = computed(() => {
   try {
@@ -169,6 +170,22 @@ async function load() {
   if (configuredModels.value.length) {
     const def = configuredModels.value.find((x) => x.isDefault) || configuredModels.value[0];
     model.value = def.label;
+  }
+  // Support deep-links from Employee Workbench (?mcp=, ?skill=, ?q=)
+  const qMcp = typeof route.query.mcp === "string" ? route.query.mcp.trim() : "";
+  if (qMcp && !mountedMcps.value.includes(qMcp)) {
+    mountedMcps.value = [...mountedMcps.value, qMcp];
+  }
+  const qSkill = typeof route.query.skill === "string" ? route.query.skill.trim() : "";
+  if (qSkill && !mountedSkills.value.includes(qSkill)) {
+    mountedSkills.value = [...mountedSkills.value, qSkill];
+  }
+  const qPrompt = typeof route.query.q === "string" ? route.query.q.trim() : "";
+  if (qPrompt) {
+    input.value = qPrompt;
+    if (configuredModels.value.length) {
+      await send();
+    }
   }
 }
 

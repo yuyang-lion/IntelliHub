@@ -274,7 +274,7 @@ const router = useRouter();
 const sessionExpiredNotice = computed(() => route.query.reason === "expired");
 const ssoErrorNotice = ref("");
 
-function resolvePostLoginPath(defaultPath = "/portal/mcp") {
+function resolvePostLoginPath(defaultPath = "/portal/workbench") {
   const redir = typeof route.query.redirect === "string" ? route.query.redirect : "";
   if (redir && redir.startsWith("/") && !redir.startsWith("//") && !redir.startsWith("/login")) {
     return redir;
@@ -380,11 +380,11 @@ async function doSsoLogin(provider) {
       });
       persistAuthSession(r);
       toast(`✓ 已通过「${provider.name}」登录`);
-      router.push(resolvePostLoginPath("/portal/mcp"));
+      router.push(resolvePostLoginPath("/portal/workbench"));
       return;
     }
     // Production mode: initiate real OIDC Authorization Code + PKCE (S256) handshake
-    const target = encodeURIComponent(resolvePostLoginPath("/portal/mcp"));
+    const target = encodeURIComponent(resolvePostLoginPath("/portal/workbench"));
     const r = await api(`/api/v1/auth/sso/${encodeURIComponent(provider.id)}/authorize?mode=json&redirect=${target}`);
     if (r?.authorizeUrl) {
       toast(`正在前往「${provider.name}」完成企业单点认证...`);
@@ -429,7 +429,7 @@ async function doLocalLogin(type) {
       return;
     }
     toast(r.message);
-    router.push(resolvePostLoginPath("/portal/mcp"));
+    router.push(resolvePostLoginPath("/portal/workbench"));
   } catch (e) {
     toast(e.message);
   } finally {
@@ -481,7 +481,7 @@ async function submitForceChangePwd() {
     const r = await api("/api/v1/auth/change-password", { method: "POST", body: { newPassword: newPassword.value } });
     toast("✓ " + r.message);
     showForcePwdModal.value = false;
-    router.push(resolvePostLoginPath("/portal/mcp"));
+    router.push(resolvePostLoginPath("/portal/workbench"));
   } catch (e) {
     toast(e.message);
   }
@@ -515,7 +515,7 @@ async function handleOidcReturn() {
     });
     persistAuthSession(r);
     toast(r.message || "✓ 企业单点登录成功");
-    router.replace(r.redirect || "/portal/mcp");
+    router.replace(r.redirect || "/portal/workbench");
   } catch (e) {
     ssoErrorNotice.value = e.message;
     toast(e.message);

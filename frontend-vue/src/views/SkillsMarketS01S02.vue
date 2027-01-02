@@ -243,7 +243,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import PaginationBar from "../components/PaginationBar.vue";
@@ -264,6 +264,7 @@ const FALLBACK_CLIENTS = [
   { clientCode: "antigravity", name: "Antigravity", globalPath: "~/.agents/skills", projectPath: ".agents/skills", builtin: true },
 ];
 
+const route = useRoute();
 const router = useRouter();
 const items = ref([]);
 const { page, pageSize, pageSizes, total, pagedItems, resetPage } = usePagination(items, { pageSize: 12, pageSizes: [6, 12, 24, 48] });
@@ -385,5 +386,13 @@ async function star(code) {
   await openSkill(code);
 }
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+  const qCode = typeof route.query.code === "string" ? route.query.code.trim() : "";
+  if (qCode) {
+    try {
+      await openSkill(qCode);
+    } catch {}
+  }
+});
 </script>

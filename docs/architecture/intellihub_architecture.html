@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IntelliHub 智枢 v5.0 · 全栈动态交互式系统架构图</title>
+  <title>IntelliHub 智枢 v5.1 · 全栈动态交互式系统架构图</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -199,17 +199,17 @@
           <div class="logo">枢</div>
           <div>
             <div class="title-row">
-              <h1>IntelliHub · 智枢 v5.0 全栈动态交互架构图</h1>
+              <h1>IntelliHub · 智枢 v5.1 全栈动态交互架构图</h1>
               <span class="pill">K8s HA &amp; Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 107 Unit + 26 E2E + Helm PASS</span>
+              <span class="pill pill-ok">CI · 108 Unit + 27 E2E + Helm PASS</span>
             </div>
-            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 14 条动态业务链路实时观察光点流转</p>
+            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 15 条动态业务链路实时观察光点流转</p>
           </div>
         </div>
         <div class="header-right">
           <div class="metrics">
             <div class="metric"><div class="metric-val">5</div><div class="metric-lbl">系统分层</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--cyan)">38</div><div class="metric-lbl">真实节点</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--cyan)">39</div><div class="metric-lbl">真实节点</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">全栈语种</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--success)">50</div><div class="metric-lbl">MySQL 表</div></div>
           </div>
@@ -301,12 +301,15 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "Nacos / SIEM / API / LLM", sub: "Nacos · Splunk/OTLP · REST",
         summary: "承载企业 Nacos 注册中心 & AI Registry（Spring Cloud / Dubbo / OpenAPI）、SIEM 平台（Webhook / Splunk HEC / OTLP / Syslog）、上游 REST/MCP 服务、商业与私服 CLI 下载源（全链路受 OutboundUrlGuard SSRF 防线保护）以及多供应商大模型。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/NacosSyncService.java", "backend-java/src/main/java/com/corp/mcp/service/SiemExportService.java", "backend-java/src/main/java/com/corp/mcp/service/ApiProxyService.java"], specs: ["Nacos AI Registry", "SIEM 4 Protocols", "API-to-MCP Proxy"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "107 单测 · 26 E2E · Helm Lint",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（113×6 + 715×5 + 后端 42×6）、Standalone & HA Docker Compose 校验、Helm Chart Lint / Template、107 项 Maven 单测与 26 套件 E2E 全链路回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "Helm Lint", "107 JUnit + 26 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "108 单测 · 27 E2E · Helm Lint",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（114×6 + 715×5 + 后端 42×6）、Standalone & HA Docker Compose 校验、Helm Chart Lint / Template、108 项 Maven 单测与 27 套件 E2E 全链路回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "Helm Lint", "108 JUnit + 27 E2E"] },
 
+      { id: "workbench", tier: "t2", icon: "🏠", title: "统一员工工作台", sub: "/portal/workbench · ⌘K · 原地审批",
+        summary: "v5.1 登录后默认首页：集成 8 项完整顶栏、通栏居中问候与 ⌘K 全局指令检索/问 AI 实验场直达、左侧个人档案与 PAT/7日调用统计/安全偏好抽屉、右侧 SoD-001 待办审批原地详情弹窗（ApprovalOrderDetailModal）、4 Tab 已获权能力及 3 列猜你需要推荐。",
+        files: ["frontend-vue/src/views/PortalWorkbench.vue", "frontend-vue/src/components/ApprovalOrderDetailModal.vue", "backend-java/src/main/java/com/corp/mcp/controller/WorkbenchController.java"], specs: ["GET /api/v1/portal/workbench", "⌘K Global Search", "In-Place Approval Modal"] },
       { id: "portal", tier: "t2", icon: "🏪", title: "MCP 广场 & 体检卡", sub: "P01–P05 · B01 · Registry ↗",
-        summary: "提供 MCP 广场精简健康度角标与 100% 真实 7 日趋势、Registry API ↗ 一键复制、详情页可展开透明 0→100 体检报告卡（AssetHealthReportCard），以及岗位能力包 1 条 URL 热更新接入。",
+        summary: "提供 MCP 广场精简健康度角标与 100% 真实 7 日趋势、Registry API ↗ 一键复制、详情页可展开透明 0→100 体检报告卡（AssetHealthReportCard），以及 vMCP 能力包 1 条 URL 热更新接入。",
         files: ["frontend-vue/src/views/PortalMarketP01.vue", "frontend-vue/src/components/AssetHealthReportCard.vue", "frontend-vue/src/components/HealthBadgeSparkline.vue"], specs: ["3D Health Report", "Registry API ↗", "1-URL Role Bundle"] },
       { id: "skills", tier: "t2", icon: "🧩", title: "Skill 广场 & 客户端", sub: "S01–S02 · 联动 C10 模板",
         summary: "遵循 SKILL.md 目录树规范，支持 AST 安全扫描、真实 DB 安装/收藏统计，并实时读取「接入客户端管理 (C10)」的目录与 CLI/IDE/Git 命令模板。",
@@ -323,9 +326,9 @@
       { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C15)", sub: "集群 HA · 连接器 · Trace · Nacos",
         summary: "数据库驱动动态菜单（iam_permission_menu），涵盖 v5.0「集群高可用与运行态」（C15 · 多副本拓扑、探针诊断、限流/广播自检与 Helm 生成器）、v4.9 独立「渠道连接器」（C14）、v4.8 全链路 Trace 瀑布流、v4.7 Nacos 双向同步、v4.6 SIEM 与 v4.5 运行时防护 C13。",
         files: ["frontend-vue/src/views/ConsoleC15ClusterHa.vue", "frontend-vue/src/views/ConsoleC14Connectors.vue", "frontend-vue/src/components/TraceWorkbench.vue", "frontend-vue/src/views/ConsoleC13RuntimeGuard.vue"], specs: ["C15 集群 HA", "C14 渠道连接器", "C06 Trace Waterfall"] },
-      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 113×6 + 715×5",
-        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、113 项显式 t() 与 rAF 批处理 715×5 控件翻译引擎（全量覆盖集群 HA、渠道连接器、移动审批 H5、全链路 Trace、Nacos、SIEM、三维体检报告与运行时防护）。",
-        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "113×6 + 715×5", "Auto Detect"] },
+      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 114×6 + 715×5",
+        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、114 项显式 t() 与 rAF 批处理 715×5 控件翻译引擎（全量覆盖统一员工工作台、vMCP 能力包、集群 HA、渠道连接器、移动审批 H5、全链路 Trace、Nacos、SIEM、三维体检报告与运行时防护）。",
+        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "114×6 + 715×5", "Auto Detect"] },
 
       { id: "spa", tier: "t3", icon: "🧭", title: "SpaForwardController", sub: "单端口 SPA 路由 · no-store",
         summary: "将前端静态产物内嵌在 Spring Boot static/ 目录，对所有非 API 路由转发至 index.html 并配置禁缓存头，确保单端口 8080 零配置交付。",
@@ -343,12 +346,12 @@
         summary: "全局 @RestControllerAdvice 拦截业务 Controller 返回的 JSON message，按请求 Accept-Language 自动转换为 6 国语言。",
         files: ["backend-java/src/main/java/com/corp/mcp/config/I18nResponseBodyAdvice.java", "backend-java/src/main/java/com/corp/mcp/config/I18nConfig.java"], specs: ["RestControllerAdvice", "6 Locales", "Immutable Map Safe"] },
       { id: "mcpgw", tier: "t3", icon: "⚡", title: "MCP / vMCP & Registry 网关", sub: "/mcp/v1 · /bundle · /v1/servers",
-        summary: "标准 MCP JSON-RPC 2.0 接入网关，支持单服务、vMCP 岗位能力包及官方 MCP Registry API（GET /v1/servers）；全链路串联 RuntimeGuardService 实现防 Rug-Pull 熔断、局部隔离与响应 PII/密钥脱敏。",
+        summary: "标准 MCP JSON-RPC 2.0 接入网关，支持单服务、vMCP 能力包及官方 MCP Registry API（GET /v1/servers）；全链路串联 RuntimeGuardService 实现防 Rug-Pull 熔断、局部隔离与响应 PII/密钥脱敏。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpBundleController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpRegistryController.java"], specs: ["/mcp/v1/{code}", "/mcp/bundle/{code}", "GET /v1/servers"] },
 
-      { id: "controllers", tier: "t4", icon: "📦", title: "19 大 REST Controllers", sub: "集群 HA · 连接器 · Trace · C01–C15",
-        summary: "完整覆盖集群 HA 与 K8s 探针（C15）、渠道连接器（C14）、全链路 Trace、Nacos 双向同步、门户、SIEM 外推、官方 Registry API、运行时防护（C13）、岗位能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、外联安全（C05）、审计（C06）、工作流（C07）与 IAM。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/ClusterHaController.java", "backend-java/src/main/java/com/corp/mcp/controller/ImWebhookController.java", "backend-java/src/main/java/com/corp/mcp/controller/TraceController.java", "backend-java/src/main/java/com/corp/mcp/controller/NacosSyncController.java"], specs: ["19 Controllers", "RBAC + dataScope", "/health/live & /ready"] },
+      { id: "controllers", tier: "t4", icon: "📦", title: "21 大 REST Controllers", sub: "工作台 · HA · 连接器 · C01–C15",
+        summary: "完整覆盖统一员工工作台（WorkbenchController）、集群 HA 与 K8s 探针（C15）、渠道连接器（C14）、全链路 Trace、Nacos 双向同步、门户、SIEM 外推、官方 Registry API、运行时防护（C13）、vMCP 能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、外联安全（C05）、审计（C06）、工作流（C07）与 IAM。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/WorkbenchController.java", "backend-java/src/main/java/com/corp/mcp/controller/ClusterHaController.java", "backend-java/src/main/java/com/corp/mcp/controller/ImWebhookController.java", "backend-java/src/main/java/com/corp/mcp/controller/TraceController.java"], specs: ["21 Controllers", "RBAC + dataScope", "/portal/workbench"] },
       { id: "ha_svc", tier: "t4", icon: "🛰️", title: "ClusterHaService", sub: "RESP2 Redis HA · Lua 限流 · 探针",
         summary: "v5.0 分布式多副本 HA 与 K8s 协同核心引擎：零依赖纯 JDK Socket RESP2 Redis 客户端 + 自动单机内存平滑降级（APP_STATE_MODE=AUTO）；覆盖 Lua 滑动窗口 QPS 限流、Pub/Sub（ih:cache:invalidate）全集群缓存/熔断广播、CLI_HITL 原子防重放锁、10s 副本心跳、/health/live & /ready 优雅停机（排空 SIEM 队列）与部署清单生成。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/ha/ClusterHaService.java", "backend-java/src/main/java/com/corp/mcp/service/ha/RespRedisClient.java", "backend-java/src/main/java/com/corp/mcp/service/ha/RedisStateProvider.java", "backend-java/src/test/java/com/corp/mcp/service/ha/DistributedStateTests.java"], specs: ["RESP2 Redis + Fallback", "Lua Sliding QPS", "Pub/Sub & Graceful 503"] },
@@ -393,7 +396,7 @@
         summary: "持久化组织架构、应用目录、4A 用户（含失败锁定与内置超管标记）、动态权限菜单（iam_permission_menu）、RBAC/SoD、OIDC State 与会话。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/service/IamMemoryStore.java"], specs: ["iam_permission_menu", "iam_oidc_state", "iam_user", "iam_session"] },
       { id: "db_mcp", tier: "t5", icon: "🗄", title: "MCP/Nacos/vMCP/防护 (16 表)", sub: "nacos_sync · 契约 · PII · vMCP",
-        summary: "存储 MCP 服务目录、订阅与双活密钥、工单、调用日志、API 数据源、多版本资产表、外联白名单、域名证书、v4.4 岗位能力包（mcp_bundle/tool）、v4.5 运行时防护（mcp_contract_baseline / runtime_pii_rule）及 v4.7 Nacos 双向同步（#45 nacos_registry_config / #46 nacos_sync_record）。",
+        summary: "存储 MCP 服务目录、订阅与双活密钥、工单、调用日志、API 数据源、多版本资产表、外联白名单、域名证书、v4.4 vMCP 能力包（mcp_bundle/tool）、v4.5 运行时防护（mcp_contract_baseline / runtime_pii_rule）及 v4.7 Nacos 双向同步（#45 nacos_registry_config / #46 nacos_sync_record）。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/NacosRegistryConfig.java", "backend-java/src/main/java/com/corp/mcp/entity/NacosSyncRecord.java", "backend-java/src/main/java/com/corp/mcp/entity/McpContractBaseline.java"], specs: ["nacos_registry_config", "nacos_sync_record", "mcp_contract_baseline", "mcp_bundle"] },
       { id: "db_cli", tier: "t5", icon: "🗄", title: "CLI & 客户端域 (6 表)", sub: "cli_asset · 护栏 · 凭据 · 审计",
         summary: "新增第 34–39 张核心治理表：接入客户端配置（sys_target_client）、CLI 主表、子命令护栏、零落盘凭据、CLI 执行/更新审计及本机安装台账。",
@@ -404,13 +407,20 @@
       { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/连接器/Trace/SIEM (13 表)", sub: "im_channel · trace_span · BPMN",
         summary: "存储 BPMN 2.0 流程定义与实例、审批委托/抄送、全栈审计日志 sys_audit_log、SIEM 外推目标表 siem_export_sink（#44）、全链路追踪表 trace_span（#47）以及 v4.9 渠道连接器与移动审批表（#48 im_webhook_channel / #49 im_notify_log / #50 im_user_pref）。",
         files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/ImWebhookChannel.java", "backend-java/src/main/java/com/corp/mcp/entity/TraceSpan.java"], specs: ["im_webhook_channel (#48)", "im_notify_log (#49)", "trace_span (#47)", "wf_process_def"] },
-      { id: "delivery", tier: "t5", icon: "📦", title: "K8s Helm · HA Compose & JAR", sub: "intellihub-backend-5.0.0.jar",
+      { id: "delivery", tier: "t5", icon: "📦", title: "K8s Helm · HA Compose & JAR", sub: "intellihub-backend-5.1.0.jar",
         summary: "单机一键脚本 ./scripts/build-and-start.sh、2 副本 Nginx+Redis+MySQL 双活编排（docker-compose.ha.yml）及生产级 Kubernetes Helm Chart（Deployment / HPA / PDB / Ingress / Secret / Liveness & Readiness 探针）。",
-        files: ["deploy/helm/intellihub/Chart.yaml", "deploy/helm/intellihub/values.yaml", "docker-compose.ha.yml", "deploy/nginx/intellihub-ha.conf"], specs: ["Helm Chart v5.0.0", "2-Replica Compose HA", "Fat JAR 5.0.0"] },
+        files: ["deploy/helm/intellihub/Chart.yaml", "deploy/helm/intellihub/values.yaml", "docker-compose.ha.yml", "deploy/nginx/intellihub-ha.conf"], specs: ["Helm Chart v5.1.0", "2-Replica Compose HA", "Fat JAR 5.1.0"] },
     ];
 
     const FLOWS = [
-      { id: "v50_ha_flow", label: "🛰️ 多副本 HA · Redis 协同 & K8s 交付 (v5.0 NEW)", color: "#10b981", steps: [
+      { id: "v51_workbench_flow", label: "🏠 统一员工工作台 & 原地审批 (v5.1 NEW)", color: "#2563eb", steps: [
+        { from: "browser", to: "workbench", text: "1. 员工登录默认进入「工作台」(/portal/workbench)，顶部保留完整 8 项导航并将「岗位能力包」统一升级为「vMCP 能力包」" },
+        { from: "workbench", to: "auth_filter", text: "2. 携 JWT 调用 GET /api/v1/portal/workbench，未登录返回 401，已登录严格按当前用户隔离档案、PAT 与资产列表" },
+        { from: "auth_filter", to: "controllers", text: "3. WorkbenchController 实时聚合近 7 日个人调用量/成功率/趋势、SoD-001 待办审批、4 类已获权能力与未开通高频资产推荐" },
+        { from: "workbench", to: "playground", text: "4. 通栏 ⌘K 全局指令检索实时联想资产与待办，支持携带 ?q= / ?mcp= / ?skill= 直达 AI 实验场或 ?code= 打开 Skill/CLI 详情" },
+        { from: "workbench", to: "bpmn", text: "5. 待办审批卡片内点击「详情 / 批准 / 驳回」原地弹出 ApprovalOrderDetailModal（背景留驻工作台），经 BPMN 2.0 与 SoD-001 校验闭环" },
+      ] },
+      { id: "v50_ha_flow", label: "🛰️ 多副本 HA · Redis 协同 & K8s 交付 (v5.0)", color: "#10b981", steps: [
         { from: "browser", to: "mcpgw", text: "1. K8s Ingress 或 Nginx（docker-compose.ha.yml）将入口流量负载均衡分发至多台 IntelliHub 无状态网关副本" },
         { from: "mcpgw", to: "ha_svc", text: "2. 网关通过 ClusterHaService（APP_STATE_MODE=AUTO）执行全集群 Lua 滑动窗口 QPS 限流，超限返回 HTTP 429 + Retry-After" },
         { from: "bpmn", to: "ha_svc", text: "3. 高危 CLI_HITL 凭据领取与 OIDC 票据消费经 Redis SET NX EX / Lua GETDEL 原子锁防跨副本并发重放" },
@@ -453,14 +463,14 @@
       { id: "runtime_guard_flow", label: "🛡️ OWASP 运行时防投毒与脱敏 (v4.5 NEW)", color: "#dc2626", steps: [
         { from: "bpmn", to: "runtime_guard", text: "1. MCP 审批上架瞬间，RuntimeGuardService 自动计算规范化 Tools SHA-256 基线指纹并锁定落库 mcp_contract_baseline" },
         { from: "console", to: "runtime_guard", text: "2. 巡检或模拟发现上游 Rug-Pull 悄悄注入恶意 Prompt（<IMPORTANT>/窃取环境变量），立即标记 BLOCKED_POISONING 并熔断" },
-        { from: "ide", to: "mcpgw", text: "3. 外部 Agent 访问异常单 MCP 时网关直接返回 403 CONTRACT_DRIFT_BLOCKED；访问岗位能力包（vMCP）则自动局部隔离异常工具，其余正常工具照常可用" },
+        { from: "ide", to: "mcpgw", text: "3. 外部 Agent 访问异常单 MCP 时网关直接返回 403 CONTRACT_DRIFT_BLOCKED；访问 vMCP 能力包则自动局部隔离异常工具，其余正常工具照常可用" },
         { from: "mcpgw", to: "runtime_guard", text: "4. 所有正常 MCP/vMCP/在线调测返回文本实时经过 PII 与密钥脱敏中间件（手机号/身份证自动掩码、锁定密钥红线强替换 [REDACTED_SECRET]）" },
         { from: "runtime_guard", to: "db_wf", text: "5. 熔断、密钥脱敏命中与 BPMN 2.0 复审单全链路落库 sys_audit_log，管理员可在 C13 逐行 Diff 处置或使用演练台验证规则" },
       ] },
       { id: "vmcp_flow", label: "🎁 vMCP 岗位包 · 动态发现 (NEW)", color: "#7c3aed", steps: [
         { from: "console", to: "vmcp_svc", text: "1. 管理员在 C12 混排勾选原生 MCP / API 代理 / CLI 封装工具，开启「⚡动态工具发现」并通过「按员工视角预览」核验" },
         { from: "vmcp_svc", to: "bpmn", text: "2. 纯只读包支持管理员直发，含写操作/高危工具包强制走 WF_GLOBAL_BUNDLE_PUBLISH BPMN 2.0 审批并全员热更新" },
-        { from: "browser", to: "portal", text: "3. 普通员工在门户「岗位能力包」复制 1 条聚合 URL（P02 自动提示防重复挂载），一键同步至 WorkBuddy / Cursor" },
+        { from: "browser", to: "portal", text: "3. 普通员工在门户「vMCP 能力包」复制 1 条聚合 URL（P02 自动提示防重复挂载），一键同步至 WorkBuddy / Cursor" },
         { from: "ide", to: "mcpgw", text: "4. 客户端携个人 PAT 向 /mcp/bundle/{code} 发起 tools/list，动态模式仅返回 2 个元工具（附聚合系统域摘要，告别超 80 工具告警）" },
         { from: "mcpgw", to: "vmcp_svc", text: "5. Agent 先调 intellihub_search_tools 按需拉取 Schema，再经 intellihub_call_tool 校验裁剪白名单与高危 HITL 透明分发" },
         { from: "vmcp_svc", to: "db_mcp", text: "6. 底层路由至原生 MCP / API 代理 / CliSandboxExecutor 执行，并记录含 bundleCode 的全链路审计日志" },
@@ -507,18 +517,18 @@
         { from: "controllers", to: "i18n_advice", text: "4. I18nResponseBodyAdvice 拦截全量 Controller 返回的 JSON message 字段" },
         { from: "i18n_advice", to: "crypto", text: "5. I18nService 结合 APP_DEFAULT_LOCALE=auto 与 42×6 properties 输出译文" },
       ] },
-      { id: "ci", label: "🚀 K8s Helm & CI/CD (107+26)", color: "#10b981", steps: [
-        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 113×6 / 715×5、官网 53×6 及后端 42×6 全栈对齐，同时校验 Standalone/HA Compose 与 Helm Lint" },
-        { from: "ci", to: "ha_svc", text: "2. Maven 执行 107 项 JUnit 5 单测（含 v5.0 分布式 HA/限流/原子锁/优雅停机、v4.9 渠道连接器、v4.8 Trace、v4.7 Nacos、v4.6 SIEM/健康度、v4.5 运行时防护、vMCP、CLI 沙箱、OIDC、SSRF、RBAC）" },
-        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-5.0.0.jar，配套 Helm Chart 与 docker-compose.ha.yml" },
-        { from: "delivery", to: "db_iam", text: "4. 初始化 MySQL 8.0（50 张表）+ 可选 Redis 7，26 套件 E2E 全链路回归验收" },
+      { id: "ci", label: "🚀 K8s Helm & CI/CD (108+27)", color: "#10b981", steps: [
+        { from: "ci", to: "fe_i18n", text: "1. check-i18n.mjs 校验前端 114×6 / 715×5、官网 53×6 及后端 42×6 全栈对齐，同时校验 Standalone/HA Compose 与 Helm Lint" },
+        { from: "ci", to: "ha_svc", text: "2. Maven 执行 108 项 JUnit 5 单测（含 v5.1 工作台隔离、v5.0 分布式 HA/限流/原子锁/优雅停机、v4.9 渠道连接器、v4.8 Trace、v4.7 Nacos、v4.6 SIEM/健康度、v4.5 运行时防护、vMCP、CLI 沙箱、OIDC、SSRF、RBAC）" },
+        { from: "spa", to: "delivery", text: "3. build-and-start.sh / Dockerfile 内嵌 Vue dist 构建 intellihub-backend-5.1.0.jar，配套 Helm Chart 与 docker-compose.ha.yml" },
+        { from: "delivery", to: "db_iam", text: "4. 初始化 MySQL 8.0（50 张表）+ 可选 Redis 7，27 套件 E2E 全链路回归验收" },
       ] },
     ];
 
-    let activeFlowId = "v50_ha_flow";
+    let activeFlowId = "v51_workbench_flow";
     let stepIndex = 0;
     let isPlaying = true;
-    let selectedNodeId = "ha_svc";
+    let selectedNodeId = "workbench";
     let searchQuery = "";
     let timer = null;
 

@@ -5,11 +5,12 @@
   <template v-else>
     <header class="topnav">
       <div class="topnav-left">
-        <div class="brand" @click="router.push('/portal/mcp')">
+        <div class="brand" @click="router.push('/portal/workbench')">
           <div class="logo-box">枢</div>
           <span class="brand-name" style="white-space:nowrap">{{ t('brandName') }} <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:3px">{{ t('brandSub') }}</span></span>
         </div>
         <nav v-if="route.path.startsWith('/portal')" class="nav-links">
+          <button class="nav-link" :class="{ active: route.path.startsWith('/portal/workbench') }" @click="router.push('/portal/workbench')">{{ t('navWorkbench') }}</button>
           <button class="nav-link" :class="{ active: route.path.startsWith('/portal/mcp') }" @click="router.push('/portal/mcp')">{{ t('navMcp') }}</button>
           <button class="nav-link" :class="{ 'active-violet': route.path.startsWith('/portal/skills') }" @click="router.push('/portal/skills')">{{ t('navSkill') }}</button>
           <button class="nav-link" :class="{ 'active-emerald': route.path.startsWith('/portal/cli') }" @click="router.push('/portal/cli')">{{ t('navCli') }}</button>
@@ -31,7 +32,7 @@
           {{ t('enterConsole') }}
           <span v-if="pendingOrders" class="badge badge-amber">{{ pendingOrders }}</span>
         </button>
-        <button v-else-if="route.path.startsWith('/console')" class="btn btn-outline btn-sm" @click="router.push('/portal/mcp')">{{ t('backPortal') }}</button>
+        <button v-else-if="route.path.startsWith('/console')" class="btn btn-outline btn-sm" @click="router.push('/portal/workbench')">{{ t('backPortal') }}</button>
         <div style="position:relative">
           <button class="btn btn-outline btn-sm" style="position:relative;padding:5px 9px" title="站内消息通知" @click="toggleNotifications">
             🔔

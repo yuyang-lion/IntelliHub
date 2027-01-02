@@ -343,7 +343,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { api, toast } from "../api.js";
 import { t } from "../i18n.js";
 import PaginationBar from "../components/PaginationBar.vue";
@@ -351,6 +351,7 @@ import HealthBadgeSparkline from "../components/HealthBadgeSparkline.vue";
 import AssetHealthReportCard from "../components/AssetHealthReportCard.vue";
 import { usePagination } from "../composables/usePagination.js";
 
+const route = useRoute();
 const router = useRouter();
 const items = ref([]);
 const canManage = ref(false);
@@ -574,7 +575,15 @@ async function runSandbox(hitlConfirmed) {
   }
 }
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+  const qCode = typeof route.query.code === "string" ? route.query.code.trim() : "";
+  if (qCode) {
+    try {
+      await openCli(qCode);
+    } catch {}
+  }
+});
 </script>
 
 <style scoped>

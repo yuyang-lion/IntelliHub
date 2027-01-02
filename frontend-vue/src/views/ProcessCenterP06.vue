@@ -745,13 +745,14 @@
 
 <script setup>
 import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import BpmnViewer from "bpmn-js/lib/NavigatedViewer";
 import RichCommentEditor from "../components/RichCommentEditor.vue";
 import PaginationBar from "../components/PaginationBar.vue";
 import { usePagination } from "../composables/usePagination.js";
 import { api, toast } from "../api.js";
 
+const route = useRoute();
 const router = useRouter();
 const collapsed = ref(false);
 const activeTab = ref("todo");
@@ -1188,7 +1189,24 @@ async function runOrderProbe() {
 }
 
 onMounted(async () => {
+  const qTab = typeof route.query.tab === "string" ? route.query.tab.trim().toLowerCase() : "";
+  if (["todo", "cc", "done", "initiated", "delegation"].includes(qTab)) {
+    activeTab.value = qTab;
+  }
   await Promise.all([loadCounts(), loadList(), loadTransferCandidates(), loadImPref()]);
+  const qOrderNo = typeof route.query.orderNo === "string" ? route.query.orderNo.trim() : "";
+  if (qOrderNo) {
+    let matched = rows.value.find((r) => r.orderNo === qOrderNo);
+    if (!matched) {
+      try {
+        const res = await api(`/api/v1/portal/process-center/order/${encodeURIComponent(qOrderNo)}`);
+        if (res?.order) matched = res.order;
+      } catch {}
+    }
+    if (matched) {
+      await openDetail(matched);
+    }
+  }
 });
 
 onBeforeUnmount(() => {

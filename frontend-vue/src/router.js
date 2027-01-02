@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { toast } from "./api.js";
 import LoginA01 from "./views/LoginA01.vue";
+import PortalWorkbench from "./views/PortalWorkbench.vue";
 import PortalMarketP01 from "./views/PortalMarketP01.vue";
 import SkillsMarketS01S02 from "./views/SkillsMarketS01S02.vue";
 import PlaygroundP04 from "./views/PlaygroundP04.vue";
@@ -9,8 +10,9 @@ import MyServicesP05 from "./views/MyServicesP05.vue";
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", redirect: "/portal/mcp" },
+    { path: "/", redirect: "/portal/workbench" },
     { path: "/login", component: LoginA01, meta: { public: true } },
+    { path: "/portal/workbench", component: PortalWorkbench },
     { path: "/portal/mcp", component: PortalMarketP01 },
     { path: "/portal/mcp/:code", component: () => import("./views/PortalDetailP02P03.vue") },
     { path: "/portal/detail/:code", redirect: (to) => `/portal/mcp/${to.params.code}` },
@@ -110,7 +112,7 @@ router.beforeEach((to) => {
       const hasAnyConsolePerm = perms.some((p) => CONSOLE_PERM_CODES.has(p));
       if (!hasAnyConsolePerm) {
         toast("权限拦截：当前账号无管控台访问权限");
-        return "/portal/mcp";
+        return "/portal/workbench";
       }
       const requiredList = Array.isArray(to.meta?.permCodes)
         ? to.meta.permCodes
@@ -123,13 +125,13 @@ router.beforeEach((to) => {
           toast("权限拦截：当前账号无权访问该模块，已跳转至已授权页面");
           return fallback;
         }
-        return "/portal/mcp";
+        return "/portal/workbench";
       }
       return true;
     }
     if (roles.length > 0 && !roles.some((r) => LEGACY_CONSOLE_ROLES.has(r))) {
       toast("权限拦截：当前账号无管控台访问权限");
-      return "/portal/mcp";
+      return "/portal/workbench";
     }
   }
   return true;

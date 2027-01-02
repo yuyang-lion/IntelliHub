@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Service
 public class ClusterHaService {
-    public static final String PLATFORM_VERSION = "5.0.0";
+    public static final String PLATFORM_VERSION = "5.1.0";
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final ThreadLocal<Boolean> HANDLING_REMOTE_BROADCAST = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
@@ -358,17 +358,17 @@ public class ClusterHaService {
         int hpaCpu = parseInt(opts != null ? opts.get("hpaCpuPercent") : null, 70, 30, 95);
         int rateLimitQps = parseInt(opts != null ? opts.get("rateLimitQps") : null, gatewayRateLimitQps, 10, 10000);
         String domain = safeStr(opts != null ? opts.get("domain") : null, "intellihub.corp.internal");
-        String image = safeStr(opts != null ? opts.get("image") : null, "ghcr.io/yuyang-lion/intellihub:5.0.0");
+        String image = safeStr(opts != null ? opts.get("image") : null, "ghcr.io/yuyang-lion/intellihub:5.1.0");
         String stateMode = safeStr(opts != null ? opts.get("stateMode") : null, "REDIS").toUpperCase(Locale.ROOT);
         if (!Set.of("AUTO", "REDIS", "MEMORY").contains(stateMode)) stateMode = "REDIS";
 
         String helmValues = """
-                # IntelliHub v5.0.0 Production HA — Helm values.yaml
+                # IntelliHub v5.1.0 Production HA — Helm values.yaml
                 replicaCount: %d
 
                 image:
                   repository: %s
-                  tag: "5.0.0"
+                  tag: "5.1.0"
                   pullPolicy: IfNotPresent
 
                 ha:

@@ -4,11 +4,11 @@
     <div class="card" style="background:linear-gradient(135deg,#eff6ff,#f5f3ff);border:1px solid #bfdbfe;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
       <div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <h1 style="font-size:21px;font-weight:800;margin:0;color:#0f172a">🎁 我的岗位 AI 能力包（1 条配置，全套免维护）</h1>
+          <h1 style="font-size:21px;font-weight:800;margin:0;color:#0f172a">🎁 我的 vMCP 能力包（1 条配置，全套免维护）</h1>
           <span class="badge badge-blue">已按你的岗位自动分配 {{ bundles.length }} 个能力包</span>
         </div>
         <p style="font-size:13px;color:#334155;margin:8px 0 0;line-height:1.6">
-          不用再挨个去广场复制十段 JSON！选择一个为你开通的岗位能力包，粘贴 <strong>1 条配置</strong> 到 WorkBuddy / Cursor 即可立刻开用，公司后续升级包内工具会自动热更新生效。
+          不用再挨个去广场复制十段 JSON！选择一个为你开通的 vMCP 能力包，粘贴 <strong>1 条配置</strong> 到 WorkBuddy / Cursor 即可立刻开用，公司后续升级包内工具会自动热更新生效。
         </p>
       </div>
       <button class="btn btn-primary" @click="router.push('/portal/playground')">去 AI 实验场直接体验 →</button>
@@ -16,7 +16,7 @@
 
     <div v-if="!bundles.length" class="card" style="text-align:center;padding:48px 20px;color:#64748b">
       <div style="font-size:32px;margin-bottom:10px">🎁</div>
-      <div style="font-size:15px;font-weight:600;color:#0f172a">暂未分配到已发布的岗位能力包</div>
+      <div style="font-size:15px;font-weight:600;color:#0f172a">暂未分配到已发布的 vMCP 能力包</div>
       <p style="font-size:13px;margin:8px 0 16px">你可以前往「MCP 广场」按需单独申请服务，或联系管理员为你所在岗位发布聚合能力包。</p>
       <button class="btn btn-outline" @click="router.push('/portal/mcp')">前往 MCP 广场 →</button>
     </div>
