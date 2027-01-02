@@ -66,9 +66,20 @@ public class AuthIamController {
         this.demoMode = demoMode;
     }
 
+    @Autowired(required = false)
+    private com.corp.mcp.service.ha.ClusterHaService clusterHaService;
+
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of("status", "UP", "service", "intellihub");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "UP");
+        out.put("service", "intellihub");
+        out.put("version", com.corp.mcp.service.ha.ClusterHaService.PLATFORM_VERSION);
+        if (clusterHaService != null) {
+            out.put("mode", clusterHaService.getActiveMode());
+            out.put("instanceId", clusterHaService.getInstanceId());
+        }
+        return out;
     }
 
     @GetMapping("/auth/config")

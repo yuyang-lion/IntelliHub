@@ -1,0 +1,84 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/yuyang-lion/intellihub
+  tag: "5.0.0"
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ha:
+  # AUTO | REDIS | MEMORY
+  stateMode: "AUTO"
+  # Example: redis://:strong-pass@intellihub-redis:6379/0
+  redisUrl: ""
+  gatewayRateLimitQps: 120
+  heartbeatTtlSec: 30
+  defaultLocale: "auto"
+  demoMode: "false"
+  registryRequireAuth: "false"
+  cliSandboxMode: "AUTO"
+
+mysql:
+  host: "mysql.default.svc.cluster.local"
+  port: 3306
+  database: "mcp_platform"
+  user: "root"
+
+# Reference an existing K8s Secret containing MYSQL_PASSWORD, MCP_JWT_SECRET, MCP_CRYPTO_KEY, APP_REDIS_URL (optional)
+existingSecret: ""
+
+# Used only when existingSecret is empty (override in production via --set or external secret manager!)
+secrets:
+  mysqlPassword: "CHANGE_ME_MYSQL_PASSWORD"
+  jwtSecret: "CHANGE_ME_32_BYTE_RANDOM_JWT_SECRET"
+  cryptoKey: "CHANGE_ME_32_CHAR_RANDOM_AES_KEY"
+
+probes:
+  livenessPath: /api/v1/health/live
+  readinessPath: /api/v1/health/ready
+  initialDelaySeconds: 20
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+terminationGracePeriodSeconds: 30
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1536Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: intellihub.corp.internal
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -62,9 +62,10 @@
 - **透明三维资产健康度与安全策略拓扑**：对 MCP / Skill / CLI 按安全合规、运行稳定、维护活跃三维 0→100 透明评分（逐条展示 `checks` 与 100% 真实 DB 7 日调用趋势，护栏拦截不误扣稳定分），MCP 详情页同步提供 4 段式安全策略与流量链路可视化拓扑。
 - **SIEM 实时日志外推**：支持 `WEBHOOK_JSON`、`SPLUNK_HEC`、`OTLP_HTTP`、`SYSLOG_HTTP` 4 种协议，鉴权 Token AES-256 加密存储，内置有界异步队列、指数退避重试与连通性诊断。
 
-### 6. 双引擎 AI 实验场、多语言与极简交付
+### 6. 双引擎 AI 实验场、多副本 HA 与 K8s 生产交付
 - **AI 双引擎实验场**：同步挂载多个 Skill 与 Remote MCP（含 API / CLI 封装服务），对接多供应商大模型（API Key AES-256 密文存储），高危工具触发人工二次确认（HITL）。
-- **全栈 6 国语言 & 企业级交互**：支持简体中文、English、Русский、日本語、한국어、Deutsch 自动探测与前后端同步本地化；全站表格统一分页、列锁定与列宽拖拽记忆；内置自动化单元测试、端到端回归测试与多语言门禁。
+- **分布式多副本高可用（HA）与 K8s 生产交付**：内置零依赖纯 JDK RESP2 Redis 客户端与可插拔 `DistributedStateProvider`（`APP_STATE_MODE=AUTO`：不配 `APP_REDIS_URL` 时 100% 保持单机零配置内存态，配置后无缝切入多副本协同），覆盖全集群 Lua 滑动窗口 QPS 限流、Pub/Sub（`ih:cache:invalidate`）缓存与安全策略毫秒级广播、`CLI_HITL` / OIDC 原子防重放锁、K8s 存活/就绪探针（`/api/v1/health/live` & `/ready`）与优雅停机排空 SIEM 队列；管控台内置「集群高可用与运行态」拓扑看板与自检工具，配套标准 Kubernetes Helm Chart（`deploy/helm/intellihub/`）与 2 副本双活 `docker-compose.ha.yml`。
+- **全栈 6 国语言 & 企业级交互**：支持简体中文、English、Русский、日本語、한국어、Deutsch 自动探测与前后端同步本地化；全站表格统一分页、列锁定与列宽拖拽记忆；内置自动化单元测试（107 项）、端到端回归（26 套件）、Helm Lint 与多语言门禁。
 
 ---
 
@@ -83,7 +84,7 @@
 | **全链路 Trace 瀑布流、三维健康度评分 & SIEM 实时外推** | **内置** | 基础访问日志 | 不支持 | 对话级追踪为主 |
 | **官方标准 MCP Registry API（`/v1/servers`）** | **内置** | 少数支持 | 核心能力 | 不支持 |
 | **企业 IAM、OIDC PKCE SSO、多租户 `dataScope` 与 6 语种** | **内置** | 有限支持 | 有限支持 | 视版本而定 |
-| **交付形态** | **单端口 8080 开箱即用** | 网关进程 | 目录服务 | 多组件部署 |
+| **交付形态** | **单端口 8080 / K8s 多副本 HA** | 网关进程 | 目录服务 | 多组件部署 |
 
 ---
 
@@ -112,13 +113,20 @@
 
 ## 快速启动
 
-### Docker Compose 一键部署（推荐）
+### Docker Compose（单机 / 2 副本双活 HA）与 K8s Helm 部署
 ```bash
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
 cp .env.example .env   # 请修改数据库密码、随机安全密钥与 APP_INIT_PASSWORD（生产建议设 APP_INIT_MUST_CHANGE_PASSWORD=true）
+
+# 单机模式（仅依赖 MySQL 8.0，单端口 8080）
 docker compose up -d --build
-# 访问 http://127.0.0.1:8080
+
+# 2 副本双活 HA 演练（app-1 + app-2 + Nginx + Redis 7 + MySQL 8.0）
+docker compose -f docker-compose.ha.yml up -d --build
+
+# Kubernetes 生产部署（Deployment / HPA / PDB / Ingress / Liveness & Readiness 探针）
+helm upgrade --install intellihub ./deploy/helm/intellihub --namespace intellihub --create-namespace
 ```
 
 ### 本地单端口一键构建启动

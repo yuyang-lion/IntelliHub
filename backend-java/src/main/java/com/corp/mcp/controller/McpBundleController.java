@@ -25,6 +25,9 @@ public class McpBundleController {
     private final IamMemoryStore iam;
     private final UserSessionContext sessionContext;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.corp.mcp.service.ha.ClusterHaService clusterHaService;
+
     public McpBundleController(McpBundleService bundleService,
                                IamMemoryStore iam,
                                UserSessionContext sessionContext) {
@@ -212,6 +215,19 @@ public class McpBundleController {
 
         if (isNotification) {
             return ResponseEntity.accepted().build();
+        }
+
+        if (clusterHaService != null) {
+            var rl = clusterHaService.checkGatewayRateLimit("bundle:" + bundleCode + ":" + callerLabel);
+            if (!rl.allowed()) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .header("Retry-After", String.valueOf(Math.max(1L, (rl.retryAfterMs() + 999) / 1000)))
+                        .body(Map.of(
+                                "jsonrpc", "2.0", "id", id != null ? id : 0,
+                                "error", Map.of("code", -32029, "message",
+                                        "网关限流拦截（" + rl.mode() + "）：超出 QPS 阈值 " + rl.limit() + "，请稍后重试")
+                        ));
+            }
         }
 
         Map<String, Object> res = bundleService.handleGatewayRpc(bundleCode, rpc, authUser, callerLabel);

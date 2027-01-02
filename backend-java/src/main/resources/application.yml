@@ -1,9 +1,12 @@
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
 
 spring:
   application:
     name: intellihub
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:mcp_platform}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true
@@ -34,3 +37,9 @@ app:
       allowed-binaries: ${APP_CLI_ALLOWED_BINARIES:}
       default-timeout-sec: ${APP_CLI_SANDBOX_TIMEOUT_SEC:30}
       max-output-bytes: ${APP_CLI_SANDBOX_MAX_OUTPUT_BYTES:65536}
+  ha:
+    state-mode: ${APP_STATE_MODE:AUTO}
+    redis-url: ${APP_REDIS_URL:}
+    instance-id: ${APP_INSTANCE_ID:}
+    rate-limit-qps: ${APP_GATEWAY_RATE_LIMIT_QPS:120}
+    heartbeat-ttl-sec: ${APP_HA_HEARTBEAT_TTL_SEC:30}

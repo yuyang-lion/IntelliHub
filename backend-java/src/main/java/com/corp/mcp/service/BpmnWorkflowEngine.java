@@ -548,12 +548,21 @@ public class BpmnWorkflowEngine {
         return fromJsonMap(inst.getContextJson());
     }
 
+    @Autowired(required = false)
+    private com.corp.mcp.service.ha.ClusterHaService clusterHaService;
+
     /**
      * Atomically marks an APPROVED CLI_HITL order as claimed once (prevents replay of ephemeral credentials).
+     * Uses distributed atomic SET NX EX lock across replicas when ClusterHaService is active.
      * Returns the stored context map on first claim, or null if already claimed / missing.
      */
     public synchronized Map<String, Object> tryClaimCliHitlOrder(String orderNo) {
         if (orderNo == null || orderNo.isBlank() || instanceMapper == null) return null;
+        if (clusterHaService != null) {
+            boolean locked = clusterHaService.acquireOneTimeLock(
+                    "cli-hitl-claim:" + orderNo, clusterHaService.getInstanceId(), 180L);
+            if (!locked) return null;
+        }
         WfProcessInstance inst = instanceMapper.selectOne(
                 new LambdaQueryWrapper<WfProcessInstance>().eq(WfProcessInstance::getOrderNo, orderNo));
         if (inst == null) return null;

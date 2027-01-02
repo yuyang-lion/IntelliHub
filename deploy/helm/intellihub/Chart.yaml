@@ -1,0 +1,16 @@
+apiVersion: v2
+name: intellihub
+description: IntelliHub (智枢) — Enterprise MCP, vMCP, AI Skill & CLI Zero-Trust Governance Platform (HA Production Chart)
+type: application
+version: 5.0.0
+appVersion: "5.0.0"
+keywords:
+  - mcp
+  - ai-governance
+  - zero-trust
+  - skill
+  - cli
+  - intellihub
+home: https://github.com/yuyang-lion/IntelliHub
+sources:
+  - https://github.com/yuyang-lion/IntelliHub

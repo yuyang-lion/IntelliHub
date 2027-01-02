@@ -41,6 +41,7 @@ const router = createRouter({
     { path: "/console/c11", component: () => import("./views/ConsoleC11Cli.vue"), meta: { permCode: "C11" } },
     { path: "/console/c12", component: () => import("./views/ConsoleC12Bundles.vue"), meta: { permCode: "C12" } },
     { path: "/console/c13", component: () => import("./views/ConsoleC13RuntimeGuard.vue"), meta: { permCode: "C13" } },
+    { path: "/console/c15", component: () => import("./views/ConsoleC15ClusterHa.vue"), meta: { permCodes: ["C15", "C06"] } },
     { path: "/console/versions/:type/:code", component: () => import("./views/AssetVersionWorkbench.vue"), meta: { permCodes: ["C02", "C03", "C08", "C11"] } },
   ],
 });
@@ -59,6 +60,7 @@ const CONSOLE_ROUTE_ORDER = [
   { code: "C05", path: "/console/c05" },
   { code: "C13", path: "/console/c13" },
   { code: "C06", path: "/console/c06" },
+  { code: "C15", path: "/console/c15" },
   { code: "I01", path: "/console/i01" },
   { code: "I02", path: "/console/i02" },
   { code: "I03", path: "/console/i03" },

@@ -117,6 +117,8 @@ public class AuthSessionFilter extends OncePerRequestFilter {
         return "/api/v1/auth/login".equals(path)
                 || "/api/v1/auth/config".equals(path)
                 || "/api/v1/health".equals(path)
+                || "/api/v1/health/live".equals(path)
+                || "/api/v1/health/ready".equals(path)
                 || path.startsWith("/api/v1/auth/sso/");
     }
 

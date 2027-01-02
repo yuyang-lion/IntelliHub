@@ -62,9 +62,10 @@ Built with **Vue 3, Spring Boot 3, Java 17, MyBatis-Plus, MySQL 8.0, and `bpmn-j
 - **Transparent 3D Asset Health & Policy Topology**: Itemized 0→100 scoring across Security, Stability, and Maintenance with 100% real 7-day DB trends (guardrail blocks never penalize stability) and a 4-stage visual Security Policy Topology on every MCP detail page.
 - **Real-Time SIEM Export**: Streams audit events over `WEBHOOK_JSON`, `SPLUNK_HEC`, `OTLP_HTTP`, and `SYSLOG_HTTP` with AES-256 encrypted tokens, bounded async queues, exponential backoff retry, and connectivity diagnostics.
 
-### 6. Dual-Engine AI Playground, i18n & Single-Port Delivery
+### 6. Dual-Engine AI Playground, Multi-Replica HA & K8s Delivery
 - **AI Playground**: Mount multiple Skills and Remote MCPs simultaneously against encrypted multi-provider LLMs with mandatory HITL confirmation for high-risk tools.
-- **Full-Stack 6-Language Support & Enterprise UX**: Automatic locale detection across English, Chinese, Russian, Japanese, Korean, and German (frontend + backend); unified table pagination, column pinning, and drag-resizing; backed by automated unit tests, full-stack E2E regression suites, and CI i18n gates.
+- **Distributed Multi-Replica HA & K8s Production Delivery**: Ships with a zero-dependency JDK RESP2 Redis client and pluggable `DistributedStateProvider` (`APP_STATE_MODE=AUTO` stays 100% standalone in-memory when `APP_REDIS_URL` is unset, and switches seamlessly to multi-replica Redis coordination when configured): cluster-wide Lua sliding-window QPS rate limiting, Pub/Sub (`ih:cache:invalidate`) cache & policy broadcasts, atomic `SET NX EX` / `GETDEL` anti-replay locks for `CLI_HITL` & OIDC, K8s `/api/v1/health/live` & `/ready` probes with graceful shutdown SIEM draining, a built-in Cluster HA Console, a production Helm Chart (`deploy/helm/intellihub/`), and active-active `docker-compose.ha.yml`.
+- **Full-Stack 6-Language Support & Enterprise UX**: Automatic locale detection across English, Chinese, Russian, Japanese, Korean, and German (frontend + backend); unified table pagination, column pinning, and drag-resizing; backed by 107 automated unit tests, 26 E2E regression suites, Helm Lint, and CI i18n gates.
 
 ---
 
@@ -83,7 +84,7 @@ IntelliHub does not replace your Agent builders—it serves as the **enterprise 
 | **Full-Chain Trace Waterfall, 3D Health Ratings & Real-Time SIEM** | **Built-in** | Access logs only | No | Chat-level traces |
 | **Official MCP Registry API (`/v1/servers`)** | **Built-in** | Rare | Core feature | No |
 | **Enterprise IAM, OIDC PKCE SSO, `dataScope` Isolation & 6 Languages** | **Built-in** | Limited | Limited | Edition-dependent |
-| **Deployment Footprint** | **Single-Port `8080` Ready** | Proxy binary | Registry service | Multi-service stack |
+| **Deployment Footprint** | **Single-Port `8080` & K8s HA** | Proxy binary | Registry service | Multi-service stack |
 
 ---
 
@@ -112,13 +113,20 @@ IntelliHub does not replace your Agent builders—it serves as the **enterprise 
 
 ## Quick Start
 
-### Docker Compose (Recommended)
+### Docker Compose (Standalone / 2-Replica HA) & Kubernetes Helm
 ```bash
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
 cp .env.example .env   # Edit DB password, random secrets, and APP_INIT_PASSWORD (set APP_INIT_MUST_CHANGE_PASSWORD=true in prod)
+
+# Standalone (MySQL 8.0 + single-port 8080)
 docker compose up -d --build
-# Visit http://127.0.0.1:8080
+
+# 2-Replica Active-Active HA (app-1 + app-2 + Nginx + Redis 7 + MySQL 8.0)
+docker compose -f docker-compose.ha.yml up -d --build
+
+# Kubernetes Production Helm Chart (Deployment / HPA / PDB / Ingress / Probes)
+helm upgrade --install intellihub ./deploy/helm/intellihub --namespace intellihub --create-namespace
 ```
 
 ### Local Single-Port Build

@@ -1226,7 +1226,49 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_wq25)
     print("PASS: v4.9 Channel Connectors (Install/App ID+Secret/Webhook), BPMN Node Hook & Mobile H5 Quick Approval verified")
 
-    print("\n=== ALL 25 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n[26/26] Testing v5.0 Distributed Multi-Replica HA, K8s Probes & Deployment Generator...")
+    # 26a. Public Kubernetes Liveness & Readiness Probes (zero auth required)
+    st_live, r_live = req("GET", "/api/v1/health/live")
+    assert st_live == 200 and r_live.get("status") == "UP" and r_live.get("version") == "5.0.0", f"Unexpected /health/live: {st_live} {r_live}"
+
+    st_ready, r_ready = req("GET", "/api/v1/health/ready")
+    assert st_ready == 200 and r_ready.get("ready") is True and r_ready.get("status") == "READY", f"Unexpected /health/ready: {st_ready} {r_ready}"
+    assert r_ready.get("checks", {}).get("database", {}).get("ok") is True
+
+    # 26b. RBAC: Consumer must get 403 on Console HA endpoints
+    st_ha_adm, r_ha_adm = login_account("admin", [ADMIN_INIT_PWD, INIT_PWD])
+    assert st_ha_adm == 200
+    tok_adm26 = r_ha_adm["sessionToken"]
+    st_ha_wq, r_ha_wq = login_account("wangqiang")
+    assert st_ha_wq == 200
+    tok_wq26 = r_ha_wq["sessionToken"]
+    st_ha403, _ = req("GET", "/api/v1/console/ha/overview", token=tok_wq26)
+    assert st_ha403 == 403, f"Consumer must get 403 on /console/ha/overview, got {st_ha403}"
+
+    # 26c. Admin HA Overview returns live replica heartbeat, 5-module coordination matrix & probes
+    st_ov, r_ov = req("GET", "/api/v1/console/ha/overview", token=tok_adm26)
+    assert st_ov == 200 and r_ov.get("summary", {}).get("onlineReplicas", 0) >= 1
+    assert len(r_ov.get("replicas", [])) >= 1 and len(r_ov.get("coordinationMatrix", [])) >= 5
+
+    # 26d. Interactive Sliding-Window Rate Limit Verification
+    st_rl, r_rl = req("POST", "/api/v1/console/ha/verify-ratelimit", {"burstCount": 14, "limitPerWindow": 9}, token=tok_adm26)
+    assert st_rl == 200 and r_rl.get("ok") is True and r_rl.get("allowedCount") == 9 and r_rl.get("rejectedCount") == 5
+
+    # 26e. Interactive Pub/Sub Cache Invalidation Broadcast Verification
+    st_bc, r_bc = req("POST", "/api/v1/console/ha/verify-broadcast", {"scope": "HEALTH_CACHE"}, token=tok_adm26)
+    assert st_bc == 200 and r_bc.get("ok") is True and len(r_bc.get("recentBroadcasts", [])) >= 1
+
+    # 26f. Helm Chart & Docker Compose HA Manifest Generator
+    st_mf, r_mf = req("POST", "/api/v1/console/ha/generate-manifests", {
+        "replicas": 3, "maxReplicas": 8, "stateMode": "REDIS", "domain": "ha.corp.internal"
+    }, token=tok_adm26)
+    assert st_mf == 200 and "replicaCount: 3" in r_mf.get("helmValuesYaml", "") and "ha.corp.internal" in r_mf.get("helmValuesYaml", "")
+
+    req("POST", "/api/v1/auth/logout", {}, token=tok_adm26)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_wq26)
+    print("PASS: v5.0 Distributed Multi-Replica HA, K8s Probes (/health/live & /ready), Rate-Limit/Broadcast Self-Tests & Helm Generator verified")
+
+    print("\n=== ALL 26 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

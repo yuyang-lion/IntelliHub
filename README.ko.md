@@ -33,7 +33,7 @@
 - **제로 트러스트 보안 및 OWASP 런타임 보호**: 앱 API Key(`app_live_*`) + 개인 PAT(`ih_pat_*`) 24시간 이중 활성 로테이션, **안티 Rug-Pull 계약 SHA-256 기준선 및 자동 차단**(vMCP 번들 내 이상 소스 부분 격리), **응답 PII 및 잠금 비밀키 레드라인 실시간 마스킹**, API·Nacos·CLI·SIEM을 동시 보호하는 4대 기준선 **SSRF 아웃바운드 방화벽(`OutboundUrlGuard`)**.
 - **기업 IAM · OIDC PKCE SSO · BPMN 2.0 결재 및 채널 커넥터**: 다계층 조직, DB 기반 동적 RBAC 및 `dataScope` 격리, 직무 분리(SoD), 표준 OIDC PKCE(S256) + JWKS RS256, DB 423 계정 잠금, `bpmn-js` 워크플로 디자이너, Feishu/Slack/DingTalk/WeCom/Teams/Google Chat 및 커스텀 채널을 지원하는 미니멀 **채널 커넥터**(기업 앱 `App ID/Secret`·Webhook 듀얼 모드 및 실제 연결 테스트)와 6개 언어 모바일 H5 결재(`/m/approve/:orderNo`)를 제공합니다.
 - **풀체인 관측성 · 3D 건강도 · SIEM 감사**: 6-Tab 위변조 방지 감사 센터(MCP / CLI / 관리자 Diff / 보안 / SIEM / **전체 체인 Trace 워터폴**), P95/P99 느린 도구 및 부서별 보안 리스크 분석, 0→100 투명 3차원 자산 건강도 리포트 및 보안 정책 토폴로지, 4종 프로토콜 **SIEM 실시간 스트리밍**(유계 큐·지수 백오프 재시도).
-- **AI 듀얼 엔진 실험실 및 단일 포트 배포**: Skill + MCP 동시 마운트 및 고위험 HITL 확인, 풀스택 6개 언어 지원, 전 테이블 페이징·열 고정, 단일 포트 Fat JAR 및 Docker Compose 배포.
+- **분산 멀티 레플리카 HA · K8s 배포 · AI 실험실 · 6개 언어**: 무의존성 JDK RESP2 Redis 클라이언트 기반 자동 전환(`APP_STATE_MODE=AUTO`: Redis 미설정 시 단일 노드 메모리로 즉시 구동, 설정 시 Lua QPS 제한·Pub/Sub 캐시/차단 브로드캐스트·HITL 원자 락·K8s `/health/live` & `/ready` 우아한 종료 자동 활성), 클러스터 HA 관측 콘솔, 표준 **Helm Chart(`deploy/helm/intellihub/`)**, 2-레플리카 `docker-compose.ha.yml`, Skill + MCP 동시 마운트 실험실 및 6개 언어 지원.
 
 ## 주요 솔루션과의 비교
 
@@ -77,12 +77,13 @@
 </p>
 
 ```bash
-# Docker Compose (권장)
+# Docker Compose (단독 / 2-레플리카 HA) & Kubernetes Helm
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
 cp .env.example .env   # DB 비밀번호 및 보안 키 설정
 docker compose up -d --build
-# http://127.0.0.1:8080 접속
+# 2-레플리카 HA + Redis + Nginx: docker compose -f docker-compose.ha.yml up -d --build
+# Kubernetes Helm: helm upgrade --install intellihub ./deploy/helm/intellihub -n intellihub --create-namespace
 ```
 
 ```bash

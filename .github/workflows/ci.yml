@@ -31,10 +31,18 @@ jobs:
       - name: Validate Full-Stack i18n Integrity
         run: node scripts/check-i18n.mjs
 
-      - name: Validate Docker Compose Config
+      - name: Validate Docker Compose Configs (Standalone & HA)
         run: |
           cp .env.example .env
           docker compose config --quiet
+          docker compose -f docker-compose.ha.yml config --quiet
+
+      - name: Setup Helm & Lint K8s Chart
+        uses: azure/setup-helm@v4
+      - name: Lint & Render IntelliHub Helm Chart
+        run: |
+          helm lint deploy/helm/intellihub
+          helm template intellihub deploy/helm/intellihub > /dev/null
 
   backend-tests:
     name: Backend Compile & Unit Tests

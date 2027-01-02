@@ -33,6 +33,9 @@ public class AssetHealthService {
     @Autowired(required = false)
     private SkillInstallMapper skillInstallMapper;
 
+    @Autowired(required = false)
+    private com.corp.mcp.service.ha.ClusterHaService clusterHaService;
+
     private volatile StatsSnapshot mcpStatsCache;
     private volatile StatsSnapshot cliStatsCache;
     private volatile StatsSnapshot skillStatsCache;
@@ -45,10 +48,17 @@ public class AssetHealthService {
         this.runtimeGuardService = runtimeGuardService;
     }
 
-    public void invalidateCache() {
+    public void invalidateCacheLocalOnly() {
         this.mcpStatsCache = null;
         this.cliStatsCache = null;
         this.skillStatsCache = null;
+    }
+
+    public void invalidateCache() {
+        invalidateCacheLocalOnly();
+        if (clusterHaService != null) {
+            clusterHaService.broadcastInvalidation("HEALTH_CACHE", "asset_health_mutated");
+        }
     }
 
     public Map<String, Object> scoreMcp(McpService m) {

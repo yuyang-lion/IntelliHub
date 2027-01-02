@@ -63,6 +63,9 @@ public class SiemExportService {
     @Autowired(required = false)
     private SysAuditLogService sysAudit;
 
+    @Autowired(required = false)
+    private com.corp.mcp.service.ha.ClusterHaService clusterHaService;
+
     public SiemExportService(SiemExportSinkMapper sinkMapper,
                              @Autowired(required = false) CryptoService crypto,
                              @Autowired(required = false) OutboundUrlGuard outboundGuard) {
@@ -71,9 +74,16 @@ public class SiemExportService {
         this.outboundGuard = outboundGuard;
     }
 
-    public void invalidateSinkCache() {
+    public void invalidateSinkCacheLocalOnly() {
         this.cachedSinks = null;
         this.sinksLoadedAtMs = 0L;
+    }
+
+    public void invalidateSinkCache() {
+        invalidateSinkCacheLocalOnly();
+        if (clusterHaService != null) {
+            clusterHaService.broadcastInvalidation("SIEM_SINK", "siem_sink_mutated");
+        }
     }
 
     public Map<String, Object> getQueueStats() {

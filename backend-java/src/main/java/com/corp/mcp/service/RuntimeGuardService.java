@@ -68,6 +68,9 @@ public class RuntimeGuardService {
     @Autowired(required = false)
     private BpmnWorkflowEngine workflowEngine;
 
+    @Autowired(required = false)
+    private com.corp.mcp.service.ha.ClusterHaService clusterHaService;
+
     public RuntimeGuardService(McpContractBaselineMapper baselineMapper,
                                RuntimePiiRuleMapper piiRuleMapper,
                                IamGatewayAuthConfigMapper configMapper,
@@ -147,6 +150,9 @@ public class RuntimeGuardService {
                 POLICY_CONFIG_KEY, "运行时内容防护全局策略", actorId, actorName,
                 "更新运行时防护策略：防篡改=" + cur.get("rugPullMode") + "，脱敏动作=" + cur.get("piiAction"),
                 before, cur);
+        if (clusterHaService != null) {
+            clusterHaService.broadcastInvalidation("RUG_PULL_POLICY", "runtime_guard_policy_updated");
+        }
         return cur;
     }
 

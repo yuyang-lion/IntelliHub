@@ -1216,6 +1216,7 @@ public class DataSeeder implements CommandLineRunner {
             boolean wasC12Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C12") == null);
             boolean wasC13Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C13") == null);
             boolean wasC14Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C14") == null);
+            boolean wasC15Missing = (permissionMenuMapper != null && permissionMenuMapper.selectById("C15") == null);
             insertPermissionMenuIfMissing("C12", "岗位能力包 (vMCP)", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c12", "🎁", "#a78bfa", 215, "将多个 MCP / API 代理 / CLI 封装的精选工具按岗位打包为单一入口，支持工具裁剪与动态工具发现");
             insertPermissionMenuIfMissing("C09", "模型管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c09", "🤖", "#a78bfa", 240, "配置大模型供应商、API Key 与实验场可用模型");
             insertPermissionMenuIfMissing("C10", "接入客户端管理", "ASSETS", "AI 能力与资产中心", "CONSOLE", "/console/c10", "💻", "#a78bfa", 250, "管理 Skill 与 MCP 支持的目标客户端、安装路径与 CLI 模板");
@@ -1230,16 +1231,17 @@ public class DataSeeder implements CommandLineRunner {
             insertPermissionMenuIfMissing("C05", "网络与外联安全", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c05", "🌐", "#34d399", 410, "管理允许平台调用的外部地址、域名证书与网络开通申请");
             insertPermissionMenuIfMissing("C13", "运行时内容防护", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c13", "🛡️", "#34d399", 415, "防 Rug-Pull 契约篡改熔断、Prompt 注入检测与网关响应敏感信息实时脱敏");
             insertPermissionMenuIfMissing("C06", "监控与全链路审计", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c06", "📊", "#34d399", 420, "查阅 MCP 调用监控、管理操作留痕与安全拦截审计日志");
+            insertPermissionMenuIfMissing("C15", "集群高可用与运行态", "SECOPS", "安全、网络与可观测", "CONSOLE", "/console/c15", "🛰️", "#34d399", 425, "监控多副本集群拓扑、Redis 分布式协同状态、K8s 探针诊断与 Helm / Compose HA 部署清单生成");
 
             // One-time migration of existing iam_role.permissions_json when upgrading from legacy hardcoded menu tree
             if (wasEmpty) {
                 java.util.Map<String, String> upgradedBuiltins = java.util.Map.of(
-                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\"]",
-                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C11\",\"C12\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\"]",
+                        "PLATFORM_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"I03\",\"I04\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\",\"C15\"]",
+                        "TECH_REVIEWER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P06\",\"C02\",\"C08\",\"C11\",\"C12\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\",\"C15\"]",
                         "ORG_ADMIN", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"I01\",\"I02\",\"C01\",\"C02\",\"C03\",\"C08\",\"C09\",\"C10\",\"C11\",\"C12\",\"C07\",\"C14\",\"C06\"]",
                         "PROVIDER", "[\"P01\",\"S01\",\"L01\",\"P04\",\"P05\",\"P06\",\"C01\",\"C02\",\"C03\",\"C08\",\"C11\",\"C12\"]",
-                        "OPS_VERIFIER", "[\"P01\",\"L01\",\"P06\",\"C08\",\"C11\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\"]",
-                        "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C12\",\"C13\",\"C06\"]"
+                        "OPS_VERIFIER", "[\"P01\",\"L01\",\"P06\",\"C08\",\"C11\",\"C07\",\"C14\",\"C05\",\"C13\",\"C06\",\"C15\"]",
+                        "SECURITY_AUDITOR", "[\"I01\",\"I03\",\"I04\",\"C12\",\"C13\",\"C06\",\"C15\"]"
                 );
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
                 for (IamRole r : roleMapper.selectList(null)) {
@@ -1260,7 +1262,7 @@ public class DataSeeder implements CommandLineRunner {
                         } catch (Exception ignored) {}
                     }
                 }
-            } else if (wasC10Missing || wasC11Missing || wasC12Missing || wasC13Missing || wasC14Missing) {
+            } else if (wasC10Missing || wasC11Missing || wasC12Missing || wasC13Missing || wasC14Missing || wasC15Missing) {
                 com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
                 if (wasC10Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN")) {
@@ -1286,6 +1288,11 @@ public class DataSeeder implements CommandLineRunner {
                 if (wasC14Missing) {
                     for (String roleCode : List.of("PLATFORM_ADMIN", "ORG_ADMIN", "TECH_REVIEWER", "OPS_VERIFIER")) {
                         addPermToRole(om, roleCode, "C14");
+                    }
+                }
+                if (wasC15Missing) {
+                    for (String roleCode : List.of("PLATFORM_ADMIN", "OPS_VERIFIER", "SECURITY_AUDITOR", "TECH_REVIEWER")) {
+                        addPermToRole(om, roleCode, "C15");
                     }
                 }
             }

@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v4.9.0）
+# 智枢 IntelliHub 产品使用手册（v5.0.0）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP、AI Skill 与 CLI 统一管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -23,6 +23,7 @@
    - [3.3 域名证书、网络策略与全链路审计（C05–C06）](#33-域名证书网络策略与全链路审计c05c06)
    - [3.4 BPMN 2.0 可视化流程设计器（C07）](#34-bpmn-20-可视化流程设计器c07)
    - [3.5 Skill 资产治理、大模型配置、接入客户端与 CLI 工具管理（C08–C11）](#35-skill-资产治理与大模型供应商配置c08c09)
+   - [3.6 分布式多副本集群 HA 与 K8s 运行态（C15 · v5.0 新增）](#36-分布式多副本集群-ha-与-k8s-运行态c15--v50-新增)
 4. [AI IDE / CLI 接入指南](#4-ai-ide--cli-接入指南)
 5. [部署、运维与常见故障排查](#5-部署运维与常见故障排查)
 
@@ -159,6 +160,11 @@
 - **岗位能力包（vMCP · v4.4 新增）**：进入管控台 **「岗位能力包 (vMCP)」**，将原生 MCP、存量 API 代理封装与 CLI 封装的精选工具按角色/组织打包为统一入口 `/mcp/bundle/{bundleCode}`；支持工具白名单裁剪、同名自动加前缀、在「标准直接暴露」与「⚡动态工具发现（Tool Search）」间切换、点击 **「按员工视角预览（Preview as User）」** 模拟任意员工在客户端看到的真实工具与安全拓扑，含写操作/高危工具的能力包发布自动触发 BPMN 2.0 审批（`WF_GLOBAL_BUNDLE_PUBLISH`）。
 - **CLI 工具管理（v4.3 新增）**：点击 **「+ 新建 CLI」** 弹出 4 态动态联动表单（随来源类型、分发方式、执行模式自动切换专属配置并支持真实制品包上传与外联白名单实时检测）；新建与版本迭代强制走 `WF_GLOBAL_CLI_PUBLISH` BPMN 2.0 审批流；支持 `--help` 自动解析子命令护栏、AES-256 零落盘凭据托管、可插拔真实云端沙箱 `CliSandboxExecutor`（支持通过 `APP_CLI_SANDBOX_MODE=AUTO|SUBPROCESS|DOCKER|SIMULATED` 切换，严禁 `sh -c`、超时强杀并自动对输出中的凭据明文脱敏 `******`）、一键生成配套 Skill 及一键封装为 `CLI_WRAPPER` MCP 服务（真实接入 MCP 网关、在线调测与 AI 实验场）。
 
+### 3.6 分布式多副本集群 HA 与 K8s 运行态（C15 · v5.0 新增）
+1. **集群拓扑与运行态观测**：管理员进入左侧「安全、网络与可观测 → **集群高可用与运行态**」（`/console/c15`），实时查看当前运行模式（未配 `APP_REDIS_URL` 时自动运行于单机零配置 `STANDALONE_MEMORY`，配置后无缝切换至 `REDIS_CLUSTER`）、在线副本心跳列表、MySQL 与 Redis 探活延迟、SIEM 队列水位以及五大核心状态的协同状态矩阵与 `ih:cache:invalidate` 广播流水。
+2. **K8s 探针诊断与自检**：切换至「K8s 探针诊断与部署清单」页签，可一键检测公开免鉴权探针 `GET /api/v1/health/live` 与 `GET /api/v1/health/ready`（滚动发布停机前自动切换 `503 NOT_READY` 并排空 SIEM 队列），并真实执行滑动窗口限流压测与 Pub/Sub 缓存失效广播自检。
+3. **生产清单一键生成**：按需调整副本数、HPA 弹性上限、状态协同模式与 Ingress 域名，直接生成并复制 `Helm values.yaml`、Helm 发布命令与 2 副本双活 `docker-compose.ha.yml` 启动命令。
+
 ---
 
 ## 4. AI IDE / CLI 接入指南
@@ -199,20 +205,27 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-4.9.0.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-5.0.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
 ./scripts/reset-demo-db.sh
 ```
 
-### 5.2 Docker Compose 生产部署
+### 5.2 Docker Compose（单机 / 双活 HA）与 K8s Helm 生产部署
 ```bash
 # 1. 复制环境变量模板并替换为强随机密钥（示例生成命令: openssl rand -hex 32）
 cp .env.example .env
 
-# 2. 启动 MySQL 8.0 + 单端口应用容器（compose 已开启 MYSQL_PASSWORD / MCP_JWT_SECRET / MCP_CRYPTO_KEY 必填校验）
+# 2a. 单机模式：MySQL 8.0 + 单端口应用容器
 docker compose up -d --build
+
+# 2b. 多副本双活 HA 演练：2 副本 + Nginx 负载均衡 + Redis 7 + MySQL 8.0
+docker compose -f docker-compose.ha.yml up -d --build
+
+# 2c. Kubernetes 生产交付（Deployment / HPA / PDB / Ingress / Liveness & Readiness 探针）
+helm upgrade --install intellihub ./deploy/helm/intellihub \
+  --namespace intellihub --create-namespace
 ```
 
 ### 5.3 多语言切换与自动化测试验收
@@ -222,10 +235,10 @@ docker compose up -d --build
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端全量 JUnit 5 单元测试（99 项：含 v4.9 渠道连接器多模式加密/真实校验/自定义渠道增删/BPMN 挂钩、v4.8 全链路 Trace 瀑布流脱敏/瓶颈/画像/dataScope、v4.7 Nacos 双向同步、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
+  # 运行后端全量 JUnit 5 单元测试（107 项：含 v5.0 分布式 HA/滑动窗口限流/原子锁/优雅停机、v4.9 渠道连接器多模式加密/真实校验、v4.8 Trace 瀑布流、v4.7 Nacos 双向同步、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行全栈端到端自动化回归（25 套件：含 v4.9 渠道连接器安装/自定义增删/真实空凭据拦截/SSRF/BPMN 挂钩/移动 H5 审批、v4.8 全链路 Trace 瀑布流与风险画像、v4.7 Nacos 双向同步、v4.6 SIEM 外推/三维健康度/标准 /v1/servers Registry API、v4.5 运行时契约熔断/能力包局部隔离/响应脱敏、vMCP、C10、L01/C11 CLI 真实沙箱等，需先启动本地 8080 服务）
+  # 运行全栈端到端自动化回归（26 套件：含 v5.0 K8s /health/live & /ready 探针、集群 HA 观测、限流/广播自检与 Helm 清单生成，以及 v4.1–v4.9 全量回归，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

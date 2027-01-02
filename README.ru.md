@@ -33,7 +33,7 @@
 - **Zero-Trust безопасность и OWASP Runtime-защита**: App API Key (`app_live_*`) и PAT (`ih_pat_*`) с 24ч ротацией; **защита от Rug-Pull подмены инструментов** (фиксация SHA-256, авто-разрыв цепи и локальная изоляция в vMCP); **маскирование PII и неотключаемая красная линия для секретов** в реальном времени; **SSRF-брандмауэр (`OutboundUrlGuard`)** для API-прокси, Nacos, источников CLI, OIDC и SIEM.
 - **Корпоративный IAM, OIDC PKCE SSO, BPMN 2.0 и коннекторы каналов**: многоуровневая оргструктура, динамический RBAC из БД с изоляцией `dataScope`, правила SoD, стандартный OIDC PKCE (S256) + JWKS RS256, блокировка 423 по БД, визуальный дизайнер `bpmn-js`, центр коннекторов каналов (Feishu/Slack/DingTalk/WeCom/Teams/Google Chat/свои каналы, режимы App ID+Secret и Webhook с реальной проверкой) и мобильное H5-согласование (`/m/approve/:orderNo`) на 6 языках.
 - **Сквозная наблюдаемость, 3D-оценка здоровья и SIEM**: 6-вкладочный аудит (MCP / CLI / Diff / безопасность / SIEM / **сквозной Trace-водопад**), рейтинги медленных инструментов P95/P99 и риск-профиль подразделений, прозрачная 3D-оценка здоровья 0→100 с топологией политик и **SIEM-экспорт в реальном времени** по 4 протоколам.
-- **AI-полигон, 6 языков и единый порт 8080**: совместный запуск Skill + MCP с подтверждением HITL для критичных вызовов, 6 языков интерфейса и API, единая пагинация и закрепление столбцов во всех таблицах, Fat JAR и Docker Compose.
+- **Распределённый кластер HA, AI-полигон и 6 языков**: встроенный RESP2 Redis-клиент с авто-режимом (`APP_STATE_MODE=AUTO`: без Redis работает в памяти на 1 узле, с Redis — Lua QPS-лимитер, Pub/Sub инвалидация кэша/политик, атомарные блокировки HITL и пробы K8s `/health/live` & `/ready`), панель кластера HA, **Helm Chart (`deploy/helm/intellihub/`)** и 2-репликовый `docker-compose.ha.yml`; совместный AI-полигон Skill + MCP с HITL и 6 языков интерфейса и API.
 
 ## Сравнение с другими решениями
 
@@ -77,12 +77,13 @@
 </p>
 
 ```bash
-# Docker Compose (Рекомендуется)
+# Docker Compose (Standalone / 2-Replica HA) & Kubernetes Helm
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
 cp .env.example .env   # Задайте пароль БД и случайные ключи
 docker compose up -d --build
-# Откройте http://127.0.0.1:8080
+# 2-репликовый HA + Redis + Nginx: docker compose -f docker-compose.ha.yml up -d --build
+# Kubernetes Helm: helm upgrade --install intellihub ./deploy/helm/intellihub -n intellihub --create-namespace
 ```
 
 ```bash

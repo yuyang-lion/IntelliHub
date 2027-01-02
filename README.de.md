@@ -33,7 +33,7 @@
 - **Zero-Trust-Sicherheit & OWASP-Laufzeitschutz**: App-API-Keys (`app_live_*`) & PATs (`ih_pat_*`) mit 24h-Dual-Active-Rotation, **Anti-Rug-Pull-SHA-256-Vertrags-Circuit-Breaker** mit lokaler vMCP-Isolation, **Echtzeit-PII- & gesperrte Secret-Redline-Schwärzung** (inkl. Simulator) sowie **SSRF-Egress-Firewall (`OutboundUrlGuard`)** zum Schutz von API-Proxys, Nacos, CLI-Quellen, OIDC & SIEM.
 - **Enterprise-IAM, OIDC PKCE SSO, BPMN 2.0 & Kanal-Konnektoren**: Mehrstufige Organisationsstruktur, DB-gestütztes dynamisches RBAC mit `dataScope`-Isolation, SoD-Regeln, Standard-OIDC PKCE (S256) + JWKS RS256, DB-423-Sperre, integrierter `bpmn-js`-Workflow-Designer sowie ein minimalistisches **Kanal-Konnektoren**-Hub (Feishu/Slack/DingTalk/WeCom/Teams/Google Chat/Eigene Kanäle mit Enterprise App `App ID/Secret` & Webhook, echtem Verbindungstest) und 6-Sprachen-Mobile-H5-Freigabe (`/m/approve/:orderNo`).
 - **Full-Chain-Observability, 3D-Gesundheit & SIEM**: 6-Tab-Audit-Center (MCP / CLI / Admin-Diff / Sicherheit / SIEM / **Distributed Trace-Wasserfall**), P95/P99-Slow-Tool- & Abteilungs-Risikoprofile, transparente 0→100 3D-Gesundheitsberichte mit Policy-Topologie sowie 4-Protokoll-**SIEM-Echtzeit-Streaming** mit begrenzter Queue & Retry.
-- **KI-Playground, Mehrsprachigkeit & Single-Port-Betrieb**: Dual-Engine-Playground mit HITL-Bestätigung, 6-Sprachen-Support (Frontend & Backend), globale Tabellen-Pagination/Spalten-Pinning sowie Fat JAR & Docker Compose.
+- **Multi-Replica HA, K8s Helm, KI-Playground & 6 Sprachen**: Abhängigkeitsfreier JDK-RESP2-Redis-Client mit Auto-Fallback (`APP_STATE_MODE=AUTO`: ohne Redis sofort im Single-Node-Speicher, mit Redis inkl. Lua-QPS-Limit, Pub/Sub-Cache-/Policy-Invalidierung, atomaren HITL-Sperren & K8s `/health/live` & `/ready` Graceful Shutdown), Cluster-HA-Konsole, produktiver **Helm Chart (`deploy/helm/intellihub/`)**, 2-Replica-`docker-compose.ha.yml`, Dual-Engine-Playground mit HITL sowie 6-Sprachen-Support.
 
 ## Vergleich mit anderen Ansätzen
 
@@ -77,12 +77,13 @@ Ja. IntelliHub stellt <code>GET /v1/servers</code> (<code>mcp-registry/v0.1</cod
 </p>
 
 ```bash
-# Docker Compose (Empfohlen)
+# Docker Compose (Standalone / 2-Replica HA) & Kubernetes Helm
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
 cp .env.example .env   # DB-Passwort und Zufallsschlüssel setzen
 docker compose up -d --build
-# http://127.0.0.1:8080 öffnen
+# 2-Replica HA + Redis + Nginx: docker compose -f docker-compose.ha.yml up -d --build
+# Kubernetes Helm: helm upgrade --install intellihub ./deploy/helm/intellihub -n intellihub --create-namespace
 ```
 
 ```bash

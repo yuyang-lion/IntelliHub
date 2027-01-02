@@ -33,7 +33,7 @@
 - **ゼロトラスト認証 & OWASP ランタイム保護**：アプリ API Key（`app_live_*`）と個人 PAT（`ih_pat_*`）の 24 時間デュアルアクティブ更新、**防 Rug-Pull 契約 SHA-256 ベースライン＆自動遮断**（vMCP 内では異常ソースのみ局所隔離）、**応答 PII・秘密鍵レッドラインのリアルタイムマスキング**、および API/Nacos/CLI/SIEM を同時保護する 4 基準線 **SSRF 外部接続ファイアウォール（`OutboundUrlGuard`）** を実装。
 - **企業 IAM・OIDC PKCE SSO・BPMN 2.0 承認・チャネルコネクター**：多階層組織、DB 駆動の動的 RBAC と `dataScope` 隔離、職務分掌（SoD）、標準 OIDC PKCE (S256) + JWKS RS256、DB 423 ロックアウト、`bpmn-js` 可視化ワークフロー設計に加え、Feishu / Slack / DingTalk / WeCom / Teams / Google Chat / カスタムチャネルを統合管理する「チャネルコネクター」（企業アプリ `App ID / Secret`・Webhook 両対応＆実 HTTP 疎通テスト）および 6 言語モバイル承認 H5（`/m/approve/:orderNo`）を提供。
 - **フルチェーン可観測性・健全性診断・SIEM 監査**：6 タブ改ざん防止監査センター（MCP / CLI / 操作 Diff / セキュリティ / SIEM / **フルチェーン Trace ウォーターフォール**）、P95/P99 低速ツール＆部門リスク分析、0→100 透明 3 次元健全性診断カードとポリシー可視化トポロジ、および 4 プロトコル対応 **SIEM リアルタイム配信**（有界キュー・再試行付き）。
-- **AI デュアルエンジン実験場 & 6 言語配信**：Skill + MCP 同時マウントと高危 HITL 確認、全画面 6 言語対応、全テーブル共通ページネーション・列固定、単一ポート Fat JAR / Docker Compose 配信。
+- **分散マルチレプリカ HA・K8s 配信・AI 実験場・6 言語**：ゼロ依存 JDK RESP2 Redis クライアントによる自動切替（`APP_STATE_MODE=AUTO`：Redis 未設定時は単体メモリで即稼働、設定時は Lua QPS 制限・Pub/Sub キャッシュ/遮断ブロードキャスト・HITL 原子ロック・K8s `/health/live` & `/ready` 優雅停止を自動有効化）、クラスター HA 管理画面、標準 **Helm Chart（`deploy/helm/intellihub/`）**、2 レプリカ `docker-compose.ha.yml`、および Skill + MCP 同時マウント実験場と 6 言語配信を提供。
 
 ## 他ソリューションとの比較
 
@@ -77,12 +77,13 @@
 </p>
 
 ```bash
-# Docker Compose（推奨）
+# Docker Compose（単体 / 2レプリカ HA）& Kubernetes Helm
 git clone https://github.com/yuyang-lion/IntelliHub.git
 cd IntelliHub
 cp .env.example .env   # DB パスワードと安全なランダム鍵を設定
 docker compose up -d --build
-# http://127.0.0.1:8080 にアクセス
+# 2レプリカ HA + Redis + Nginx: docker compose -f docker-compose.ha.yml up -d --build
+# Kubernetes Helm: helm upgrade --install intellihub ./deploy/helm/intellihub -n intellihub --create-namespace
 ```
 
 ```bash
