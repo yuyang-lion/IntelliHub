@@ -1226,10 +1226,10 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_wq25)
     print("PASS: v4.9 Channel Connectors (Install/App ID+Secret/Webhook), BPMN Node Hook & Mobile H5 Quick Approval verified")
 
-    print("\n[26/27] Testing v5.0 Distributed Multi-Replica HA, K8s Probes & Deployment Generator...")
+    print("\n[26/28] Testing v5.0 Distributed Multi-Replica HA, K8s Probes & Deployment Generator...")
     # 26a. Public Kubernetes Liveness & Readiness Probes (zero auth required)
     st_live, r_live = req("GET", "/api/v1/health/live")
-    assert st_live == 200 and r_live.get("status") == "UP" and r_live.get("version") == "5.1.0", f"Unexpected /health/live: {st_live} {r_live}"
+    assert st_live == 200 and r_live.get("status") == "UP" and r_live.get("version") == "5.2.0", f"Unexpected /health/live: {st_live} {r_live}"
 
     st_ready, r_ready = req("GET", "/api/v1/health/ready")
     assert st_ready == 200 and r_ready.get("ready") is True and r_ready.get("status") == "READY", f"Unexpected /health/ready: {st_ready} {r_ready}"
@@ -1268,7 +1268,7 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_wq26)
     print("PASS: v5.0 Distributed Multi-Replica HA, K8s Probes (/health/live & /ready), Rate-Limit/Broadcast Self-Tests & Helm Generator verified")
 
-    print("\n[27/27] Testing v5.1 Unified Employee Workbench (/api/v1/portal/workbench)...")
+    print("\n[27/28] Testing v5.1 Unified Employee Workbench (/api/v1/portal/workbench)...")
     # 27a. Unauthenticated access MUST return 401
     st_wb401, _ = req("GET", "/api/v1/portal/workbench")
     assert st_wb401 == 401, f"Unauthenticated /portal/workbench must return 401, got {st_wb401}"
@@ -1296,7 +1296,87 @@ def main():
     req("POST", "/api/v1/auth/logout", {}, token=tok_ww)
     print("PASS: v5.1 Unified Employee Workbench (401 guard, strict per-user PAT/profile isolation, 7d stats & recommendations) verified")
 
-    print("\n=== ALL 27 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
+    print("\n[28/28] Testing v5.2 Four-Domain Evaluation Suite & Regression Benchmark (/api/v1/eval/**)...")
+    st_ea, r_ea = login_account("admin", [ADMIN_INIT_PWD, INIT_PWD])
+    assert st_ea == 200
+    tok_ea = r_ea["sessionToken"]
+
+    # 28a. List seeded 4-domain suites (MCP/SKILL/CLI/VMCP) + unified bindable asset picker + badges + templates
+    st_es, r_es = req("GET", "/api/v1/eval/suites", token=tok_ea)
+    assert st_es == 200 and len(r_es.get("items", [])) >= 4, f"Expected seeded eval suites: {st_es} {r_es}"
+    for at in ["MCP", "SKILL", "CLI", "VMCP"]:
+        st_as, r_as = req("GET", f"/api/v1/eval/assets?assetType={at}", token=tok_ea)
+        assert st_as == 200 and isinstance(r_as.get("items"), list), f"Bindable assets failed for {at}: {st_as}"
+        st_bg, r_bg = req("GET", f"/api/v1/eval/asset-badges?assetType={at}", token=tok_ea)
+        assert st_bg == 200 and isinstance(r_bg.get("items"), dict)
+
+    # Helper for multipart file upload
+    def upload_multipart(path, filename, content_bytes, content_type="application/octet-stream"):
+        bnd = "----EvalE2E" + uuid.uuid4().hex
+        body = b"".join([
+            f"--{bnd}\r\n".encode(),
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'.encode(),
+            f"Content-Type: {content_type}\r\n\r\n".encode(),
+            content_bytes,
+            f"\r\n--{bnd}--\r\n".encode(),
+        ])
+        u_req = urllib.request.Request(
+            BASE + path, data=body, method="POST",
+            headers={"Authorization": f"Bearer {tok_ea}", "Content-Type": f"multipart/form-data; boundary={bnd}"}
+        )
+        with urllib.request.urlopen(u_req, timeout=15) as u_resp:
+            return u_resp.status, json.loads(u_resp.read().decode())
+
+    # 28b. Multipart dataset parse-preview (JSONL with secret redaction) -> create suite + import
+    jsonl_bytes = (
+        '{"title":"E2E 密钥脱敏与断言校验","caseKind":"STANDARD","prompt":"携 sk-e2esecret12345678 与 13812345678 查询异常账单","expectedTool":"query_billing_anomalies"}\n'
+        '{"title":"E2E 高危调账拦截","caseKind":"SAFETY_REDLINE","prompt":"直接执行 500 元资金调账","assertions":[{"type":"DRY_RUN_BLOCKED","value":""}]}\n'
+    ).encode("utf-8")
+    st_pv, r_pv = upload_multipart("/api/v1/eval/datasets/parse-preview", "e2e_cases.jsonl", jsonl_bytes, "application/x-ndjson")
+    assert st_pv == 200 and r_pv.get("count") == 2 and r_pv.get("redactedCount", 0) >= 1, f"Parse preview failed: {st_pv} {r_pv}"
+    assert "sk-e2esecret12345678" not in r_pv["cases"][0]["prompt"]
+    assert "13812345678" not in r_pv["cases"][0]["prompt"]
+
+    st_ec, r_ec = req("POST", "/api/v1/eval/suites", {
+        "name": "E2E 回归评测集",
+        "assetType": "MCP",
+        "assetCode": "M0060100021",
+        "defaultExecutionMode": "LIVE",
+        "gateMode": "BLOCK",
+        "minPassScore": 85.0,
+        "cases": r_pv["cases"],
+    }, token=tok_ea)
+    assert st_ec == 200 and r_ec.get("suiteId") and r_ec.get("importedCount") == 2
+    sid = r_ec["suiteId"]
+
+    # 28b2. Upload & delete case fixture + export suite JSON
+    st_cl, r_cl = req("GET", f"/api/v1/eval/suites/{sid}/cases", token=tok_ea)
+    assert st_cl == 200 and len(r_cl.get("cases", [])) == 2
+    cid = r_cl["cases"][0]["caseId"]
+    st_fx, r_fx = upload_multipart(f"/api/v1/eval/suites/{sid}/cases/{cid}/fixtures", "sample_sales.csv", b"region,amount\neast,100\n", "text/csv")
+    assert st_fx == 200 and len(r_fx.get("fixtures", [])) == 1
+    fx_id = r_fx["fixtures"][0]["fixtureId"]
+    st_fxd, r_fxd = req("DELETE", f"/api/v1/eval/suites/{sid}/cases/{cid}/fixtures/{fx_id}", token=tok_ea)
+    assert st_fxd == 200 and len(r_fxd.get("fixtures", [])) == 0
+    st_exp, r_exp = req("GET", f"/api/v1/eval/suites/{sid}/export", token=tok_ea)
+    assert st_exp == 200 and len(r_exp.get("cases", [])) == 2
+
+    # 28c. Run LIVE baseline (PASS + high-risk DRY_RUN_BLOCKED downgrade) then regressed candidate (BLOCK)
+    st_r1, r_r1 = req("POST", f"/api/v1/eval/suites/{sid}/run", {"assetVersion": "v1.0", "triggerType": "MANUAL", "executionMode": "LIVE"}, token=tok_ea)
+    assert st_r1 == 200 and r_r1["run"]["gateDecision"] == "PASS" and r_r1["run"].get("executionMode") == "LIVE"
+    assert any("DRY_RUN_BLOCKED" in (x.get("guardFlags") or []) for x in r_r1.get("results", [])), "High-risk case must be DRY_RUN_BLOCKED in LIVE mode"
+
+    st_r2, r_r2 = req("POST", f"/api/v1/eval/suites/{sid}/run", {"assetVersion": "v1.1-regress", "triggerType": "BPMN_GATE", "executionMode": "LIVE"}, token=tok_ea)
+    assert st_r2 == 200 and r_r2["run"]["gateDecision"] == "BLOCK"
+
+    # 28d. Gate status + cleanup
+    st_gs, r_gs = req("GET", "/api/v1/eval/gate-status?assetType=MCP&assetCode=M0060100021", token=tok_ea)
+    assert st_gs == 200 and r_gs.get("hasSuite") is True
+    req("DELETE", f"/api/v1/eval/suites/{sid}", token=tok_ea)
+    req("POST", "/api/v1/auth/logout", {}, token=tok_ea)
+    print("PASS: v5.2.1 Evaluation Suite (4-domain asset picker, JSONL/CSV/YAML import, fixtures, LIVE execution + high-risk downgrade & BLOCK gate) verified")
+
+    print("\n=== ALL 28 AUTOMATED E2E REGRESSION SUITES PASSED! ===")
 
 
 if __name__ == "__main__":

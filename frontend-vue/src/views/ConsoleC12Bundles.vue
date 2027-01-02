@@ -111,6 +111,13 @@
                 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
                   <button class="btn-link" @click="openEdit(b.bundleCode)">编排工具</button>
                   <button class="btn-link" style="color:#7c3aed" @click="openPreview(b)">视角预览</button>
+                  <button
+                    class="btn-link"
+                    :style="{ color: evalBadges[b.bundleCode]?.gateDecision === 'BLOCK' ? '#dc2626' : '#059669', fontWeight: 600 }"
+                    @click="goEval('VMCP', b.bundleCode, b.name)"
+                  >
+                    {{ evalBadges[b.bundleCode]?.latestScore != null ? `评测 ${evalBadges[b.bundleCode].latestScore}` : '去评测' }}
+                  </button>
                   <button class="btn-link" @click="copyGatewayUrl(b)">复制地址</button>
                   <button v-if="b.status !== 'PUBLISHED' && b.status !== 'PENDING_APPROVAL'" class="btn-link" style="color:#059669" @click="publishRow(b)">发布</button>
                   <button v-if="b.status === 'PUBLISHED'" class="btn-link" style="color:#dc2626" @click="offlineRow(b)">下架</button>
@@ -411,9 +418,12 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import PaginationBar from "../components/PaginationBar.vue";
 import { api, toast } from "../api.js";
+
+const router = useRouter();
 
 const viewMode = ref("list");
 const isEditing = ref(false);
@@ -451,6 +461,12 @@ const previewBundle = ref(null);
 const previewUserId = ref("");
 const previewQuery = ref("查订单");
 const previewData = ref(null);
+const evalBadges = ref({});
+function goEval(assetType, assetCode, assetName) {
+  const b = evalBadges.value[assetCode];
+  if (b?.suiteId) router.push({ path: "/console/c16", query: { suiteId: b.suiteId } });
+  else router.push({ path: "/console/c16", query: { assetType, assetCode, assetName: assetName || "" } });
+}
 
 const pagedItems = computed(() => {
   const start = (page.value - 1) * pageSize.value;
@@ -511,13 +527,15 @@ async function load() {
   if (keyword.value.trim()) q.set("keyword", keyword.value.trim());
   if (statusFilter.value !== "ALL") q.set("status", statusFilter.value);
   if (modeFilter.value !== "ALL") q.set("exposureMode", modeFilter.value);
-  const [listRes, srcRes] = await Promise.all([
+  const [listRes, srcRes, eRes] = await Promise.all([
     api(`/api/v1/console/bundles?${q.toString()}`),
     api("/api/v1/console/bundles/sources"),
+    api("/api/v1/eval/asset-badges?assetType=VMCP").catch(() => ({ items: {} })),
   ]);
   kpi.value = listRes.kpi || kpi.value;
   items.value = listRes.items || [];
   sourceCatalog.value = srcRes || sourceCatalog.value;
+  evalBadges.value = eRes.items || {};
   if (!previewUserId.value && sourceCatalog.value.users?.length) {
     const wq = sourceCatalog.value.users.find((u) => u.userId === "u_wangqiang");
     previewUserId.value = wq ? wq.userId : sourceCatalog.value.users[0].userId;

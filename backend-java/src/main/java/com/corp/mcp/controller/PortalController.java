@@ -932,6 +932,8 @@ public class PortalController {
         boolean isNotification = !rpc.containsKey("id") || rpc.get("id") == null || method.startsWith("notifications/");
         Object id = rpc.getOrDefault("id", 1);
         McpService m = mcpMapper.selectById(mcpCode);
+        String resolvedUserId = "u_gateway";
+        String resolvedCallerName = "MCP Client (Streamable HTTP)";
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String bearer = authHeader.substring(7).trim();
             List<McpSubscription> subs = subMapper.selectList(new LambdaQueryWrapper<McpSubscription>()
@@ -952,8 +954,11 @@ public class PortalController {
                         } else {
                             String ac = app.getAppCode();
                             boolean hasAcl = subs.stream().anyMatch(s -> ac.equals(s.getAppCode()));
-                            if (hasAcl) authorized = true;
-                            else aclDenied = true;
+                            if (hasAcl) {
+                                authorized = true;
+                                resolvedUserId = ac;
+                                resolvedCallerName = (app.getAppName() != null ? app.getAppName() : ac) + " (App Key)";
+                            } else aclDenied = true;
                         }
                         break;
                     }
@@ -970,8 +975,11 @@ public class PortalController {
                         } else {
                             String uid = u.getUserId();
                             boolean hasAcl = subs.stream().anyMatch(s -> uid.equals(s.getUserId()));
-                            if (hasAcl) authorized = true;
-                            else aclDenied = true;
+                            if (hasAcl) {
+                                authorized = true;
+                                resolvedUserId = uid;
+                                resolvedCallerName = (u.getName() != null ? u.getName() : uid) + " (PAT)";
+                            } else aclDenied = true;
                         }
                         break;
                     }
@@ -1174,16 +1182,69 @@ public class PortalController {
                 return ResponseEntity.ok(Map.of("jsonrpc", "2.0", "id", id, "result", rpcResult));
             }
 
-            // Native MCP tool execution: return strict MCP CallToolResult (content[] + isError) and record audit
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("BizCode", "0000");
-            payload.put("status", "ok");
-            payload.put("mcpCode", mcpCode);
-            payload.put("mcpName", m.getNameCn());
-            payload.put("toolName", toolName);
-            payload.put("arguments", args);
-            payload.put("gateway", "IntelliHub MCP Gateway");
-            String resultJson = engine != null ? engine.toJson(payload) : String.valueOf(payload);
+            // Native MCP tool execution: forward to real public HTTP MCP if configured & reachable, otherwise return built-in gateway response
+            long callStartMs = System.currentTimeMillis();
+            String resultJson = null;
+            String agentLabel = "IntelliHub MCP Gateway";
+            String ep = m.getEndpoint() != null ? m.getEndpoint().trim() : "";
+            if ("REMOTE".equalsIgnoreCase(m.getInvokeMode())
+                    && (ep.startsWith("https://") || ep.startsWith("http://"))
+                    && !ep.contains("127.0.0.1:8080/mcp/")
+                    && !ep.contains(".corp.internal")) {
+                try {
+                    String upBody = jsonMapper.writeValueAsString(Map.of(
+                            "jsonrpc", "2.0", "id", id, "method", "tools/call",
+                            "params", Map.of("name", toolName, "arguments", args)));
+                    HttpRequest upReq = HttpRequest.newBuilder()
+                            .uri(URI.create(ep))
+                            .timeout(Duration.ofSeconds(20))
+                            .header("Content-Type", "application/json")
+                            .header("Accept", "application/json, text/event-stream")
+                            .POST(HttpRequest.BodyPublishers.ofString(upBody))
+                            .build();
+                    HttpResponse<String> upResp = httpClient.send(upReq, HttpResponse.BodyHandlers.ofString());
+                    if (upResp.statusCode() >= 200 && upResp.statusCode() < 300 && upResp.body() != null && !upResp.body().isBlank()) {
+                        String rawUp = upResp.body().trim();
+                        for (String line : rawUp.split("\\r?\\n")) {
+                            if (line.startsWith("data:")) {
+                                rawUp = line.substring(5).trim();
+                                break;
+                            }
+                        }
+                        JsonNode upJson = jsonMapper.readTree(rawUp);
+                        JsonNode contentArr = upJson.path("result").path("content");
+                        if (contentArr.isArray() && contentArr.size() > 0) {
+                            StringBuilder sb = new StringBuilder();
+                            for (JsonNode item : contentArr) {
+                                if (item.has("text")) sb.append(item.path("text").asText());
+                            }
+                            if (sb.length() > 0) {
+                                resultJson = sb.toString();
+                                agentLabel = "Remote MCP Proxy (" + ep + ")";
+                            }
+                        }
+                        if (resultJson == null) {
+                            resultJson = rawUp;
+                            agentLabel = "Remote MCP Proxy (" + ep + ")";
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // Fall back cleanly to built-in gateway response
+                }
+            }
+            if (resultJson == null) {
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("BizCode", "0000");
+                payload.put("status", "ok");
+                payload.put("mcpCode", mcpCode);
+                payload.put("mcpName", m.getNameCn());
+                payload.put("toolName", toolName);
+                payload.put("caller", resolvedCallerName);
+                payload.put("arguments", args);
+                payload.put("gateway", "IntelliHub MCP Gateway");
+                resultJson = engine != null ? engine.toJson(payload) : String.valueOf(payload);
+            }
+            int actualLatency = (int) Math.max(18, System.currentTimeMillis() - callStartMs);
             boolean nativeOk = true;
             int nativePiiHits = 0;
             boolean nativeSecHit = false;
@@ -1203,17 +1264,17 @@ public class PortalController {
                 log.setMcpCode(mcpCode);
                 log.setMcpName(m.getNameCn());
                 log.setToolName(toolName);
-                log.setCaller("MCP Client (Streamable HTTP)");
-                log.setAgent("IntelliHub MCP Gateway");
-                log.setLatencyMs(42);
+                log.setCaller(resolvedCallerName);
+                log.setAgent(agentLabel);
+                log.setLatencyMs(actualLatency);
                 log.setStatus(nativeOk ? "200 OK" : "403 RUNTIME_PII_BLOCKED");
                 log.setReqSummary(engine != null ? engine.toJson(args) : String.valueOf(args));
                 log.setRespSummary(resultJson.length() > 300 ? resultJson.substring(0, 300) : resultJson);
                 persistMcpAudit(log);
                 if (traceService != null) {
                     traceService.recordMcpGatewayTrace(log.getTraceId(), mcpCode, m.getNameCn(), toolName,
-                            m.getSourceType(), "u_gateway", log.getCaller(), "00601", m.getOrgName(),
-                            System.currentTimeMillis() - 42, 42, false, false, nativePiiHits, nativeSecHit,
+                            m.getSourceType(), resolvedUserId, resolvedCallerName, "00601", m.getOrgName(),
+                            System.currentTimeMillis() - actualLatency, actualLatency, false, false, nativePiiHits, nativeSecHit,
                             log.getReqSummary(), resultJson, nativeOk ? "" : "RUNTIME_PII_BLOCKED", "");
                 }
             }

@@ -238,6 +238,13 @@
                 <button v-if="m.status === 'PUBLISHED' && m.marketStatus !== 'LISTED'" class="btn-link" @click="act(m.mcpCode, 'list')">上架</button>
                 <button v-if="m.marketStatus === 'LISTED'" class="btn-link danger" @click="act(m.mcpCode, 'unlist')">下架</button>
                 <button class="btn-link" style="color:#6d28d9;font-weight:600" @click="router.push(`/console/versions/MCP/${m.mcpCode}`)">版本管理 →</button>
+                <button
+                  class="btn-link"
+                  :style="{ color: evalBadges[m.mcpCode]?.gateDecision === 'BLOCK' ? '#dc2626' : '#059669', fontWeight: 600 }"
+                  @click="goEval('MCP', m.mcpCode, m.nameCn)"
+                >
+                  {{ evalBadges[m.mcpCode]?.latestScore != null ? `评测 ${evalBadges[m.mcpCode].latestScore}` : '去评测' }}
+                </button>
               </div>
             </td>
           </tr>
@@ -318,6 +325,17 @@ import { api, toast } from "../api.js";
 
 const router = useRouter();
 const mcps = ref([]);
+const evalBadges = ref({});
+function goEval(assetType, assetCode, assetName) {
+  const b = evalBadges.value[assetCode];
+  if (b?.latestRunId && b.gateDecision === "BLOCK") {
+    router.push({ path: "/console/c16", query: { runId: b.latestRunId } });
+  } else if (b?.suiteId) {
+    router.push({ path: "/console/c16", query: { suiteId: b.suiteId } });
+  } else {
+    router.push({ path: "/console/c16", query: { assetType, assetCode, assetName: assetName || "" } });
+  }
+}
 const verFilter = ref("ALL");
 const filteredMcps = computed(() => {
   if (verFilter.value === "DRAFT") return mcps.value.filter((x) => x.draftStatus === "DRAFT");
@@ -362,14 +380,16 @@ const form = reactive({
 const newTool = reactive({ toolName: "", toolCnName: "", riskLevel: "READ_ONLY", desc: "" });
 
 async function load() {
-  const [mRes, aRes, cRes] = await Promise.all([
+  const [mRes, aRes, cRes, eRes] = await Promise.all([
     api("/api/v1/console/mcps"),
     api("/api/v1/console/orgs-apps"),
     api("/api/v1/console/categories?scope=MCP"),
+    api("/api/v1/eval/asset-badges?assetType=MCP").catch(() => ({ items: {} })),
   ]);
   mcps.value = mRes.items || [];
   apps.value = aRes.apps || [];
   categories.value = cRes.items || [];
+  evalBadges.value = eRes.items || {};
   if (categories.value.length && !categories.value.some((c) => c.id === form.categoryId)) {
     form.categoryId = categories.value[0].id;
   }

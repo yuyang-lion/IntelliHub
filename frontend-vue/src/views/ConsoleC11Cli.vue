@@ -122,6 +122,13 @@
                   </button>
                 </template>
                 <button class="btn-link" style="color:#059669;font-weight:600" @click="router.push(`/console/versions/CLI/${c.cliCode}`)">版本与更新 →</button>
+                <button
+                  class="btn-link"
+                  :style="{ color: evalBadges[c.cliCode]?.gateDecision === 'BLOCK' ? '#dc2626' : '#2563eb', fontWeight: 600 }"
+                  @click="goEval('CLI', c.cliCode, c.nameCn)"
+                >
+                  {{ evalBadges[c.cliCode]?.latestScore != null ? `评测 ${evalBadges[c.cliCode].latestScore}` : '去评测' }}
+                </button>
                 <button v-if="canManage" class="btn-link danger" @click="removeCli(c)">删除</button>
               </div>
             </td>
@@ -548,6 +555,12 @@ function validateDynamicForm(form, strict) {
 const router = useRouter();
 const origin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8080";
 const items = ref([]);
+const evalBadges = ref({});
+function goEval(assetType, assetCode, assetName) {
+  const b = evalBadges.value[assetCode];
+  if (b?.suiteId) router.push({ path: "/console/c16", query: { suiteId: b.suiteId } });
+  else router.push({ path: "/console/c16", query: { assetType, assetCode, assetName: assetName || "" } });
+}
 const counts = ref({});
 const canManage = ref(true);
 const originFilter = ref("ALL");
@@ -610,10 +623,14 @@ function installTypeLabel(t) {
 }
 
 async function load() {
-  const r = await api("/api/v1/console/clis");
+  const [r, eRes] = await Promise.all([
+    api("/api/v1/console/clis"),
+    api("/api/v1/eval/asset-badges?assetType=CLI").catch(() => ({ items: {} })),
+  ]);
   items.value = r.items || [];
   counts.value = r.counts || {};
   canManage.value = r.canManage !== false;
+  evalBadges.value = eRes.items || {};
   if (drawer.open && drawer.cli) {
     const updated = items.value.find((x) => x.cliCode === drawer.cli.cliCode);
     if (updated) syncDrawerFromCli(updated);

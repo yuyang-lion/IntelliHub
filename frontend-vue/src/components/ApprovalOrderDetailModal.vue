@@ -63,6 +63,35 @@
             </div>
           </div>
 
+          <!-- v5.2 评测基准准入门禁徽章（仅当该资产关联了评测集时展示） -->
+          <div
+            v-if="evalGate && evalGate.hasSuite && evalGate.runId"
+            style="margin-bottom:14px;padding:10px 14px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px"
+            :style="evalGate.gateDecision === 'BLOCK'
+              ? 'background:#fef2f2;border:1px solid #fecaca;color:#991b1b'
+              : evalGate.gateDecision === 'WARN'
+                ? 'background:#fffbeb;border:1px solid #fde68a;color:#92400e'
+                : 'background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46'"
+          >
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span
+                class="badge"
+                :class="evalGate.gateDecision === 'BLOCK' ? 'badge-red' : evalGate.gateDecision === 'WARN' ? 'badge-amber' : 'badge-green'"
+              >
+                评测门禁 {{ evalGate.gateDecision }}
+              </span>
+              <strong>{{ evalGate.totalScore }} 分</strong>
+              <span v-if="evalGate.baselineScoreDelta != null">
+                （较基线 {{ evalGate.baselineScoreDelta >= 0 ? '+' : '' }}{{ evalGate.baselineScoreDelta }}）
+              </span>
+              <span v-if="evalGate.regressCount > 0">· 退化 {{ evalGate.regressCount }} 条</span>
+              <span style="opacity:0.85">· {{ evalGate.suiteName }}</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" @click="openEvalReport">
+              查看回归报告 →
+            </button>
+          </div>
+
           <!-- 网络开通单 -->
           <template v-if="detailRow.orderType === 'NET_POLICY'">
             <div class="pc-sec-title">▎ 网络开通与外联放行申请信息</div>
@@ -433,9 +462,12 @@
 
 <script setup>
 import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from "vue";
+import { useRouter } from "vue-router";
 import BpmnViewer from "bpmn-js/lib/NavigatedViewer";
 import RichCommentEditor from "./RichCommentEditor.vue";
 import { api, toast } from "../api.js";
+
+const router = useRouter();
 
 const props = defineProps({
   orderNo: { type: String, default: "" },
@@ -446,6 +478,7 @@ const emit = defineEmits(["close", "acted"]);
 
 const loading = ref(false);
 const detailRow = ref(null);
+const evalGate = ref(null);
 const formFullscreen = ref(false);
 const historyCollapsed = ref(false);
 const rightTab = ref("history");
@@ -555,18 +588,31 @@ watch(formFullscreen, async () => {
   }
 });
 
+function openEvalReport() {
+  const rid = evalGate.value?.runId;
+  closeModal();
+  if (rid) router.push({ path: "/console/c16", query: { runId: rid } });
+}
+
 async function loadOrder(no) {
   if (!no) {
     destroyBpmnViewer();
     detailRow.value = null;
+    evalGate.value = null;
     return;
   }
   loading.value = true;
+  evalGate.value = null;
   actionComment.value = "";
   rightTab.value = "history";
   try {
     const r = await api(`/api/v1/portal/process-center/order/${encodeURIComponent(no)}`);
     detailRow.value = r?.order || null;
+    if (detailRow.value?.mcpCode) {
+      api(`/api/v1/eval/gate-status?assetCode=${encodeURIComponent(detailRow.value.mcpCode)}`)
+        .then((g) => { evalGate.value = g; })
+        .catch(() => {});
+    }
     if (detailRow.value?.isUnread) {
       await api(`/api/v1/portal/process-center/${encodeURIComponent(no)}/read`, { method: "POST" }).catch(() => {});
       window.dispatchEvent(new Event("intellihub:refresh-counts"));

@@ -64,6 +64,13 @@
                   <button class="btn-link" :class="s.marketStatus === 'LISTED' ? 'danger' : ''" @click="act(s.skillCode, s.marketStatus === 'LISTED' ? 'unlist' : 'list')">{{ s.marketStatus === 'LISTED' ? '下架' : '上架' }}</button>
                 </template>
                 <button class="btn-link" style="color:#6d28d9;font-weight:600" @click="router.push(`/console/versions/SKILL/${s.skillCode}`)">版本管理 →</button>
+                <button
+                  class="btn-link"
+                  :style="{ color: evalBadges[s.skillCode]?.gateDecision === 'BLOCK' ? '#dc2626' : '#059669', fontWeight: 600 }"
+                  @click="goEval('SKILL', s.skillCode, s.nameCn)"
+                >
+                  {{ evalBadges[s.skillCode]?.latestScore != null ? `评测 ${evalBadges[s.skillCode].latestScore}` : '去评测' }}
+                </button>
               </div>
             </td>
           </tr>
@@ -178,6 +185,12 @@ import { api, toast } from "../api.js";
 
 const router = useRouter();
 const items = ref([]);
+const evalBadges = ref({});
+function goEval(assetType, assetCode, assetName) {
+  const b = evalBadges.value[assetCode];
+  if (b?.suiteId) router.push({ path: "/console/c16", query: { suiteId: b.suiteId } });
+  else router.push({ path: "/console/c16", query: { assetType, assetCode, assetName: assetName || "" } });
+}
 const verFilter = ref("ALL");
 const filteredItems = computed(() => {
   if (verFilter.value === "DRAFT") return items.value.filter((x) => x.draftStatus === "DRAFT");
@@ -208,14 +221,16 @@ const form = reactive({
 const activeCategories = computed(() => (catScope.value === "SKILL" ? skillCategories.value : mcpCategories.value));
 
 async function load() {
-  const [r, sc, mc] = await Promise.all([
+  const [r, sc, mc, eRes] = await Promise.all([
     api("/api/v1/console/skills"),
     api("/api/v1/console/categories?scope=SKILL"),
     api("/api/v1/console/categories?scope=MCP"),
+    api("/api/v1/eval/asset-badges?assetType=SKILL").catch(() => ({ items: {} })),
   ]);
   items.value = r.items || [];
   skillCategories.value = sc.items || [];
   mcpCategories.value = mc.items || [];
+  evalBadges.value = eRes.items || {};
   if (skillCategories.value.length && !skillCategories.value.some((c) => c.id === form.categoryId)) {
     form.categoryId = skillCategories.value[0].id;
   }

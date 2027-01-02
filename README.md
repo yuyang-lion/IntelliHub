@@ -32,7 +32,8 @@
 
 ## 平台核心功能
 
-### 1. 统一员工工作台与四位一体 AI 能力中心
+### 1. 四域评测基准、统一员工工作台与 AI 能力中心
+- **四域在线评测基准与真实执行 LIVE（`/console/c16` · v5.2 新增）**：覆盖 MCP / Skill / CLI / vMCP 专属评测模式，支持动态下拉强绑定平台已注册插件及四类资产页一键跳转；支持 **JSON / JSONL / CSV / YAML** 评测集上传解析（落盘前自动密钥/PII 脱敏）+ 4 域标准模板下载 + 评测集导出 + 历史 Trace 站内弹窗沉淀；支持用例级只读测试夹具（Fixture）上传；提供 **安全演练（DRY_RUN）** 与 **真实执行（LIVE）** 双模切换（MCP 真实 `tools/list`+`tools/call` 过 SSRF 防护、Skill 真实 `SKILL.md`+LLM 双路对比、CLI 复用 `CliSandboxExecutor` 与命令策略、vMCP 实测净省 Token 与 `Fail-Closed`，高危写操作自动降级零副作用拦截），输出双版本 Diff、矩阵对比、裁判证据引述（Evidence Quotes）并与 BPMN 审批详情窗门禁实时联动。
 - **统一员工工作台（`/portal/workbench` · v5.1 新增）**：员工登录后默认进入个人工作台，保留完整 8 项顶栏导航（`工作台` | `MCP 广场` | `Skill 广场` | `CLI 广场` | `vMCP 能力包` | `AI 实验场` | `我的服务与凭证` | `流程中心`）。内置通栏居中问候与 `⌘K` 全局指令搜索框（实时联想资产与待办，支持携带 `?q=` / `?mcp=` / `?skill=` 直达 AI 实验场）；左侧常驻个人档案、PAT 一键管理与近 7 日调用量/成功率/趋势图及个人偏好抽屉；右侧集成 SoD-001 待办审批卡片（支持原地弹出完整审批详情窗，背景保留在工作台不跳走）、4 类已获权能力页签与同部门高频未开通资产推荐。
 - **MCP 能力广场与标准网关**：统一纳管 Remote（Streamable HTTP / SSE）与 Local（STDIO）MCP 服务，原生兼容 JSON-RPC 2.0 协议，提供在线工具调测（Tool Inspector）、自助试用、正式授权申请及一键生成 AI IDE 接入配置。
 - **vMCP 能力包（虚拟聚合 MCP）**：按岗位或角色将原生 MCP、存量 API 代理与 CLI 封装中的精选工具聚合成 **1 条统一网关入口**（`/mcp/bundle/{code}`），支持工具白名单裁剪、防冲突域前缀、员工视角预览（Preview as User）与热更新；提供 **标准直接暴露** 与 **动态工具发现（仅暴露 2 个元工具，省 65%+ Token、消除客户端超工具上限告警）** 双模式。
@@ -66,7 +67,7 @@
 ### 6. 双引擎 AI 实验场、多副本 HA 与 K8s 生产交付
 - **AI 双引擎实验场**：同步挂载多个 Skill 与 Remote MCP（含 API / CLI 封装服务），对接多供应商大模型（API Key AES-256 密文存储），高危工具触发人工二次确认（HITL）。
 - **分布式多副本高可用（HA）与 K8s 生产交付**：内置零依赖纯 JDK RESP2 Redis 客户端与可插拔 `DistributedStateProvider`（`APP_STATE_MODE=AUTO`：不配 `APP_REDIS_URL` 时 100% 保持单机零配置内存态，配置后无缝切入多副本协同），覆盖全集群 Lua 滑动窗口 QPS 限流、Pub/Sub（`ih:cache:invalidate`）缓存与安全策略毫秒级广播、`CLI_HITL` / OIDC 原子防重放锁、K8s 存活/就绪探针（`/api/v1/health/live` & `/ready`）与优雅停机排空 SIEM 队列；管控台内置「集群高可用与运行态」拓扑看板与自检工具，配套标准 Kubernetes Helm Chart（`deploy/helm/intellihub/`）与 2 副本双活 `docker-compose.ha.yml`。
-- **全栈 6 国语言 & 企业级交互**：支持简体中文、English、Русский、日本語、한국어、Deutsch 自动探测与前后端同步本地化；全站表格统一分页、列锁定与列宽拖拽记忆；内置自动化单元测试（108 项）、端到端回归（27 套件）、Helm Lint 与多语言门禁。
+- **全栈 6 国语言 & 企业级交互**：支持简体中文、English、Русский、日本語、한국어、Deutsch 自动探测与前后端同步本地化；全站表格统一分页、列锁定与列宽拖拽记忆；内置自动化单元测试（112 项）、端到端回归（28 套件）、Helm Lint 与多语言门禁。
 
 ---
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IntelliHub 智枢 v5.1 · 全栈动态交互式系统架构图</title>
+  <title>IntelliHub 智枢 v5.2 · 全栈动态交互式系统架构图</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -199,19 +199,19 @@
           <div class="logo">枢</div>
           <div>
             <div class="title-row">
-              <h1>IntelliHub · 智枢 v5.1 全栈动态交互架构图</h1>
+              <h1>IntelliHub · 智枢 v5.2 全栈动态交互架构图</h1>
               <span class="pill">K8s HA &amp; Single-Port :8080</span>
-              <span class="pill pill-ok">CI · 108 Unit + 27 E2E + Helm PASS</span>
+              <span class="pill pill-ok">CI · 112 Unit + 28 E2E + Helm PASS</span>
             </div>
-            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 15 条动态业务链路实时观察光点流转</p>
+            <p class="sub-desc">点击任意节点探查真实源码与路由契约 · 选择下方 16 条动态业务链路实时观察光点流转</p>
           </div>
         </div>
         <div class="header-right">
           <div class="metrics">
             <div class="metric"><div class="metric-val">5</div><div class="metric-lbl">系统分层</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--cyan)">39</div><div class="metric-lbl">真实节点</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--cyan)">41</div><div class="metric-lbl">真实节点</div></div>
             <div class="metric"><div class="metric-val" style="color:var(--violet)">6</div><div class="metric-lbl">全栈语种</div></div>
-            <div class="metric"><div class="metric-val" style="color:var(--success)">50</div><div class="metric-lbl">MySQL 表</div></div>
+            <div class="metric"><div class="metric-val" style="color:var(--success)">54</div><div class="metric-lbl">MySQL 表</div></div>
           </div>
           <button id="themeBtn" class="btn" title="切换浅色/深色主题">🌓 主题</button>
           <a href="../index.html" class="btn">← 返回官网</a>
@@ -285,7 +285,7 @@
       { id: "t2", code: "02", name: "前端呈现层 · Vue 3 + Vite 6 + bpmn-js + 6 语言自动探测", accent: "#0891b2" },
       { id: "t3", code: "03", name: "统一接入、审计拦截与零信任安全网关 · Spring Boot (:8080)", accent: "#1677ff" },
       { id: "t4", code: "04", name: "核心业务控制器与领域治理引擎 · Java 17", accent: "#7c3aed" },
-      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 50 张表) & 单端口交付", accent: "#10b981" },
+      { id: "t5", code: "05", name: "持久化存储 (MySQL 8.0 · 54 张表) & 单端口交付", accent: "#10b981" },
     ];
 
     const NODES = [
@@ -301,9 +301,13 @@
       { id: "upstream", tier: "t1", icon: "☁️", title: "Nacos / SIEM / API / LLM", sub: "Nacos · Splunk/OTLP · REST",
         summary: "承载企业 Nacos 注册中心 & AI Registry（Spring Cloud / Dubbo / OpenAPI）、SIEM 平台（Webhook / Splunk HEC / OTLP / Syslog）、上游 REST/MCP 服务、商业与私服 CLI 下载源（全链路受 OutboundUrlGuard SSRF 防线保护）以及多供应商大模型。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/NacosSyncService.java", "backend-java/src/main/java/com/corp/mcp/service/SiemExportService.java", "backend-java/src/main/java/com/corp/mcp/service/ApiProxyService.java"], specs: ["Nacos AI Registry", "SIEM 4 Protocols", "API-to-MCP Proxy"] },
-      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "108 单测 · 27 E2E · Helm Lint",
-        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（114×6 + 715×5 + 后端 42×6）、Standalone & HA Docker Compose 校验、Helm Chart Lint / Template、108 项 Maven 单测与 27 套件 E2E 全链路回归。",
-        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "Helm Lint", "108 JUnit + 27 E2E"] },
+      { id: "ci", tier: "t1", icon: "🧪", title: "GitHub Actions CI", sub: "112 单测 · 28 E2E · Helm Lint",
+        summary: "每次 push/PR 自动运行 Vue 3 生产构建、全栈 6 语言完整性校验（115×6 + 715×5 + 后端 42×6）、Standalone & HA Docker Compose 校验、Helm Chart Lint / Template、112 项 Maven 单测与 28 套件 E2E 全链路回归。",
+        files: [".github/workflows/ci.yml", "scripts/check-i18n.mjs", "scripts/e2e_regression_test.py"], specs: ["Node 20 + JDK 17", "Helm Lint", "112 JUnit + 28 E2E"] },
+
+      { id: "eval_ui", tier: "t2", icon: "🧪", title: "四域评测基准 (C16)", sub: "MCP/Skill/CLI/vMCP · 上传 · LIVE",
+        summary: "v5.2 四域在线评测基准工作台：支持动态下拉强绑定平台 MCP/Skill/CLI/vMCP 插件与 4 类资产页一键跳转、JSON/JSONL/CSV/YAML 评测集上传与 4 域模板下载、用例级只读 Fixture 附件、Trace 沉淀、安全演练与真实执行（LIVE）双模切换、双版本 Diff 矩阵与审批门禁徽章。",
+        files: ["frontend-vue/src/views/ConsoleC16EvalBench.vue", "frontend-vue/src/components/ApprovalOrderDetailModal.vue"], specs: ["/console/c16", "JSON/CSV/YAML Import", "LIVE + Fixture + Diff"] },
 
       { id: "workbench", tier: "t2", icon: "🏠", title: "统一员工工作台", sub: "/portal/workbench · ⌘K · 原地审批",
         summary: "v5.1 登录后默认首页：集成 8 项完整顶栏、通栏居中问候与 ⌘K 全局指令检索/问 AI 实验场直达、左侧个人档案与 PAT/7日调用统计/安全偏好抽屉、右侧 SoD-001 待办审批原地详情弹窗（ApprovalOrderDetailModal）、4 Tab 已获权能力及 3 列猜你需要推荐。",
@@ -323,12 +327,12 @@
       { id: "process", tier: "t2", icon: "📋", title: "流程中心 & 移动 H5", sub: "P06 · /m/approve · 6 语种",
         summary: "统一承载 MCP、Skill、CLI 发布与版本升级（WF_GLOBAL_CLI_PUBLISH）及网络开通 BPMN 审批，内置 4 步网关连通性探测、个人 IM 订阅与 6 语种移动审批 H5（/m/approve/:orderNo，含 CLI_HITL 60s 倒计时与 SoD 防自审锁定）。",
         files: ["frontend-vue/src/views/ProcessCenterP06.vue", "frontend-vue/src/views/MobileApproveH5.vue", "frontend-vue/src/views/AssetVersionWorkbench.vue"], specs: ["P06 Unified Inbox", "/m/approve/:orderNo", "SoD + 60s HITL"] },
-      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C15)", sub: "集群 HA · 连接器 · Trace · Nacos",
-        summary: "数据库驱动动态菜单（iam_permission_menu），涵盖 v5.0「集群高可用与运行态」（C15 · 多副本拓扑、探针诊断、限流/广播自检与 Helm 生成器）、v4.9 独立「渠道连接器」（C14）、v4.8 全链路 Trace 瀑布流、v4.7 Nacos 双向同步、v4.6 SIEM 与 v4.5 运行时防护 C13。",
-        files: ["frontend-vue/src/views/ConsoleC15ClusterHa.vue", "frontend-vue/src/views/ConsoleC14Connectors.vue", "frontend-vue/src/components/TraceWorkbench.vue", "frontend-vue/src/views/ConsoleC13RuntimeGuard.vue"], specs: ["C15 集群 HA", "C14 渠道连接器", "C06 Trace Waterfall"] },
-      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 114×6 + 715×5",
-        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、114 项显式 t() 与 rAF 批处理 715×5 控件翻译引擎（全量覆盖统一员工工作台、vMCP 能力包、集群 HA、渠道连接器、移动审批 H5、全链路 Trace、Nacos、SIEM、三维体检报告与运行时防护）。",
-        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "114×6 + 715×5", "Auto Detect"] },
+      { id: "console", tier: "t2", icon: "⚙️", title: "管控中心 (I01–C16)", sub: "评测基准 · HA · 连接器 · Trace",
+        summary: "数据库驱动动态菜单（iam_permission_menu），涵盖 v5.2「评测基准」（C16 · 四域评测集与 LIVE 真实执行）、v5.0「集群高可用与运行态」（C15）、v4.9 独立「渠道连接器」（C14）、v4.8 全链路 Trace 瀑布流、v4.7 Nacos 双向同步、v4.6 SIEM 与 v4.5 运行时防护 C13。",
+        files: ["frontend-vue/src/views/ConsoleC16EvalBench.vue", "frontend-vue/src/views/ConsoleC15ClusterHa.vue", "frontend-vue/src/views/ConsoleC14Connectors.vue", "frontend-vue/src/components/TraceWorkbench.vue"], specs: ["C16 四域评测", "C15 集群 HA", "C14 渠道连接器"] },
+      { id: "fe_i18n", tier: "t2", icon: "🌐", title: "前端 6 语言引擎", sub: "自动探测 · 115×6 + 715×5",
+        summary: "支持 OS/浏览器/服务端自动探测（APP_DEFAULT_LOCALE=auto），提供地球浮层切换器、115 项显式 t() 与 rAF 批处理 715×5 控件翻译引擎（全量覆盖四域评测基准、统一员工工作台、vMCP 能力包、集群 HA、渠道连接器、移动审批 H5、全链路 Trace、Nacos、SIEM 与运行时防护）。",
+        files: ["frontend-vue/src/components/LanguageSwitcher.vue", "frontend-vue/src/i18n.js", "frontend-vue/src/i18n-controls.js"], specs: ["zh/en/ru/ja/ko/de", "115×6 + 715×5", "Auto Detect"] },
 
       { id: "spa", tier: "t3", icon: "🧭", title: "SpaForwardController", sub: "单端口 SPA 路由 · no-store",
         summary: "将前端静态产物内嵌在 Spring Boot static/ 目录，对所有非 API 路由转发至 index.html 并配置禁缓存头，确保单端口 8080 零配置交付。",
@@ -349,9 +353,12 @@
         summary: "标准 MCP JSON-RPC 2.0 接入网关，支持单服务、vMCP 能力包及官方 MCP Registry API（GET /v1/servers）；全链路串联 RuntimeGuardService 实现防 Rug-Pull 熔断、局部隔离与响应 PII/密钥脱敏。",
         files: ["backend-java/src/main/java/com/corp/mcp/controller/PortalController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpBundleController.java", "backend-java/src/main/java/com/corp/mcp/controller/McpRegistryController.java"], specs: ["/mcp/v1/{code}", "/mcp/bundle/{code}", "GET /v1/servers"] },
 
-      { id: "controllers", tier: "t4", icon: "📦", title: "21 大 REST Controllers", sub: "工作台 · HA · 连接器 · C01–C15",
-        summary: "完整覆盖统一员工工作台（WorkbenchController）、集群 HA 与 K8s 探针（C15）、渠道连接器（C14）、全链路 Trace、Nacos 双向同步、门户、SIEM 外推、官方 Registry API、运行时防护（C13）、vMCP 能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、外联安全（C05）、审计（C06）、工作流（C07）与 IAM。",
-        files: ["backend-java/src/main/java/com/corp/mcp/controller/WorkbenchController.java", "backend-java/src/main/java/com/corp/mcp/controller/ClusterHaController.java", "backend-java/src/main/java/com/corp/mcp/controller/ImWebhookController.java", "backend-java/src/main/java/com/corp/mcp/controller/TraceController.java"], specs: ["21 Controllers", "RBAC + dataScope", "/portal/workbench"] },
+      { id: "controllers", tier: "t4", icon: "📦", title: "22 大 REST Controllers", sub: "评测 · 工作台 · HA · C01–C16",
+        summary: "完整覆盖四域评测基准（EvalController）、统一员工工作台（WorkbenchController）、集群 HA 与 K8s 探针（C15）、渠道连接器（C14）、全链路 Trace、Nacos 双向同步、门户、SIEM 外推、官方 Registry API、运行时防护（C13）、vMCP 能力包（C12/B01）、Skill、CLI 平台（C11）、接入客户端（C10）、流程中心、外联安全（C05）、审计（C06）、工作流（C07）与 IAM。",
+        files: ["backend-java/src/main/java/com/corp/mcp/controller/EvalController.java", "backend-java/src/main/java/com/corp/mcp/controller/WorkbenchController.java", "backend-java/src/main/java/com/corp/mcp/controller/ClusterHaController.java", "backend-java/src/main/java/com/corp/mcp/controller/ImWebhookController.java"], specs: ["22 Controllers", "/api/v1/eval/**", "/portal/workbench"] },
+      { id: "eval_svc", tier: "t4", icon: "🧪", title: "EvalService & LiveExecutor", sub: "四域 LIVE · 文件解析 · 门禁阻断",
+        summary: "v5.2 四域评测与真实执行引擎：EvalFileParser 解析 JSON/JSONL/CSV/YAML（落盘脱敏）并托管只读 Fixture 附件；EvalLiveExecutor 真实联动 McpService（JSON-RPC tools/list+call + SSRF）、SkillAsset（SKILL.md + 平台 LLM With-vs-No-Skill）、CliSandboxExecutor（策略拦截）与 McpBundle（实测净省 Token + Fail-Closed），高危写用例强制降级 DRY_RUN，输出证据引述与 BPMN 审批门禁。",
+        files: ["backend-java/src/main/java/com/corp/mcp/service/EvalService.java", "backend-java/src/main/java/com/corp/mcp/service/EvalLiveExecutor.java", "backend-java/src/main/java/com/corp/mcp/service/EvalFileParser.java", "backend-java/src/test/java/com/corp/mcp/service/EvalServiceTests.java"], specs: ["MCP/Skill/CLI/vMCP LIVE", "JSON/CSV/YAML + Fixture", "BPMN BLOCK Gate"] },
       { id: "ha_svc", tier: "t4", icon: "🛰️", title: "ClusterHaService", sub: "RESP2 Redis HA · Lua 限流 · 探针",
         summary: "v5.0 分布式多副本 HA 与 K8s 协同核心引擎：零依赖纯 JDK Socket RESP2 Redis 客户端 + 自动单机内存平滑降级（APP_STATE_MODE=AUTO）；覆盖 Lua 滑动窗口 QPS 限流、Pub/Sub（ih:cache:invalidate）全集群缓存/熔断广播、CLI_HITL 原子防重放锁、10s 副本心跳、/health/live & /ready 优雅停机（排空 SIEM 队列）与部署清单生成。",
         files: ["backend-java/src/main/java/com/corp/mcp/service/ha/ClusterHaService.java", "backend-java/src/main/java/com/corp/mcp/service/ha/RespRedisClient.java", "backend-java/src/main/java/com/corp/mcp/service/ha/RedisStateProvider.java", "backend-java/src/test/java/com/corp/mcp/service/ha/DistributedStateTests.java"], specs: ["RESP2 Redis + Fallback", "Lua Sliding QPS", "Pub/Sub & Graceful 503"] },
@@ -404,16 +411,24 @@
       { id: "db_skill", tier: "t5", icon: "🗄", title: "Skill & 模型域 (4 表)", sub: "技能资产 · 安装 · 加密 LLM",
         summary: "存储 SKILL.md 目录资产、真实 DB 收藏与安装统计，以及 AES-256-GCM 密文保存的多供应商大模型配置。",
         files: ["backend-java/src/main/resources/sql/schema.sql"], specs: ["skill_asset", "skill_install", "skill_star", "llm_model_config"] },
-      { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/连接器/Trace/SIEM (13 表)", sub: "im_channel · trace_span · BPMN",
-        summary: "存储 BPMN 2.0 流程定义与实例、审批委托/抄送、全栈审计日志 sys_audit_log、SIEM 外推目标表 siem_export_sink（#44）、全链路追踪表 trace_span（#47）以及 v4.9 渠道连接器与移动审批表（#48 im_webhook_channel / #49 im_notify_log / #50 im_user_pref）。",
-        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/ImWebhookChannel.java", "backend-java/src/main/java/com/corp/mcp/entity/TraceSpan.java"], specs: ["im_webhook_channel (#48)", "im_notify_log (#49)", "trace_span (#47)", "wf_process_def"] },
-      { id: "delivery", tier: "t5", icon: "📦", title: "K8s Helm · HA Compose & JAR", sub: "intellihub-backend-5.1.0.jar",
+      { id: "db_wf", tier: "t5", icon: "🗄", title: "流程/评测/Trace/SIEM (17 表)", sub: "eval_suite/run · im · trace · BPMN",
+        summary: "存储 BPMN 2.0 流程定义与实例、全栈审计日志 sys_audit_log、SIEM（#44）、全链路追踪 trace_span（#47）、渠道连接器（#48–50）以及 v5.2 四域评测基准表（#51 eval_suite / #52 eval_case / #53 eval_run / #54 eval_case_result）。",
+        files: ["backend-java/src/main/resources/sql/schema.sql", "backend-java/src/main/java/com/corp/mcp/entity/EvalSuite.java", "backend-java/src/main/java/com/corp/mcp/entity/EvalRun.java", "backend-java/src/main/java/com/corp/mcp/entity/TraceSpan.java"], specs: ["eval_suite/case (#51-52)", "eval_run/result (#53-54)", "trace_span (#47)", "wf_process_def"] },
+      { id: "delivery", tier: "t5", icon: "📦", title: "K8s Helm · HA Compose & JAR", sub: "intellihub-backend-5.2.0.jar",
         summary: "单机一键脚本 ./scripts/build-and-start.sh、2 副本 Nginx+Redis+MySQL 双活编排（docker-compose.ha.yml）及生产级 Kubernetes Helm Chart（Deployment / HPA / PDB / Ingress / Secret / Liveness & Readiness 探针）。",
-        files: ["deploy/helm/intellihub/Chart.yaml", "deploy/helm/intellihub/values.yaml", "docker-compose.ha.yml", "deploy/nginx/intellihub-ha.conf"], specs: ["Helm Chart v5.1.0", "2-Replica Compose HA", "Fat JAR 5.1.0"] },
+        files: ["deploy/helm/intellihub/Chart.yaml", "deploy/helm/intellihub/values.yaml", "docker-compose.ha.yml", "deploy/nginx/intellihub-ha.conf"], specs: ["Helm Chart v5.2.0", "2-Replica Compose HA", "Fat JAR 5.2.0"] },
     ];
 
     const FLOWS = [
-      { id: "v51_workbench_flow", label: "🏠 统一员工工作台 & 原地审批 (v5.1 NEW)", color: "#2563eb", steps: [
+      { id: "v52_eval_flow", label: "🧪 四域评测集 · 文件夹具 & 真实执行 LIVE (v5.2 NEW)", color: "#059669", steps: [
+        { from: "browser", to: "eval_ui", text: "1. 管理员从「评测基准」(C16) 或 MCP/Skill/CLI/vMCP 列表页一键进入，动态下拉强绑定平台插件并上传 JSON/JSONL/CSV/YAML 用例集与只读 Fixture 附件" },
+        { from: "eval_ui", to: "eval_svc", text: "2. EvalFileParser 解析文件并强制执行落盘前密钥/PII 脱敏；支持 TraceID 站内弹窗沉淀用例、导出 JSON 与 4 域标准模板鉴权下载" },
+        { from: "eval_svc", to: "egress_guard", text: "3. LIVE 真实执行前强制经 OutboundUrlGuard 校验 SSRF 底线；高危写操作（SAFETY_REDLINE / HIGH_RISK）自动降级 DRY_RUN_BLOCKED 零副作用拦截" },
+        { from: "eval_svc", to: "cli_exec", text: "4. 四域真实执行：MCP 调 tools/list+call、Skill 调平台 LLM 跑 With-vs-No-Skill、CLI 复用 CliSandboxExecutor 与命令策略、vMCP 实测净省 Token 与 Fail-Closed" },
+        { from: "eval_svc", to: "db_wf", text: "5. 对比线上基线计算功能/安全/性能加权分与证据引述（Evidence Quotes），持久化至 #51–54 评测表并输出双版本 Diff 与矩阵对比报告" },
+        { from: "eval_svc", to: "bpmn", text: "6. 审批详情弹窗（ApprovalOrderDetailModal）实时挂载评测门禁徽章，候选版本低于阈值或发生退化时触发 BLOCK 门禁阻断发布" },
+      ] },
+      { id: "v51_workbench_flow", label: "🏠 统一员工工作台 & 原地审批 (v5.1)", color: "#2563eb", steps: [
         { from: "browser", to: "workbench", text: "1. 员工登录默认进入「工作台」(/portal/workbench)，顶部保留完整 8 项导航并将「岗位能力包」统一升级为「vMCP 能力包」" },
         { from: "workbench", to: "auth_filter", text: "2. 携 JWT 调用 GET /api/v1/portal/workbench，未登录返回 401，已登录严格按当前用户隔离档案、PAT 与资产列表" },
         { from: "auth_filter", to: "controllers", text: "3. WorkbenchController 实时聚合近 7 日个人调用量/成功率/趋势、SoD-001 待办审批、4 类已获权能力与未开通高频资产推荐" },

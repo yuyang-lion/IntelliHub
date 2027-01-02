@@ -28,7 +28,8 @@
 
 ## 플랫폼 핵심 기능
 
-- **통합 임직원 워크벤치(`/portal/workbench` · v5.1 신규)**: 로그인 후 기본 홈 화면. 8개 항목의 전체 상단 내비게이션, `⌘K` 전역 명령 검색(자산·결재 실시간 자동완성 및 AI 실험실 연계), 좌측 프로필/PAT/7일 호출 추이 및 설정 드로어, SoD-001 결재 카드 **인플레이스 상세 모달**, 4탭 권한 자산 및 추천 자산을 한곳에 통합.
+- **4도메인 온라인 평가 벤치마크 & LIVE 실제 실행(`/console/c16` · v5.2 신규)**: MCP·Skill·CLI·vMCP 전용 평가 모드, 등록 자산 검색 바인딩 및 4개 자산 관리 페이지 원클릭 이동, **JSON / JSONL / CSV / YAML** 파일 일괄 업로드(자동 마스킹)·4도메인 템플릿·읽기 전용 테스트 Fixture, **안전 시뮬레이션(DRY_RUN) ↔ LIVE 실제 플러그인 실행**(고위험 쓰기 자동 무부작용 차단), 2버전 Diff 매트릭스 및 BPMN 결재 게이트를 제공합니다.
+- **통합 임직원 워크벤치(`/portal/workbench` · v5.1)**: 로그인 후 기본 홈 화면. 8개 항목의 전체 상단 내비게이션, `⌘K` 전역 명령 검색(자산·결재 실시간 자동완성 및 AI 실험실 연계), 좌측 프로필/PAT/7일 호출 추이 및 설정 드로어, SoD-001 결재 카드 **인플레이스 상세 모달**, 4탭 권한 자산 및 추천 자산을 한곳에 통합.
 - **4-in-1 AI 역량 센터 및 마켓플레이스**: Remote(Streamable HTTP/SSE) 및 Local MCP 게이트웨이(JSON-RPC 2.0)와 온라인 Tool Inspector, 직무별 **가상 통합 MCP(vMCP) & 동적 도구 검색**(메타 도구 2개로 토큰 65%+ 절감 · 직원 관점 미리보기), `SKILL.md` 표준 **AI Skill 광장 & 대상 클라이언트 템플릿 관리**, 자체/상용/오픈소스 통합 **엔터프라이즈 CLI 관리 플랫폼**(로컬 `ih` 제로 디스크 자격 증명 주입·비동기 HITL + 클라우드 샌드박스 `SUBPROCESS`/`DOCKER`, 4단계 가드레일, PAT 업데이트 서비스, Skill/MCP 원클릭 변환).
 - **레거시 API 노코드 통합 및 생태계 연동**: OpenAPI 기반 레거시 REST API 노코드 MCP 래핑, **Nacos 서비스 / OpenAPI 양방향 동기화**(Spring Cloud/Dubbo 수집→BPMN 승인 MCP 생성 및 승인 자산의 Nacos AI Registry 역등록), 표준 **MCP Registry API(`GET /v1/servers`)**, MCP·Skill·CLI 통합 멀티버전 전환/롤백 워크벤치.
 - **제로 트러스트 보안 및 OWASP 런타임 보호**: 앱 API Key(`app_live_*`) + 개인 PAT(`ih_pat_*`) 24시간 이중 활성 로테이션, **안티 Rug-Pull 계약 SHA-256 기준선 및 자동 차단**(vMCP 번들 내 이상 소스 부분 격리), **응답 PII 및 잠금 비밀키 레드라인 실시간 마스킹**, API·Nacos·CLI·SIEM을 동시 보호하는 4대 기준선 **SSRF 아웃바운드 방화벽(`OutboundUrlGuard`)**.

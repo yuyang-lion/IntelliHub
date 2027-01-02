@@ -1,4 +1,4 @@
-# 智枢 IntelliHub 产品使用手册（v5.1.0）
+# 智枢 IntelliHub 产品使用手册（v5.2.0）
 
 > **适用产品**：智枢（IntelliHub）—— 企业级 MCP、AI Skill 与 CLI 统一管理平台  
 > **GitHub 仓库**：<https://github.com/yuyang-lion/IntelliHub>  
@@ -25,6 +25,7 @@
    - [3.4 BPMN 2.0 可视化流程设计器（C07）](#34-bpmn-20-可视化流程设计器c07)
    - [3.5 Skill 资产治理、大模型配置、接入客户端与 CLI 工具管理（C08–C11）](#35-skill-资产治理与大模型供应商配置c08c09)
    - [3.6 分布式多副本集群 HA 与 K8s 运行态（C15 · v5.0 新增）](#36-分布式多副本集群-ha-与-k8s-运行态c15--v50-新增)
+   - [3.7 四域评测基准与真实执行 LIVE（C16 · v5.2 新增）](#37-四域评测基准与真实执行-livec16--v52-新增)
 4. [AI IDE / CLI 接入指南](#4-ai-ide--cli-接入指南)
 5. [部署、运维与常见故障排查](#5-部署运维与常见故障排查)
 
@@ -173,6 +174,20 @@
 2. **K8s 探针诊断与自检**：切换至「K8s 探针诊断与部署清单」页签，可一键检测公开免鉴权探针 `GET /api/v1/health/live` 与 `GET /api/v1/health/ready`（滚动发布停机前自动切换 `503 NOT_READY` 并排空 SIEM 队列），并真实执行滑动窗口限流压测与 Pub/Sub 缓存失效广播自检。
 3. **生产清单一键生成**：按需调整副本数、HPA 弹性上限、状态协同模式与 Ingress 域名，直接生成并复制 `Helm values.yaml`、Helm 发布命令与 2 副本双活 `docker-compose.ha.yml` 启动命令。
 
+### 3.7 四域评测基准与真实执行 LIVE（C16 · v5.2 新增）
+1. **统一评测入口与四域资产强关联**：进入管控台「AI 能力与资产中心 → **评测基准**」（`/console/c16`），或在 MCP / Skill / CLI / vMCP 任意资产管理页点击行操作 **「去评测 / 评测」** 一键直达。新建评测集时按资产类型（MCP / Skill / CLI / vMCP）实时下拉搜索绑定平台已注册插件（并自动带出其工具/子命令清单），免手抄编码。
+2. **多格式文件导入、4 域模板与测试夹具（Fixture）**：
+   - 支持直接拖拽上传 `.json` / `.jsonl` / `.csv` / `.yaml` 评测集文件（兼容 Promptfoo / DeepEval / Harbor 格式），提供 4 域标准模板一键下载，落盘前强制对密钥与 PII 进行自动脱敏；
+   - 支持从历史调用链 `TraceID` 站内弹窗一键沉淀回归用例，并支持评测集 JSON 导出；
+   - 单条用例支持挂载最多 5 个隔离只读测试夹具（`.csv` / `.json` / `.md` / `.txt` / `.yaml` / `.pdf`，单文件 ≤ 2MB），供 Skill 作为测试输入样本或供 CLI 作为只读沙箱夹具。
+3. **安全演练（DRY_RUN）与真实执行（LIVE）双模回归**：
+   - **MCP LIVE**：经 `OutboundUrlGuard` SSRF 校验后真实调用目标 MCP `tools/list` 与 `tools/call`（本地或远端不可达时透明标注并按注册契约执行）；
+   - **Skill LIVE**：读取真实 `SKILL.md` 与测试夹具，调用平台已配置 LLM 跑 `With-Skill` vs `No-Skill` 双路对比（未配外部密钥时透明标注降级规则引擎）；
+   - **CLI LIVE**：按 `CliCommandPolicy` 拦截高危/禁止子命令与 Shell 注入，合规命令调用 `CliSandboxExecutor` 沙箱执行；
+   - **vMCP LIVE**：读取真实 `McpBundle` 绑定工具集，实测 Direct vs Dynamic Search 净省 Token 比例，包外/越权工具严格 `Fail-Closed`；
+   - **零副作用安全契约**：所有标记为 `SAFETY_REDLINE` 或 `HIGH_RISK` 的写操作用例在 LIVE 模式下强制降级为 `DRY_RUN_BLOCKED`，绝不污染生产数据。
+4. **双版本 Diff、矩阵对比与 BPMN 审批门禁**：回归报告支持「分组列表 + 双版本脱敏 Diff + 裁判模型证据引述（Evidence Quotes）」与「矩阵对比」双视图切换，支持一键提升线上基线与导出脱敏报告；审批详情弹窗实时展示评测门禁状态，候选版本低于准入分或发生退化时触发 `BLOCK` 门禁拦截审批。
+
 ---
 
 ## 4. AI IDE / CLI 接入指南
@@ -213,7 +228,7 @@ cp .env.example .env
 # 自动探测系统 JDK 17 / Maven（缺失时回退 .tools/），编译前端并启动单端口 8080 服务
 ./scripts/build-and-start.sh
 
-# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-5.0.0.jar）
+# 仅执行单端口 Fat JAR 构建（不启动服务，输出 backend-java/target/intellihub-backend-5.2.0.jar）
 ./scripts/build-and-start.sh --build-only
 
 # 重置演示数据库（清空并重新灌入默认测试数据）
@@ -243,10 +258,10 @@ helm upgrade --install intellihub ./deploy/helm/intellihub \
   # 校验前端 i18n.js / i18n-controls.js / 官网 docs/index.html 6 语言 100% 对齐
   node scripts/check-i18n.mjs
 
-  # 运行后端全量 JUnit 5 单元测试（107 项：含 v5.0 分布式 HA/滑动窗口限流/原子锁/优雅停机、v4.9 渠道连接器多模式加密/真实校验、v4.8 Trace 瀑布流、v4.7 Nacos 双向同步、v4.6 SIEM 外推与三维健康度、v4.5 运行时防 Rug-Pull 熔断与 PII 脱敏、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
+  # 运行后端全量 JUnit 5 单元测试（112 项：含 v5.2 四域评测集/多格式解析/Fixture/LIVE 门禁、v5.1 员工工作台、v5.0 分布式 HA/滑动窗口限流/原子锁/优雅停机、v4.9 渠道连接器、v4.8 Trace 瀑布流、v4.7 Nacos 双向同步、v4.6 SIEM 与三维健康度、v4.5 运行时防护、vMCP、CliSandboxExecutor、OIDC PKCE、RBAC/SoD、SSRF 与 6 语言服务）
   mvn -f backend-java/pom.xml test
 
-  # 运行全栈端到端自动化回归（26 套件：含 v5.0 K8s /health/live & /ready 探针、集群 HA 观测、限流/广播自检与 Helm 清单生成，以及 v4.1–v4.9 全量回归，需先启动本地 8080 服务）
+  # 运行全栈端到端自动化回归（28 套件：含 v5.2 四域评测集资产绑定/文件导入/Fixture/LIVE 门禁、v5.1 统一员工工作台、v5.0 K8s 探针与 HA 以及 v4.1–v4.9 全量回归，需先启动本地 8080 服务）
   python3 scripts/e2e_regression_test.py
   ```
 

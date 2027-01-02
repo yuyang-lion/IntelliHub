@@ -43,8 +43,9 @@ yarn-error.log*
 *.swp
 *.swo
 
-# Uploaded CLI binary artifacts (runtime vault)
+# Uploaded CLI binary artifacts & eval test fixtures (runtime vault)
 data/cli-artifacts/
+data/eval-fixtures/
 
 # Internal product docs, handoff logs & prototypes (local only, do not push to GitHub)
 mcpskillscan.md
@@ -52,4 +53,6 @@ docs/*prd*.md
 docs/*spec*.md
 docs/*PRD*
 docs/*规格说明书*
+docs/*_plan.md
+docs/*_research.md
 docs/prototype/

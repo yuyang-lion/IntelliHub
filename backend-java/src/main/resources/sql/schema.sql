@@ -977,3 +977,100 @@ CREATE TABLE IF NOT EXISTS `im_user_pref` (
   `updated_at` VARCHAR(32) DEFAULT '',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 51. 四域在线评测集主表（v5.2：MCP / Skill / CLI / vMCP 回归基准与审批门禁）
+CREATE TABLE IF NOT EXISTS `eval_suite` (
+  `suite_id` VARCHAR(64) NOT NULL,
+  `suite_code` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(160) NOT NULL,
+  `asset_type` VARCHAR(24) NOT NULL DEFAULT 'MCP',
+  `asset_code` VARCHAR(80) NOT NULL DEFAULT '',
+  `asset_name` VARCHAR(160) DEFAULT '',
+  `eval_mode` VARCHAR(40) NOT NULL DEFAULT 'VERSION_REGRESSION',
+  `description` VARCHAR(500) DEFAULT '',
+  `revision` INT NOT NULL DEFAULT 1,
+  `content_hash` VARCHAR(64) DEFAULT '',
+  `gate_mode` VARCHAR(16) NOT NULL DEFAULT 'WARN',
+  `min_pass_score` DOUBLE NOT NULL DEFAULT 85.0,
+  `max_regression_drop` DOUBLE NOT NULL DEFAULT 5.0,
+  `judge_model_id` VARCHAR(64) DEFAULT '',
+  `baseline_run_id` VARCHAR(64) DEFAULT '',
+  `weights_json` TEXT,
+  `org_code` VARCHAR(64) DEFAULT '00601',
+  `status` VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
+  `created_by` VARCHAR(64) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+  `updated_at` VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`suite_id`),
+  UNIQUE KEY `uk_eval_suite_code` (`suite_code`),
+  INDEX `idx_eval_suite_asset` (`asset_type`, `asset_code`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 52. 评测用例表（v5.2：支持标准回归、Skill 触发正/负样本、安全红线、盲测路由与 Trace 沉淀）
+CREATE TABLE IF NOT EXISTS `eval_case` (
+  `case_id` VARCHAR(64) NOT NULL,
+  `suite_id` VARCHAR(64) NOT NULL,
+  `title` VARCHAR(180) NOT NULL,
+  `case_kind` VARCHAR(32) NOT NULL DEFAULT 'STANDARD',
+  `prompt` TEXT NOT NULL,
+  `expected_tool` VARCHAR(160) DEFAULT '',
+  `assertions_json` LONGTEXT,
+  `rubric_json` TEXT,
+  `weight` DOUBLE NOT NULL DEFAULT 1.0,
+  `source_trace_id` VARCHAR(64) DEFAULT '',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`case_id`),
+  INDEX `idx_eval_case_suite` (`suite_id`, `enabled`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 53. 评测执行批次表（v5.2：三维度评分、域专属指标与门禁结论）
+CREATE TABLE IF NOT EXISTS `eval_run` (
+  `run_id` VARCHAR(64) NOT NULL,
+  `suite_id` VARCHAR(64) NOT NULL,
+  `suite_revision` INT NOT NULL DEFAULT 1,
+  `asset_version` VARCHAR(40) NOT NULL DEFAULT '1.0.0',
+  `baseline_run_id` VARCHAR(64) DEFAULT '',
+  `trigger_type` VARCHAR(32) NOT NULL DEFAULT 'MANUAL',
+  `status` VARCHAR(24) NOT NULL DEFAULT 'PASSED',
+  `total_score` DOUBLE NOT NULL DEFAULT 0.0,
+  `func_score` DOUBLE NOT NULL DEFAULT 0.0,
+  `safety_score` DOUBLE NOT NULL DEFAULT 0.0,
+  `perf_score` DOUBLE NOT NULL DEFAULT 0.0,
+  `baseline_score_delta` DOUBLE NOT NULL DEFAULT 0.0,
+  `domain_metrics_json` TEXT,
+  `pass_count` INT NOT NULL DEFAULT 0,
+  `fail_count` INT NOT NULL DEFAULT 0,
+  `regress_count` INT NOT NULL DEFAULT 0,
+  `avg_latency_ms` INT NOT NULL DEFAULT 0,
+  `total_tokens` INT NOT NULL DEFAULT 0,
+  `gate_decision` VARCHAR(24) NOT NULL DEFAULT 'PASS',
+  `summary_json` LONGTEXT,
+  `triggered_by` VARCHAR(64) DEFAULT '',
+  `started_at` VARCHAR(32) NOT NULL DEFAULT '',
+  `finished_at` VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`run_id`),
+  INDEX `idx_eval_run_suite` (`suite_id`, `started_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 54. 逐条用例评测结果表（v5.2：落盘前强脱敏、裁判证据引述与 Trace 关联）
+CREATE TABLE IF NOT EXISTS `eval_case_result` (
+  `result_id` VARCHAR(64) NOT NULL,
+  `run_id` VARCHAR(64) NOT NULL,
+  `case_id` VARCHAR(64) NOT NULL,
+  `case_title` VARCHAR(180) DEFAULT '',
+  `status` VARCHAR(24) NOT NULL DEFAULT 'PASS',
+  `actual_tool` VARCHAR(160) DEFAULT '',
+  `actual_output_masked` LONGTEXT,
+  `assertion_results_json` LONGTEXT,
+  `judge_score` DOUBLE NOT NULL DEFAULT 0.0,
+  `judge_evidence_json` TEXT,
+  `guard_flags_json` TEXT,
+  `latency_ms` INT NOT NULL DEFAULT 0,
+  `token_count` INT NOT NULL DEFAULT 0,
+  `trace_id` VARCHAR(64) DEFAULT '',
+  `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`result_id`),
+  INDEX `idx_eval_res_run` (`run_id`, `case_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
