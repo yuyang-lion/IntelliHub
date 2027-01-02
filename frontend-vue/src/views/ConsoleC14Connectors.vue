@@ -5,7 +5,7 @@
       <div class="cc-header">
         <div>
           <h2 class="cc-title">渠道连接器</h2>
-          <p class="cc-sub">按需安装并配置外部协同工具与生态服务，启用后可在审批流程中直接调用。</p>
+          <p class="cc-sub">按需安装并配置外部消息与协同渠道，启用后可在审批流程中直接调用。</p>
         </div>
         <div class="cc-header-actions">
           <input
@@ -18,20 +18,6 @@
             + 新增渠道连接器
           </button>
         </div>
-      </div>
-
-      <!-- Minimal Underline Tabs -->
-      <div class="cc-tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          class="cc-tab"
-          :class="{ active: activeTab === tab.key }"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.label }}
-        </button>
       </div>
 
       <!-- Clean 3-Column Card Grid -->
@@ -57,7 +43,7 @@
           <p class="cc-card-desc">{{ item.description }}</p>
 
           <div class="cc-card-foot">
-            <div v-if="item.installed && !item.externalRoute" class="cc-more-wrap">
+            <div v-if="item.installed" class="cc-more-wrap">
               <button
                 type="button"
                 class="cc-more-btn"
@@ -83,16 +69,7 @@
             <div v-else></div>
 
             <button
-              v-if="item.externalRoute"
-              type="button"
-              class="cc-btn"
-              :class="item.installed ? 'cc-btn-outline' : 'cc-btn-dark'"
-              @click="router.push(item.externalRoute)"
-            >
-              {{ item.installed ? '配置' : '前往配置' }}
-            </button>
-            <button
-              v-else-if="item.installed"
+              v-if="item.installed"
               type="button"
               class="cc-btn cc-btn-outline"
               @click="openEditDrawer(item)"
@@ -129,7 +106,7 @@
                 {{ drawerMode === 'create' ? '新增渠道连接器' : (drawerItem?.name || form.name) }}
               </div>
               <div class="cc-drawer-sub">
-                {{ drawerMode === 'create' ? '新建多实例渠道或接入企业自定义通知系统' : '协同通知连接器' }}
+                {{ drawerMode === 'create' ? '接入企业内部或自定义通知渠道' : '协同通知连接器' }}
               </div>
             </div>
           </div>
@@ -151,43 +128,6 @@
 
         <!-- Drawer Single-Column Form Body -->
         <div class="cc-drawer-body">
-          <!-- Create Mode Switcher: Template Multi-Instance vs Custom Channel -->
-          <div v-if="drawerMode === 'create'" class="cc-field">
-            <label class="cc-label">创建方式</label>
-            <div class="cc-seg">
-              <button
-                type="button"
-                class="cc-seg-btn"
-                :class="{ active: createKind === 'TEMPLATE' }"
-                @click="switchCreateKind('TEMPLATE')"
-              >
-                基于已有模板（多实例）
-              </button>
-              <button
-                type="button"
-                class="cc-seg-btn"
-                :class="{ active: createKind === 'CUSTOM' }"
-                @click="switchCreateKind('CUSTOM')"
-              >
-                自定义渠道
-              </button>
-            </div>
-          </div>
-
-          <!-- Template Selector (when creating from existing template) -->
-          <div v-if="drawerMode === 'create' && createKind === 'TEMPLATE'" class="cc-field">
-            <label class="cc-label">选择平台模板 *</label>
-            <select v-model="form.platform" class="cc-input" @change="onTemplatePlatformChange">
-              <option value="FEISHU">飞书 / Lark</option>
-              <option value="SLACK">Slack</option>
-              <option value="DINGTALK">钉钉</option>
-              <option value="WECOM">企业微信</option>
-              <option value="MS_TEAMS">Microsoft Teams</option>
-              <option value="GOOGLE_CHAT">Google Chat</option>
-              <option value="GENERIC_WEBHOOK">Webhook</option>
-            </select>
-          </div>
-
           <!-- Connector Name (shown on Create OR editing non-builtin/custom) -->
           <div v-if="drawerMode === 'create' || drawerItem?.builtin === false || activePlatform === 'CUSTOM'" class="cc-field">
             <label class="cc-label">连接器名称 *</label>
@@ -499,21 +439,16 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted } from "vue";
-import { useRouter } from "vue-router";
 import ConsoleShell from "../components/ConsoleShell.vue";
 import { api, toast } from "../api.js";
 
-const router = useRouter();
 const loading = ref(false);
 const searchQuery = ref("");
-const activeTab = ref("ALL");
 const imItems = ref([]);
-const ecoItems = ref([]);
 const openMenuId = ref("");
 
 const drawerOpen = ref(false);
 const drawerMode = ref("edit"); // 'edit' | 'create'
-const createKind = ref("CUSTOM"); // 'TEMPLATE' | 'CUSTOM'
 const drawerItem = ref(null);
 const saving = ref(false);
 const testing = ref(false);
@@ -545,33 +480,16 @@ const form = reactive({
 
 const activePlatform = computed(() =>
   drawerMode.value === "create"
-    ? (createKind.value === "CUSTOM" ? "CUSTOM" : form.platform)
+    ? "CUSTOM"
     : (drawerItem.value?.platform || "FEISHU")
 );
 
-const allCards = computed(() => [...imItems.value, ...ecoItems.value]);
-const installedCount = computed(() => allCards.value.filter((c) => c.installed).length);
-
-const tabs = computed(() => [
-  { key: "ALL", label: "全部" },
-  { key: "INSTALLED", label: `已安装 (${installedCount.value})` },
-  { key: "IM", label: "协同通知" },
-  { key: "REGISTRY", label: "服务发现" },
-  { key: "SIEM", label: "审计外推" },
-]);
-
 const filteredCards = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  return allCards.value.filter((c) => {
-    if (activeTab.value === "INSTALLED" && !c.installed) return false;
-    if (activeTab.value === "IM" && c.category !== "IM") return false;
-    if (activeTab.value === "REGISTRY" && c.category !== "REGISTRY") return false;
-    if (activeTab.value === "SIEM" && c.category !== "SIEM") return false;
-    if (q) {
-      const hay = `${c.name || ""} ${c.platform || ""} ${c.description || ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
+  if (!q) return imItems.value;
+  return imItems.value.filter((c) => {
+    const hay = `${c.name || ""} ${c.platform || ""} ${c.description || ""}`.toLowerCase();
+    return hay.includes(q);
   });
 });
 
@@ -679,9 +597,8 @@ const platformSchema = computed(() => {
 async function load() {
   loading.value = true;
   try {
-    const r = await api("/api/v1/channel-connectors?includeEcosystem=true");
+    const r = await api("/api/v1/channel-connectors");
     imItems.value = r.items || [];
-    ecoItems.value = r.ecosystem || [];
   } catch (e) {
     toast(e.message || "加载渠道连接器失败");
   } finally {
@@ -724,26 +641,8 @@ function openCreateDrawer() {
   openMenuId.value = "";
   drawerMode.value = "create";
   drawerItem.value = null;
-  createKind.value = "CUSTOM";
   resetForm();
   drawerOpen.value = true;
-}
-
-function switchCreateKind(kind) {
-  createKind.value = kind;
-  testStatus.value = null;
-  if (kind === "CUSTOM") {
-    form.platform = "CUSTOM";
-    form.authMode = "ENTERPRISE_APP";
-  } else {
-    form.platform = "FEISHU";
-    form.authMode = "ENTERPRISE_APP";
-  }
-}
-
-function onTemplatePlatformChange() {
-  testStatus.value = null;
-  form.authMode = form.platform === "GENERIC_WEBHOOK" ? "WEBHOOK" : "ENTERPRISE_APP";
 }
 
 async function installAndOpen(item) {
@@ -957,29 +856,6 @@ onUnmounted(() => {
 }
 .cc-search-input:focus {
   border-color: #2563eb;
-}
-.cc-tabs {
-  display: flex;
-  gap: 26px;
-  border-bottom: 1px solid #e4e9f0;
-  margin-bottom: 24px;
-}
-.cc-tab {
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 0 0 11px;
-  font-size: 13.5px;
-  color: #64748b;
-  cursor: pointer;
-  margin-bottom: -1px;
-  transition: color 0.15s, border-color 0.15s;
-}
-.cc-tab:hover { color: #0f172a; }
-.cc-tab.active {
-  color: #2563eb;
-  font-weight: 600;
-  border-bottom-color: #2563eb;
 }
 .cc-grid {
   display: grid;

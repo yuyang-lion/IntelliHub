@@ -2847,12 +2847,22 @@ public class DataSeeder implements CommandLineRunner {
                         item.setBuiltin(true);
                         imWebhookChannelMapper.updateById(item);
                     }
+                    // Retire the redundant unconfigured built-in generic Webhook card
+                    // (custom Webhook channels are now created directly via "+ 新增渠道连接器")
+                    boolean isUnusedBuiltinGenericWebhook = "im_webhook_01".equals(item.getId())
+                            && "GENERIC_WEBHOOK".equalsIgnoreCase(item.getPlatform())
+                            && !Boolean.TRUE.equals(item.getInstalled())
+                            && !Boolean.TRUE.equals(item.getEnabled())
+                            && (item.getWebhookUrl() == null || item.getWebhookUrl().isBlank());
+                    if (isUnusedBuiltinGenericWebhook) {
+                        imWebhookChannelMapper.deleteById(item.getId());
+                    }
                 }
             } catch (Exception ignored) {}
             return;
         }
 
-        // All 7 built-in channel connectors start clean (uninstalled, zero placeholder credentials)
+        // All 6 built-in IM channel connectors start clean (uninstalled, zero placeholder credentials)
         seedImChannel("im_feishu_01", "FEISHU", "DOMESTIC", "飞书", "推送审批卡片与飞书应用消息", true, false, "ENTERPRISE_APP",
                 "", "", "", "DM_AND_GROUP", "", "{\"feishuRegion\":\"CN\"}", "", "", "zh-CN", false, 0, "IDLE", 0, now);
         seedImChannel("im_slack_01", "SLACK", "GLOBAL", "Slack", "推送审批通知至指定频道或成员", true, false, "ENTERPRISE_APP",
@@ -2865,8 +2875,6 @@ public class DataSeeder implements CommandLineRunner {
                 "", "", "", "GROUP_ONLY", "", "{\"tenantId\":\"\"}", "", "", "en-US", false, 0, "IDLE", 0, now);
         seedImChannel("im_gchat_01", "GOOGLE_CHAT", "GLOBAL", "Google Chat", "推送 Workspace 审批消息卡片", true, false, "ENTERPRISE_APP",
                 "", "", "", "GROUP_ONLY", "", "{}", "", "", "en-US", false, 0, "IDLE", 0, now);
-        seedImChannel("im_webhook_01", "GENERIC_WEBHOOK", "GENERIC", "Webhook", "对接企业自研 OA 或内部消息系统", true, false, "WEBHOOK",
-                "", "", "", "GROUP_ONLY", "", "{}", "", "", "AUTO", false, 0, "IDLE", 0, now);
 
         if (imNotifyLogMapper != null && imNotifyLogMapper.selectCount(null) == 0) {
             seedImLog("imlog_demo_01", "im_slack_01", "SLACK", "#ai-security-approvals (Slack)",

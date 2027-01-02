@@ -91,7 +91,7 @@
                     class="btn btn-sm"
                     :class="selectedClientCode === cli.clientCode ? 'btn-primary' : 'btn-outline'"
                     @click="selectedClientCode = cli.clientCode">
-              {{ cli.displayName }}{{ selectedClientCode === cli.clientCode ? ' ✓' : '' }}
+              {{ cli.name || cli.clientCode }}{{ selectedClientCode === cli.clientCode ? ' ✓' : '' }}
             </button>
           </div>
           <div style="display:flex;gap:10px;align-items:center">
@@ -149,16 +149,16 @@ const bundles = ref([]);
 const active = ref(null);
 const revealSecret = ref(false);
 const clientList = ref([
-  { clientCode: "workbuddy", displayName: "WorkBuddy" },
-  { clientCode: "cursor", displayName: "Cursor" },
-  { clientCode: "claude-code", displayName: "Claude Code" },
-  { clientCode: "antigravity", displayName: "Antigravity" },
+  { clientCode: "workbuddy", name: "WorkBuddy" },
+  { clientCode: "cursor", name: "Cursor" },
+  { clientCode: "claude-code", name: "Claude Code" },
+  { clientCode: "antigravity", name: "Antigravity" },
 ]);
 const selectedClientCode = ref("workbuddy");
 
 const selectedClientName = computed(() => {
   const c = clientList.value.find((x) => x.clientCode === selectedClientCode.value);
-  return c ? c.displayName : "WorkBuddy";
+  return c ? (c.name || c.clientCode) : "WorkBuddy";
 });
 
 const displayConfigJson = computed(() => {
@@ -194,7 +194,7 @@ async function syncLinkedSkills() {
 async function load() {
   const [res, clientsRes] = await Promise.all([
     api("/api/v1/portal/bundles"),
-    api("/api/v1/clients").catch(() => null),
+    api("/api/v1/clients?capability=MCP").catch(() => null),
   ]);
   bundles.value = res?.items || [];
   if (bundles.value.length) active.value = bundles.value[0];

@@ -1147,12 +1147,11 @@ def main():
     st_im403, _ = req("GET", "/api/v1/channel-connectors", token=tok_wq25)
     assert st_im403 == 403, f"Consumer must get 403 on /channel-connectors, got {st_im403}"
 
-    # 25b. Verify all 7 built-in IM connectors + Nacos/SIEM ecosystem cards start clean (no fake pre-filled credentials!)
-    st_imc, r_imc = req("GET", "/api/v1/channel-connectors?includeEcosystem=true", token=tok_adm25)
-    assert st_imc == 200 and r_imc.get("summary", {}).get("total", 0) >= 7
-    assert len(r_imc.get("ecosystem", [])) >= 2, "Expected Nacos & SIEM ecosystem cards"
+    # 25b. Verify all 6 built-in IM connectors start clean (no fake pre-filled credentials!)
+    st_imc, r_imc = req("GET", "/api/v1/channel-connectors", token=tok_adm25)
+    assert st_imc == 200 and r_imc.get("summary", {}).get("total", 0) >= 6
     platforms = {x["platform"] for x in r_imc.get("items", [])}
-    for req_p in ["SLACK", "MS_TEAMS", "GOOGLE_CHAT", "FEISHU", "WECOM", "DINGTALK", "GENERIC_WEBHOOK"]:
+    for req_p in ["SLACK", "MS_TEAMS", "GOOGLE_CHAT", "FEISHU", "WECOM", "DINGTALK"]:
         assert req_p in platforms, f"Missing IM platform {req_p} in channel connectors"
 
     # 25b1. Real connectivity test on empty/unconfigured Feishu MUST FAIL (zero silent fake-pass!)
@@ -1190,9 +1189,9 @@ def main():
     st_delc, r_delc = req("DELETE", f"/api/v1/channel-connectors/{custom_id}", token=tok_adm25)
     assert st_delc == 200 and r_delc.get("deleted") is True
 
-    # 25c. SSRF guard MUST block cloud metadata URL on Webhook / Custom mode save
-    st_ssrf25, r_ssrf25 = req("PUT", "/api/v1/channel-connectors/im_webhook_01", {
-        "platform": "GENERIC_WEBHOOK", "name": "Webhook", "authMode": "WEBHOOK",
+    # 25c. SSRF guard MUST block cloud metadata URL on Custom / Webhook mode save
+    st_ssrf25, r_ssrf25 = req("POST", "/api/v1/channel-connectors", {
+        "platform": "CUSTOM", "name": "SSRF Test Channel", "authMode": "WEBHOOK",
         "webhookUrl": "http://169.254.169.254/latest/meta-data", "enabled": True
     }, token=tok_adm25)
     assert st_ssrf25 == 400 and r_ssrf25.get("error") == "SSRF_EGRESS_BLOCKED", f"Expected SSRF block, got {st_ssrf25}: {r_ssrf25}"
